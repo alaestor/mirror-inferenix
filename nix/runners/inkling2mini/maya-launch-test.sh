@@ -88,8 +88,10 @@ grep -Fq '"model_name":"inkling-2-mini"' actual
 run > actual2
 [[ $(wc -l < "$EXTRACT_COUNT") -eq 1 ]]
 
-# Empty family KV override clears a shared Qwen q4_0 setting back to fp8 default.
+# Empty family KV override or auto resets to fp8 default.
 INFERENIX_KV=q4_0 INFERENIX_KV_INKLING2MINI='' run > actual
+grep -Fq 'KV=fp8 ' actual
+INFERENIX_KV=q4_0 INFERENIX_KV_INKLING2MINI=auto run > actual
 grep -Fq 'KV=fp8 ' actual
 
 # Caller env overrides for IK2_* are preserved.

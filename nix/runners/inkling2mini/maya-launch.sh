@@ -45,10 +45,10 @@ done
 
 kv=${MAYA_INKLING2MINI_KV:-fp8}
 case $kv in
-  fp8|e4m3|fp8_e4m3) kv_env=fp8 ;;
+  auto|fp8|e4m3|fp8_e4m3) kv_env=fp8 ;;
   fp16|f16) kv_env=fp16 ;;
   *)
-    echo "Unsupported Maya Inkling KV format '$kv'. Set INFERENIX_KV_INKLING2MINI to fp8 or fp16." >&2
+    echo "Unsupported Maya Inkling KV format '$kv'. Set INFERENIX_KV_INKLING2MINI to auto, fp8, or fp16." >&2
     exit 2
     ;;
 esac
