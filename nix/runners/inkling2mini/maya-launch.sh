@@ -1,0 +1,130 @@
+# shellcheck shell=bash
+strata_parse_env_args "$@"
+# shellcheck disable=SC2154
+set -- "${strata_launch_args[@]}"
+if [[ ${1:-} == --help || ${1:-} == -h ]]; then
+  echo "Usage: ${0##*/} [--env-file PATH] [server options] [-- maya-ik2 options]"
+  exit 0
+fi
+
+inferenix_source_env || exit $?
+inferenix_apply INKLING2MINI HOST
+inferenix_apply INKLING2MINI PORT
+inferenix_apply INKLING2MINI MODEL MAYA_INKLING2MINI_MODEL
+inferenix_apply INKLING2MINI CTX MAYA_INKLING2MINI_CTX
+inferenix_apply INKLING2MINI KV MAYA_INKLING2MINI_KV
+inferenix_apply INKLING2MINI DRAFT MAYA_INKLING2MINI_DRAFT
+inferenix_apply INKLING2MINI CACHE_DIR MAYA_INKLING2MINI_CACHE_DIR
+inferenix_apply INKLING2MINI API_KEY MAYA_INKLING2MINI_API_KEY
+
+model=${MAYA_INKLING2MINI_MODEL:-}
+if [[ "$model" != *.gguf || ! -f "$model" || ! -r "$model" ]]; then
+  echo "Set INFERENIX_MODEL_INKLING2MINI to a readable Inkling 2 Mini GGUF (Unsloth UD-Q4_K_M / UD-Q4_K_XL)." >&2
+  exit 1
+fi
+
+if declare -F inkling2mini_maya_preflight >/dev/null; then inkling2mini_maya_preflight; fi
+
+# shellcheck disable=SC2154
+if [[ ! -x "$maya_engine" || ! -f "$maya_server" || ! -f "$maya_tokenizer_tool" || ! -f "$maya_chat_template" ]]; then
+  echo "Missing Maya Inkling engine or runtime assets." >&2
+  exit 1
+fi
+
+front_args=()
+engine_args=()
+while (( $# )); do
+  if [[ "$1" == -- ]]; then
+    shift
+    engine_args=("$@")
+    break
+  fi
+  front_args+=("$1")
+  shift
+done
+
+kv=${MAYA_INKLING2MINI_KV:-fp8}
+case $kv in
+  fp8|e4m3|fp8_e4m3) kv_env=fp8 ;;
+  fp16|f16) kv_env=fp16 ;;
+  *)
+    echo "Unsupported Maya Inkling KV format '$kv'. Set INFERENIX_KV_INKLING2MINI to fp8 or fp16." >&2
+    exit 2
+    ;;
+esac
+
+draft=${MAYA_INKLING2MINI_DRAFT:-}
+if [[ -n $draft ]]; then
+  if [[ ! -f "$draft" || ! -r "$draft" ]]; then
+    echo "INFERENIX_DRAFT_INKLING2MINI must point to a readable Thinking Machines mtp.safetensors drafter." >&2
+    exit 1
+  fi
+  if [[ "$draft" == *.gguf ]]; then
+    echo "maya-ik2 PR #25 does not load GGUF dflash drafters; set INFERENIX_DRAFT_INKLING2MINI to mtp.safetensors or leave it unset." >&2
+    exit 2
+  fi
+fi
+
+cache_dir=${MAYA_INKLING2MINI_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/inferenix/inkling2mini-maya}
+mkdir -p -- "$cache_dir"
+
+model_real=$(realpath -- "$model")
+model_stat=$(stat -c '%s:%Y' -- "$model_real")
+tpl_hash=$(sha256sum -- "$maya_chat_template")
+tok_key=$(printf '%s\n%s\n%s\n' "$model_real" "$model_stat" "${tpl_hash%% *}" | sha256sum)
+tok_root="$cache_dir/tok-${tok_key%% *}"
+tok_dir="$tok_root/tokenizer"
+
+if [[ ! -f "$tok_dir/tokenizer.json" || ! -f "$tok_dir/chat_template.jinja" ]]; then
+  tok_tmp=$(mktemp -d -- "$cache_dir/.tok.XXXXXXXX")
+  if ! "$maya_python" "$maya_tokenizer_tool" \
+      --gguf "$model_real" --out "$tok_tmp" --chat-template "$maya_chat_template" >&2; then
+    rm -rf -- "$tok_tmp"
+    exit 1
+  fi
+  if [[ ! -e "$tok_root" ]]; then
+    mv -T -- "$tok_tmp" "$tok_root" 2>/dev/null || rm -rf -- "$tok_tmp"
+  else
+    rm -rf -- "$tok_tmp"
+  fi
+fi
+
+engine_cfg_args=(--model "$model_real" --max-context "${MAYA_INKLING2MINI_CTX:-163840}")
+if [[ -n $draft ]]; then
+  engine_cfg_args+=(--draft "$(realpath -- "$draft")")
+fi
+engine_cfg_args+=("${engine_args[@]}")
+
+cfg_tmp=$(mktemp -- "$cache_dir/.config.XXXXXXXX")
+if ! jq -n \
+    --arg exe "$maya_engine" \
+    --arg tok "$tok_dir" \
+    --arg name "inkling-2-mini" \
+    '$ARGS.positional | {exe: $exe, args: ., tokenizer: $tok, model_name: $name}' \
+    --args -- "${engine_cfg_args[@]}" > "$cfg_tmp"; then
+  rm -f -- "$cfg_tmp"
+  exit 1
+fi
+cfg_path="$cache_dir/config.json"
+mv -f -- "$cfg_tmp" "$cfg_path"
+
+api_key_args=()
+if [[ -n ${MAYA_INKLING2MINI_API_KEY:-} ]]; then
+  api_key_args=(--api-key "$MAYA_INKLING2MINI_API_KEY")
+fi
+
+# Never check GitHub for upstream updates at runtime.
+export MAYA_UPDATE_CHECK=0
+# Validated RX 7900 XTX (gfx1100) tuning defaults; caller env vars still override.
+export IK2_KV="$kv_env"
+export IK2_FUSE_MASK="${IK2_FUSE_MASK:-0xf14f}"
+export IK2_GRAPH="${IK2_GRAPH:-1}"
+export IK2_HBPF="${IK2_HBPF:-183}"
+export IK2_MEMTRIM="${IK2_MEMTRIM:-0x13}"
+if [[ -n $draft ]]; then
+  export IK2_DSC="${IK2_DSC:-7}"
+fi
+
+exec "$maya_python" "$maya_server" --engine maya --config "$cfg_path" \
+  --host "${STRATA_HOST:-127.0.0.1}" --port "${STRATA_PORT:-8080}" \
+  "${api_key_args[@]}" "${front_args[@]}"

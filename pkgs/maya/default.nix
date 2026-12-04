@@ -1,0 +1,71 @@
+{
+  lib,
+  stdenv,
+  fetchFromGitHub,
+  cmake,
+  ninja,
+  rocmPackages,
+  gpuArch ? "gfx1100",
+}:
+let
+  rocm = rocmPackages;
+  pins = builtins.fromJSON (builtins.readFile ./sources.json);
+  githubSource = pin: fetchFromGitHub { inherit (pin) owner repo rev hash; };
+  llamaSource = githubSource pins.llama;
+in
+stdenv.mkDerivation {
+  pname = "maya-ik2-hip";
+  inherit (pins) version;
+  src = githubSource pins.upstream;
+
+  patches = map (patch: ./patches + "/${patch}") pins.patches;
+
+  nativeBuildInputs = [
+    cmake
+    ninja
+  ];
+
+  buildInputs = [
+    rocm.clr
+    rocm.hipblas
+    rocm.rocblas
+  ];
+
+  cmakeFlags = [
+    "-DFETCHCONTENT_FULLY_DISCONNECTED=ON"
+    "-DSTRATA_ENABLE_HIP=ON"
+    "-DSTRATA_ENABLE_CUDA=OFF"
+    "-DSTRATA_HIP_IK2_SPIKE=ON"
+    "-DSTRATA_NATIVE_EXPERTS=ON"
+    "-DSTRATA_PREFILL_MMQ=ON"
+    "-DSTRATA_GGML_DIR=${llamaSource}"
+    "-DSTRATA_BUILD_TESTS=OFF"
+    "-DSTRATA_PORTABLE=ON"
+    "-DCMAKE_HIP_COMPILER=${rocm.clr.hipClangPath}/clang++"
+    "-DCMAKE_HIP_ARCHITECTURES=${gpuArch}"
+  ];
+
+  buildPhase = ''
+    runHook preBuild
+    jobs="$NIX_BUILD_CORES"
+    if [ "$jobs" -eq 0 ] || [ "$jobs" -gt 4 ]; then jobs=4; fi
+    cmake --build . --target maya-ik2 --parallel "$jobs"
+    runHook postBuild
+  '';
+
+  installPhase = ''
+    runHook preInstall
+    install -Dm755 maya-ik2 "$out/bin/maya-ik2"
+    install -Dm644 ../LICENSE "$out/share/licenses/maya-ik2/LICENSE"
+    runHook postInstall
+  '';
+
+  passthru = { inherit llamaSource; };
+
+  meta = {
+    description = "Experimental Maya Inkling 2 Mini HIP engine (PR #25)";
+    license = lib.licenses.mit;
+    platforms = [ "x86_64-linux" ];
+    mainProgram = "maya-ik2";
+  };
+}

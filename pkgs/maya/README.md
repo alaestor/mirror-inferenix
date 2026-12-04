@@ -1,0 +1,35 @@
+# Experimental Maya (`maya-ik2`) HIP backend
+
+Builds `maya-ik2` from [`alesha-pro/maya-inkling-mini` PR #25](https://github.com/alesha-pro/maya-inkling-mini/pull/25)
+(`4c55368e`) with a local backport patch ([`0001-inkling2-loop-loader.patch`](patches/0001-inkling2-loop-loader.patch))
+from `main` (`262540e4`) for post-2026-11-23 mainline `inkling2_loop` GGUFs.
+
+## Compatibility
+
+This backend is experimental and stricter about quant layouts than
+[Niko Strata `0.1.67`](../strata/README.md):
+
+- **Supported expert quants:** `NVFP4`, `Q8_0`, `Q5_K`, `Q6_K`, `IQ3_XXS`,
+  `IQ4_XS` (validated on Unsloth `Inkling-2-Mini-UD-Q4_K_M.gguf` and
+  `Inkling-2-Mini-UD-Q4_K_XL.gguf`).
+- **Unsupported quants:** `Q4_1`, `Q4_K`, `Q5_0` (such as
+  `Swift-Inkling-2-Mini-Q4_1` and `Q4_K_M`). Keep `nix run .#inkling2mini`
+  (or `native/strata/`) for those models.
+- **Drafter:** Optional `INFERENIX_DRAFT_INKLING2MINI` accepts Thinking
+  Machines' BF16 `mtp.safetensors` only, not Unsloth's `dflash` GGUF.
+
+## Usage
+
+```sh
+nix run .#inkling2mini-maya
+```
+
+- Context defaults to `163840` tokens (`INFERENIX_CTX_INKLING2MINI`) and KV
+  cache defaults to `fp8` (`INFERENIX_KV_INKLING2MINI=fp8` or `fp16`).
+- On `gfx1100`, the launcher enables `IK2_FUSE_MASK=0xf14f`, `IK2_GRAPH=1`,
+  `IK2_HBPF=183`, and `IK2_MEMTRIM=0x13` unless overridden in the environment.
+- Automatic GitHub update checks in Maya's `serve/server.py` are disabled
+  (`MAYA_UPDATE_CHECK=0`).
+- Tokenizer files are extracted automatically once per model into
+  `${XDG_CACHE_HOME:-$HOME/.cache}/inferenix/inkling2mini-maya` (overridable
+  with `INFERENIX_CACHE_DIR_INKLING2MINI`).

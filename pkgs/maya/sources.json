@@ -1,0 +1,18 @@
+{
+  "version": "1.1.70-pr25.4c55368e",
+  "upstream": {
+    "owner": "alesha-pro",
+    "repo": "maya-inkling-mini",
+    "rev": "4c55368e55dde4cbc8ae2da167a1f92466b8baed",
+    "hash": "sha256-YOEHC/6C4QdJHt92aF6rL0ywjolI2OYtcN/w1ROaf8s="
+  },
+  "llama": {
+    "owner": "ggml-org",
+    "repo": "llama.cpp",
+    "rev": "3cf03257f219afbe7334045ff7c6a06ac68c627d",
+    "hash": "sha256-SRGoXa+4ACBCB3eaG9XFYhMN1i0FyPEy9Rrer+dFGYI="
+  },
+  "patches": [
+    "0001-inkling2-loop-loader.patch"
+  ]
+}
