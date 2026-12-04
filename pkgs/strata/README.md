@@ -2,9 +2,11 @@
 
 [`default.nix`](default.nix) builds the standalone Inkling engine from
 [Niko1221/Strata](https://github.com/Niko1221/Strata) at the checked revision
-in [`source.json`](source.json). This engine needs **no local patches**. The
-Inkling vocabulary compatibility patch belongs to the separately built
-UnbiasedStrata frontend.
+and ordered patch list in [`source.json`](source.json) (currently
+`0001-single-pass-cross-pass-guard.patch` so single-pass `loop.count = 1`
+GGUFs do not crash in `HipBackend::init` / `CpuBackend::init`). The Inkling
+vocabulary compatibility patch belongs to the separately built UnbiasedStrata
+frontend.
 
 Set `INFERENIX_MODEL_INKLING2MINI` to a local Inkling 2 Mini GGUF and run
 `nix run .#inkling2mini`. The context defaults to 4,096 tokens. Build just the

@@ -60,6 +60,11 @@ fi
 if [[ $model != qwen38 && ! -d $inkling_src ]]; then
   fetch_commit "$scratch/inkling.git" 'Inkling 2 Mini' "$inkling_url" "$inkling_rev"
   export_tree "$scratch/inkling.git" "$inkling_rev" "$scratch/inkling"
+  if (( ${#inkling_patches[@]} )); then
+    for patch_file in "${inkling_patches[@]}"; do
+      patch --batch --forward --fuzz=0 -p1 -d "$scratch/inkling" -i "$patch_file"
+    done
+  fi
   mv -T -- "$scratch/inkling" "$inkling_src"
 fi
 echo "Sources ready in $work/sources"

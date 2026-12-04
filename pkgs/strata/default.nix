@@ -14,6 +14,7 @@ pkgs.stdenv.mkDerivation {
     url = "https://codeload.github.com/${pin.owner}/${pin.repo}/tar.gz/${pin.rev}";
     inherit (pin) sha256;
   };
+  patches = map (patch: ./patches + "/${patch}") (pin.patches or [ ]);
   cmakeDir = "../engine/src/inkling2";
   nativeBuildInputs = [
     pkgs.cmake

@@ -110,7 +110,7 @@ manifest=pkgs/strata-unbiased/sources.json
 jq --arg upstream "$upstream_pin" --arg llama "$llama_pin" \
   '.upstream.rev = $upstream | .llama.rev = $llama | .patches = ["fixture.patch"]' \
   "$manifest" > "$scratch/strata.json"
-jq --arg inkling "$inkling_pin" '.rev = $inkling' pkgs/strata/source.json > "$scratch/inkling.json"
+jq --arg inkling "$inkling_pin" '.rev = $inkling | .patches = ["fixture.patch"]' pkgs/strata/source.json > "$scratch/inkling.json"
 mv "$scratch/inkling.json" pkgs/strata/source.json
 cat > pkgs/strata-unbiased/patches/fixture.patch <<'PATCH'
 --- a/CMakeLists.txt
@@ -118,6 +118,13 @@ cat > pkgs/strata-unbiased/patches/fixture.patch <<'PATCH'
 @@ -1 +1 @@
 -# pinned
 +# patched pin
+PATCH
+cat > pkgs/strata/patches/fixture.patch <<'PATCH'
+--- a/engine/src/inkling2/CMakeLists.txt
++++ b/engine/src/inkling2/CMakeLists.txt
+@@ -1 +1 @@
+-# inkling
++# patched inkling
 PATCH
 
 # A different commit or a mismatched gitlink must fail before publishing sources.
@@ -184,7 +191,7 @@ run 0 native/strata/run.sh qwen38 --gpu gfx1201 --help
 run 0 native/strata/fetch-sources.sh inkling2mini
 [[ $(cat "$FETCH_CALLS") == inkling ]]
 native_source_paths inkling2mini
-grep -Fxq '# inkling' "$inkling_src/engine/src/inkling2/CMakeLists.txt"
+grep -Fxq '# patched inkling' "$inkling_src/engine/src/inkling2/CMakeLists.txt"
 run 8 env CONFIGURE_FAIL=1 native/strata/build.sh inkling2mini
 says 'Building inkling2mini for gfx1100 with up to 4 parallel jobs'
 says 'configure-engine.log'

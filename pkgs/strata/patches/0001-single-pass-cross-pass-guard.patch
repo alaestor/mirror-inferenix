@@ -1,0 +1,73 @@
+diff --git a/engine/src/inkling2/hip/ink_hip_backend.hip.cpp b/engine/src/inkling2/hip/ink_hip_backend.hip.cpp
+--- a/engine/src/inkling2/hip/ink_hip_backend.hip.cpp
++++ b/engine/src/inkling2/hip/ink_hip_backend.hip.cpp
+@@ -811,17 +811,19 @@ class HipBackend final : public InkBackend {
+ 
+         // Precompute stacked cross-pass msg_queries [4, D] per core layer -> upload to GPU
+         {
+-            const auto& q_cp = host_tmp_.at("model.llm.middle_cycle_cross_pass_queries");
+-            const auto& kv_cp = host_tmp_.at("model.llm.middle_cycle_cross_pass_kv_queries");
+             const int core_len = c_.core_end - c_.core_start;
+             d_msg_queries_.resize(c_.n_phys);
+-            for (int i = 0; i < core_len; ++i) {
+-                std::vector<float> mq(4u * c_.hidden);
+-                std::memcpy(mq.data() + 0 * c_.hidden, q_cp.data()  + (2 * i + 0) * c_.hidden, c_.hidden * sizeof(float));
+-                std::memcpy(mq.data() + 1 * c_.hidden, kv_cp.data() + (2 * i + 0) * c_.hidden, c_.hidden * sizeof(float));
+-                std::memcpy(mq.data() + 2 * c_.hidden, kv_cp.data() + (2 * i + 1) * c_.hidden, c_.hidden * sizeof(float));
+-                std::memcpy(mq.data() + 3 * c_.hidden, q_cp.data()  + (2 * i + 1) * c_.hidden, c_.hidden * sizeof(float));
+-                if (!upload_raw(d_msg_queries_[c_.core_start + i], mq.data(), mq.size() * sizeof(float), err)) return false;
++            if (c_.num_passes > 1 && core_len > 0) {
++                const auto& q_cp = host_tmp_.at("model.llm.middle_cycle_cross_pass_queries");
++                const auto& kv_cp = host_tmp_.at("model.llm.middle_cycle_cross_pass_kv_queries");
++                for (int i = 0; i < core_len; ++i) {
++                    std::vector<float> mq(4u * c_.hidden);
++                    std::memcpy(mq.data() + 0 * c_.hidden, q_cp.data()  + (2 * i + 0) * c_.hidden, c_.hidden * sizeof(float));
++                    std::memcpy(mq.data() + 1 * c_.hidden, kv_cp.data() + (2 * i + 0) * c_.hidden, c_.hidden * sizeof(float));
++                    std::memcpy(mq.data() + 2 * c_.hidden, kv_cp.data() + (2 * i + 1) * c_.hidden, c_.hidden * sizeof(float));
++                    std::memcpy(mq.data() + 3 * c_.hidden, q_cp.data()  + (2 * i + 1) * c_.hidden, c_.hidden * sizeof(float));
++                    if (!upload_raw(d_msg_queries_[c_.core_start + i], mq.data(), mq.size() * sizeof(float), err)) return false;
++                }
+             }
+         }
+ 
+@@ -4438,7 +4440,7 @@ class HipBackend final : public InkBackend {
+                 }
+                 const double hp_t1 = hyb_prof_.on ? HybProf::now() : 0.0;
+                 const auto& dir = adj_dir_;
+-                const bool is_core_repeat_candidate = (ip >= c_.core_start && ip < c_.core_end && visit < (c_.core_start + 2 * (c_.core_end - c_.core_start)));
++                const bool is_core_repeat_candidate = (ip >= c_.core_start && ip < c_.core_end && visit < (c_.core_start + (c_.num_passes - 1) * (c_.core_end - c_.core_start)));
+ 
+                 std::vector<GpuExpertDesc> step_exps = h_layer_exps_[ip];
+                 bool any_gpu_exp = false;
+diff --git a/engine/src/inkling2/ink_cpu_backend.cpp b/engine/src/inkling2/ink_cpu_backend.cpp
+--- a/engine/src/inkling2/ink_cpu_backend.cpp
++++ b/engine/src/inkling2/ink_cpu_backend.cpp
+@@ -175,17 +175,19 @@ class CpuBackend final : public InkBackend {
+         }
+ 
+         // Precompute stacked cross-pass msg_queries [4, D] per core layer
+-        const auto& q_cp = trunk_f32_.at("model.llm.middle_cycle_cross_pass_queries");
+-        const auto& kv_cp = trunk_f32_.at("model.llm.middle_cycle_cross_pass_kv_queries");
+         const int core_len = c_.core_end - c_.core_start;
+         msg_queries_.resize(c_.n_phys);
+-        for (int i = 0; i < core_len; ++i) {
+-            auto& mq = msg_queries_[c_.core_start + i];
+-            mq.resize(4u * c_.hidden);
+-            std::memcpy(mq.data() + 0 * c_.hidden, q_cp.data()  + (2 * i + 0) * c_.hidden, c_.hidden * sizeof(float));
+-            std::memcpy(mq.data() + 1 * c_.hidden, kv_cp.data() + (2 * i + 0) * c_.hidden, c_.hidden * sizeof(float));
+-            std::memcpy(mq.data() + 2 * c_.hidden, kv_cp.data() + (2 * i + 1) * c_.hidden, c_.hidden * sizeof(float));
+-            std::memcpy(mq.data() + 3 * c_.hidden, q_cp.data()  + (2 * i + 1) * c_.hidden, c_.hidden * sizeof(float));
++        if (c_.num_passes > 1 && core_len > 0) {
++            const auto& q_cp = trunk_f32_.at("model.llm.middle_cycle_cross_pass_queries");
++            const auto& kv_cp = trunk_f32_.at("model.llm.middle_cycle_cross_pass_kv_queries");
++            for (int i = 0; i < core_len; ++i) {
++                auto& mq = msg_queries_[c_.core_start + i];
++                mq.resize(4u * c_.hidden);
++                std::memcpy(mq.data() + 0 * c_.hidden, q_cp.data()  + (2 * i + 0) * c_.hidden, c_.hidden * sizeof(float));
++                std::memcpy(mq.data() + 1 * c_.hidden, kv_cp.data() + (2 * i + 0) * c_.hidden, c_.hidden * sizeof(float));
++                std::memcpy(mq.data() + 2 * c_.hidden, kv_cp.data() + (2 * i + 1) * c_.hidden, c_.hidden * sizeof(float));
++                std::memcpy(mq.data() + 3 * c_.hidden, q_cp.data()  + (2 * i + 1) * c_.hidden, c_.hidden * sizeof(float));
++            }
+         }
+ 
+         // Pre-normalize static ShortConv weights to [C, 4] (lag 3..0)
