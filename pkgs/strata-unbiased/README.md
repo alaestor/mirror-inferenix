@@ -7,9 +7,11 @@ unpacked trees with `hash`. The native fetcher checks the Git commit IDs
 and verifies that UnbiasedStrata's llama.cpp gitlink matches the separate pin.
 
 [`default.nix`](default.nix) builds the
-Qwen HIP engines and HTTP frontend, or just the CPU frontend for the Inkling
-runner. The Qwen packing tools and small runtime data come from that same
-source pin.
+Qwen HIP engines and HTTP frontend by default, the CUDA engines when
+overridden with `backend = "cuda"` (for example with `cudaPackages_12_8`,
+`gpuArch = "61"`, and `experimentalSm60 = true` for Pascal), or just the CPU
+frontend for the Inkling runner. The Qwen packing tools and small runtime data
+come from that same source pin.
 
 The ordered [patch queue](patches/) preserves the source changes from the
 AMD/Nix fork:
