@@ -5,7 +5,13 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
 # shellcheck source=native/sources.sh
 source "$native_dir/sources.sh"
 
-usage() { echo 'Usage: native/build.sh {qwen38|inkling2mini} [--gpu gfx1100] [--jobs 4]'; }
+usage() {
+  cat <<'HELP'
+Usage: native/build.sh {qwen38|inkling2mini} [--gpu TARGET] [--jobs N]
+  --gpu TARGET  GPU architecture to build for (default: gfx1100)
+  --jobs N      Maximum parallel build jobs (default: 4)
+HELP
+}
 if [[ ${1:-} == --help || ${1:-} == -h ]]; then usage; exit 0; fi
 model=${1:-}
 native_model "$model"
@@ -35,6 +41,7 @@ build="$work/build/$gpu/$model"
 mkdir -p -- "$build"
 exec 9>"$build/build.lock"
 flock -n 9 || native_fail "Another build for $model on $gpu is running."
+printf 'Building %s for %s with up to %s parallel jobs\n' "$model" "$gpu" "$jobs"
 
 hip_flags=()
 if [[ $model == inkling2mini ]]; then
@@ -52,7 +59,7 @@ log="$build/dependencies.log"
 if ! {
   cmake --fresh -S "$native_dir/dependency-check" -B "$build/dependency-check" -G Ninja \
     "-DSTRATA_CHECK_MODEL=$model" "-DCMAKE_HIP_ARCHITECTURES=$gpu" "${hip_flags[@]}" &&
-    cmake --build "$build/dependency-check"
+    cmake --build "$build/dependency-check" --parallel "$jobs"
 } >"$log" 2>&1; then
   # The small probe cannot cover every compiler wrapper or ROCm layout.
   # Let the real configuration and build decide whether they can proceed.

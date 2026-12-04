@@ -6,15 +6,28 @@ as your regular user. If you're starting with Inkling 2 Mini, the
 
 ## Choose a GPU target
 
-Use the same target when building and serving. The RX 9070 and 9070 XT use
+Pass the same `--gpu` target when building and serving. The RX 9070 and 9070 XT use
 `gfx1201`, and the RX 7900 XT and 7900 XTX use `gfx1100`. If you're unsure,
 run `rocminfo | grep gfx` and look for the entry for your Radeon. See
 [AMD's ROCm installation guide](https://rocm.docs.amd.com/en/latest/install/rocm.html)
 for setup instructions for your GPU and distro.
 
+Both scripts default to `gfx1100` if you omit `--gpu`. Setting `gpu=gfx1201`
+in your shell does not change that default. Replace `gfx1201` in the examples
+with your GPU's target.
+
+## Choose build parallelism
+
+Both models build with four parallel jobs by default. Use `--jobs N` to
+change that limit. For example, to build Inkling with eight jobs after fetching
+its sources:
+
 ```bash
-gpu=gfx1201  # Set this again if you open a new terminal.
+./native/build.sh inkling2mini --gpu gfx1201 --jobs 8
 ```
+
+Try `--jobs 2` if compilation slows down your desktop. This option only
+affects compilation, not serving.
 
 ## Configure local models
 
@@ -44,13 +57,12 @@ trust.
 
 ```bash
 ./native/fetch-sources.sh qwen38
-./native/build.sh qwen38 --gpu "$gpu"
+./native/build.sh qwen38 --gpu gfx1201
 ```
 
 The fetch step verifies the pinned Git commits and exports their source
 trees. The build uses local sources. Both write under `native/.work/`;
-rerun them after updating the checkout. If compilation slows your desktop,
-add `--jobs 2` to the build command. The same applies to Inkling.
+rerun them after updating the checkout.
 
 If you already have a working pack, skip preparation. Otherwise, create
 the Python environment and prepare the pack once. This uses additional
@@ -69,7 +81,7 @@ compatible local Q2_0 draft GGUF or a directory of raw BF16 tensors with its
 directory.
 
 ```bash
-./native/run.sh qwen38 --gpu "$gpu"
+./native/run.sh qwen38 --gpu gfx1201
 ```
 
 To run Qwen in the background instead, append `start` after the GPU option.

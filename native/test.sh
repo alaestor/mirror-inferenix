@@ -148,8 +148,10 @@ run 0 native/fetch-sources.sh qwen38
 
 build=native/.work/build/gfx1201/qwen38
 run 0 native/build.sh qwen38 --gpu gfx1201 --jobs 2
+says 'Building qwen38 for gfx1201 with up to 2 parallel jobs'
 silent_about 'inferenix: warning:'
 grep -Fq -- '-DFETCHCONTENT_FULLY_DISCONNECTED=ON' "$CALLS"
+grep -Fq -- "/$build/dependency-check --parallel 2" "$CALLS"
 grep -Fq -- '--parallel 2 --target unbiased-strata strata strata-device native_expert_parity' "$CALLS"
 [[ -e $build/ready ]]
 
@@ -184,6 +186,7 @@ run 0 native/fetch-sources.sh inkling2mini
 native_source_paths inkling2mini
 grep -Fxq '# inkling' "$inkling_src/engine/src/inkling2/CMakeLists.txt"
 run 8 env CONFIGURE_FAIL=1 native/build.sh inkling2mini
+says 'Building inkling2mini for gfx1100 with up to 4 parallel jobs'
 says 'configure-engine.log'
 if grep -Fq -- '-DSTRATA_HIP_CXX=' "$CALLS"; then exit 1; fi
 run 1 env INFERENIX_NATIVE_HIPCC="$scratch/missing-compiler" native/build.sh inkling2mini
