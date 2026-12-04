@@ -111,6 +111,11 @@ run_prepare 'model shard.gguf' nodraft 'packed draft.gguf' > stdout
 [[ $(cat nodraft/pack/dense.bin) == existing && -s nodraft/mtp/experts.bin ]]
 
 # The backend gets usable arguments even when optional inputs are missing.
+run_serve 'model shard.gguf' missing > stdout 2> stderr
+grep -Fx -- '--spec' stdout
+grep -Fx '4' stdout
+if grep -Fxq -- '--mtp' stdout; then exit 1; fi
+grep -F 'Serving without MTP' stderr
 run_serve 'model shard.gguf' missing --mmproj 'vision data.gguf' -- --spec 2 > stdout 2> stderr
 grep -Fx 'mock-frontend' stdout
 grep -Fx 'model shard.gguf' stdout

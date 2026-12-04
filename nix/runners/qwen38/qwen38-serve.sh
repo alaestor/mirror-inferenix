@@ -26,7 +26,7 @@ draft_args=()
 if [[ -d $mtp ]]; then
   qwen38_check_pack mtp "$mtp" ||
     qwen38_warn 'Trying the supplied draft pack anyway.'
-  draft_args=(--mtp "$mtp" --spec 4)
+  draft_args=(--mtp "$mtp")
 else
   qwen38_warn "No draft pack at $mtp. Serving without MTP."
 fi
@@ -34,7 +34,7 @@ fi
 export LLAMA_ARG_OFFLINE=1
 qwen38_run "$qwen38_frontend" --engine strata --model "$STRATA_MODEL" \
   "${strata_server_args[@]}" -- \
-  --native "$STRATA_MODEL" --pack "$pack" "${draft_args[@]}" \
+  --native "$STRATA_MODEL" --pack "$pack" "${draft_args[@]}" --spec 4 \
   --expert-profile "$pack/expert-profile.bin" --expert-cache auto --prefill auto \
   --resident-experts --ple-io "${STRATA_QWEN38_PLE_IO:-mmap}" \
   --vram-reserve-mib "${STRATA_QWEN38_VRAM_RESERVE_MIB:-4096}" \
