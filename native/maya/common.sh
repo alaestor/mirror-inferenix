@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 native_dir=$(cd -- "${BASH_SOURCE[0]%/*}" && pwd -P)
-repo=${native_dir%/*}
+repo=${native_dir%/*/*}
 work=$native_dir/.work
 
 native_fail() { printf 'inferenix: %s\n' "$*" >&2; return 1; }
@@ -11,19 +11,12 @@ native_require() {
     command -v "$cmd" >/dev/null || missing+=("$cmd")
   done
   if (( ${#missing[@]} )); then
-    native_fail "Missing commands on PATH: ${missing[*]}. See native/README.md."
+    native_fail "Missing commands on PATH: ${missing[*]}. See native/maya/README.md."
   fi
 }
 
-native_model() {
-  case "$1" in
-    qwen38|inkling2mini) ;;
-    *) native_fail "Unknown model: ${1:-<unset>}. Choose qwen38 or inkling2mini." ;;
-  esac
-}
-
 native_gpu() {
-  [[ $1 =~ ^gfx[0-9a-f]+$ ]] || native_fail "Invalid GPU target: '$1'. Use a gfx name from rocminfo, such as gfx1201."
+  [[ $1 =~ ^gfx[0-9a-f]+$ ]] || native_fail "Invalid GPU target: '$1'. Use a gfx name from rocminfo, such as gfx1100."
 }
 
 native_check_cmake() {
@@ -41,7 +34,7 @@ native_check_runtime() {
   native_require ldd || return
   for binary; do
     if [[ ! -x $binary ]]; then
-      native_fail "Missing executable: $binary. Run native/build.sh for this model and GPU."
+      native_fail "Missing executable: $binary. Run native/maya/build.sh for this GPU."
       return
     fi
     if ! result=$(ldd "$binary" 2>&1) || [[ $result == *'not found'* ]]; then

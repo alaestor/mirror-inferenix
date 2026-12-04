@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# shellcheck source=native/common.sh
+# shellcheck source=native/strata/common.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
-# shellcheck source=native/sources.sh
+# shellcheck source=native/strata/sources.sh
 source "$native_dir/sources.sh"
 
-usage() { echo 'Usage: native/fetch-sources.sh [qwen38|inkling2mini|all]'; }
+usage() { echo 'Usage: native/strata/fetch-sources.sh [qwen38|inkling2mini|all]'; }
 case ${1:-all} in
   -h|--help) usage; exit 0 ;;
   qwen38|inkling2mini|all) model=${1:-all} ;;

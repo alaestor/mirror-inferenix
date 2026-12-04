@@ -5,9 +5,9 @@ here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 fixture="$scratch/inferenix test"
-mkdir -p "$fixture/native" "$scratch/bin"
-cp "$here"/{common,sources,fetch-sources,build,prepare-qwen38,run}.sh "$fixture/native/"
-cp -r "$here/../pkgs" "$here/../nix" "$fixture/"
+mkdir -p "$fixture/native/strata" "$scratch/bin"
+cp "$here"/{common,sources,fetch-sources,build,prepare-qwen38,run}.sh "$fixture/native/strata/"
+cp -r "$here/../../pkgs" "$here/../../nix" "$fixture/"
 real_git=$(command -v git)
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_ALLOW_PROTOCOL=file
 export REAL_GIT="$real_git" REMOTES="$scratch/remotes" FETCH_CALLS="$scratch/fetch-calls"
@@ -73,13 +73,13 @@ silent_about() {
 # Missing required commands are reported together before CMake runs.
 mkdir "$scratch/minimal"
 for tool in bash dirname cmake ninja; do ln -s "$(command -v "$tool")" "$scratch/minimal/$tool"; done
-run 1 env PATH="$scratch/minimal" native/build.sh qwen38
+run 1 env PATH="$scratch/minimal" native/strata/build.sh qwen38
 says 'Missing commands on PATH: jq sha256sum'
 [[ ! -s $CALLS ]]
 
 # Do not compile or try to download implicitly when sources are absent.
-run 1 native/build.sh qwen38 --gpu gfx1201
-says 'Run native/fetch-sources.sh qwen38 first'
+run 1 native/strata/build.sh qwen38 --gpu gfx1201
+says 'Run native/strata/fetch-sources.sh qwen38 first'
 [[ ! -s $CALLS ]]
 
 commit_fixture() {
@@ -122,32 +122,32 @@ PATCH
 
 # A different commit or a mismatched gitlink must fail before publishing sources.
 cp "$scratch/strata.json" "$manifest"
-run 1 env WRONG_FETCH=1 native/fetch-sources.sh qwen38
+run 1 env WRONG_FETCH=1 native/strata/fetch-sources.sh qwen38
 says 'Fetched commit for UnbiasedStrata does not match the pin'
-[[ -z $(ls -A native/.work/sources) ]]
+[[ -z $(ls -A native/strata/.work/sources) ]]
 jq --arg wrong "$upstream_pin" '.llama.rev = $wrong' "$scratch/strata.json" > "$manifest"
-run 1 native/fetch-sources.sh qwen38
+run 1 native/strata/fetch-sources.sh qwen38
 says 'third_party/llama.cpp gitlink does not match the pin'
-[[ -z $(ls -A native/.work/sources) ]]
+[[ -z $(ls -A native/strata/.work/sources) ]]
 cp "$scratch/strata.json" "$manifest"
 
-# shellcheck source=native/common.sh
-source "$fixture/native/common.sh"
-# shellcheck source=native/sources.sh
-source "$fixture/native/sources.sh"
+# shellcheck source=native/strata/common.sh
+source "$fixture/native/strata/common.sh"
+# shellcheck source=native/strata/sources.sh
+source "$fixture/native/strata/sources.sh"
 
 # Export the pinned tree rather than the remote tip, patch it, and reuse it offline.
-run 0 native/fetch-sources.sh qwen38
+run 0 native/strata/fetch-sources.sh qwen38
 [[ $(cat "$FETCH_CALLS") == $'upstream\nllama' ]]
 native_source_paths qwen38
 grep -Fxq '# patched pin' "$strata_src/CMakeLists.txt"
 grep -Fxq '# llama' "$strata_src/third_party/llama.cpp/ggml/CMakeLists.txt"
 [[ ! -e $strata_src/.git && ! -e $strata_src/third_party/llama.cpp/.git ]]
-run 0 native/fetch-sources.sh qwen38
+run 0 native/strata/fetch-sources.sh qwen38
 [[ ! -s $FETCH_CALLS ]]
 
-build=native/.work/build/gfx1201/qwen38
-run 0 native/build.sh qwen38 --gpu gfx1201 --jobs 2
+build=native/strata/.work/build/gfx1201/qwen38
+run 0 native/strata/build.sh qwen38 --gpu gfx1201 --jobs 2
 says 'Building qwen38 for gfx1201 with up to 2 parallel jobs'
 silent_about 'inferenix: warning:'
 grep -Fq -- '-DFETCHCONTENT_FULLY_DISCONNECTED=ON' "$CALLS"
@@ -157,7 +157,7 @@ grep -Fq -- '--parallel 2 --target unbiased-strata strata strata-device native_e
 
 # A failed probe is advisory. The real build may work with this toolchain.
 export PROBE_FAIL=1
-run 0 native/build.sh qwen38 --gpu gfx1201
+run 0 native/strata/build.sh qwen38 --gpu gfx1201
 says 'Trying the build anyway.'
 says 'missing hipBLAS development package'
 silent_about 'Raw CMake diagnostic'
@@ -166,7 +166,7 @@ grep -Fq 'Raw CMake diagnostic' "$build/dependencies.log"
 
 # A real configure failure stops the build and points to the full log.
 export PROBE_FAIL=0 CONFIGURE_FAIL=1
-run 8 native/build.sh qwen38 --gpu gfx1201
+run 8 native/strata/build.sh qwen38 --gpu gfx1201
 says 'configure-strata.log'
 silent_about 'Raw configure diagnostic'
 grep -Fq 'Raw configure diagnostic' "$build/configure-strata.log"
@@ -174,22 +174,22 @@ grep -Fq 'Raw configure diagnostic' "$build/configure-strata.log"
 if grep -Fq -- '--target' "$CALLS"; then exit 1; fi
 
 export CONFIGURE_FAIL=0
-run 0 native/build.sh qwen38 --gpu gfx1201
+run 0 native/strata/build.sh qwen38 --gpu gfx1201
 export BUILD_FAIL=7
-run 7 native/build.sh qwen38 --gpu gfx1201
+run 7 native/strata/build.sh qwen38 --gpu gfx1201
 [[ ! -e $build/ready ]]
-run 0 native/run.sh qwen38 --gpu gfx1201 --help
+run 0 native/strata/run.sh qwen38 --gpu gfx1201 --help
 
 # Leave compiler discovery to CMake unless the caller names a compiler.
-run 0 native/fetch-sources.sh inkling2mini
+run 0 native/strata/fetch-sources.sh inkling2mini
 [[ $(cat "$FETCH_CALLS") == inkling ]]
 native_source_paths inkling2mini
 grep -Fxq '# inkling' "$inkling_src/engine/src/inkling2/CMakeLists.txt"
-run 8 env CONFIGURE_FAIL=1 native/build.sh inkling2mini
+run 8 env CONFIGURE_FAIL=1 native/strata/build.sh inkling2mini
 says 'Building inkling2mini for gfx1100 with up to 4 parallel jobs'
 says 'configure-engine.log'
 if grep -Fq -- '-DSTRATA_HIP_CXX=' "$CALLS"; then exit 1; fi
-run 1 env INFERENIX_NATIVE_HIPCC="$scratch/missing-compiler" native/build.sh inkling2mini
+run 1 env INFERENIX_NATIVE_HIPCC="$scratch/missing-compiler" native/strata/build.sh inkling2mini
 says 'Fix the path or unset it for automatic discovery.'
 [[ ! -s $CALLS ]]
 
@@ -197,6 +197,6 @@ says 'Fix the path or unset it for automatic discovery.'
 printf gguf > 'test model.gguf'
 mkdir -p packs/pack
 for file in dense.bin index.txt native_experts.txt expert-profile.bin; do printf pack > "packs/pack/$file"; done
-run 0 native/prepare-qwen38.sh 'test model.gguf' packs
+run 0 native/strata/prepare-qwen38.sh 'test model.gguf' packs
 says 'No packs to prepare'
 echo 'PASS: pinned Git fetch, build preflight, and local pack reuse'

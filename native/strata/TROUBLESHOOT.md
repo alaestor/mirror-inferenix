@@ -4,7 +4,7 @@
 
 If the dependency check says "Trying the build anyway," let the build
 continue. The check can't recognize every ROCm layout. If the build
-fails, look under `native/.work/build/<gpu>/<model>/`.
+fails, look under `native/strata/.work/build/<gpu>/<model>/`.
 `dependencies.log` has the compiler check, and `configure-*.log` has
 the CMake configuration output.
 

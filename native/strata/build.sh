@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# shellcheck source=native/common.sh
+# shellcheck source=native/strata/common.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
-# shellcheck source=native/sources.sh
+# shellcheck source=native/strata/sources.sh
 source "$native_dir/sources.sh"
 
 usage() {
   cat <<'HELP'
-Usage: native/build.sh {qwen38|inkling2mini} [--gpu TARGET] [--jobs N]
+Usage: native/strata/build.sh {qwen38|inkling2mini} [--gpu TARGET] [--jobs N]
   --gpu TARGET  GPU architecture to build for (default: gfx1100)
   --jobs N      Maximum parallel build jobs (default: 4)
 HELP
@@ -34,7 +34,7 @@ native_check_cmake
 native_source_paths "$model"
 if [[ ! -f $strata_src/CMakeLists.txt || ! -f $strata_src/third_party/llama.cpp/ggml/CMakeLists.txt ||
   ( $model == inkling2mini && ! -f $inkling_src/engine/src/inkling2/CMakeLists.txt ) ]]; then
-  native_fail "Pinned sources are missing. Run native/fetch-sources.sh $model first."
+  native_fail "Pinned sources are missing. Run native/strata/fetch-sources.sh $model first."
 fi
 
 build="$work/build/$gpu/$model"
@@ -78,7 +78,7 @@ configure() {
   cmake --fresh -G Ninja -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_FULLY_DISCONNECTED=ON \
     -S "$source" -B "$build/$component" "$@" >"$log" 2>&1 || {
     status=$?
-    native_fail "Could not configure $model $component. See $log and native/README.md." || return "$status"
+    native_fail "Could not configure $model $component. See $log and native/strata/README.md." || return "$status"
   }
 }
 frontend_flags=(-DSTRATA_ENABLE_CUDA=OFF -DSTRATA_BUILD_TESTS=OFF -DSTRATA_PORTABLE=ON -DBUILD_SHARED_LIBS=OFF)

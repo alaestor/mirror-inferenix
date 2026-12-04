@@ -1,0 +1,176 @@
+#!/usr/bin/env bash
+# Test the native Maya entry points without ROCm, network access, or model weights.
+set -euo pipefail
+here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+scratch=$(mktemp -d)
+trap 'rm -rf -- "$scratch"' EXIT
+fixture="$scratch/inferenix test"
+mkdir -p "$fixture/native/maya" "$fixture/native/strata/dependency-check" "$scratch/bin"
+cp "$here"/{common,sources,fetch-sources,build,run}.sh "$fixture/native/maya/"
+cp -r "$here/../../pkgs" "$here/../../nix" "$fixture/"
+real_git=$(command -v git)
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_ALLOW_PROTOCOL=file
+export REAL_GIT="$real_git" REMOTES="$scratch/remotes" FETCH_CALLS="$scratch/fetch-calls"
+export PATH="$scratch/bin:$PATH" CALLS="$scratch/calls" PROBE_FAIL=0 BUILD_FAIL=0 CONFIGURE_FAIL=0
+unset INFERENIX_ENV_FILE ROCM_PATH
+
+printf '#!%s\n' "$BASH" > "$scratch/bin/cmake"
+cat >> "$scratch/bin/cmake" <<'MOCK'
+set -eu
+if [[ $1 == --version ]]; then echo 'cmake version 3.24.0'; exit 0; fi
+printf '%s\n' "$*" >> "$CALLS"
+if [[ $* == *dependency-check* && $PROBE_FAIL == 1 ]]; then
+  echo 'Strata dependency: missing hipBLAS development package.'
+  echo 'Raw CMake diagnostic'
+  exit 1
+fi
+if [[ $1 == --fresh && $* != *dependency-check* && $CONFIGURE_FAIL == 1 ]]; then
+  echo 'Raw configure diagnostic'
+  exit 8
+fi
+if [[ $1 == --build && $* != *dependency-check* ]]; then exit "$BUILD_FAIL"; fi
+MOCK
+printf '#!%s\nexit 0\n' "$BASH" > "$scratch/bin/ninja"
+printf '#!%s\n' "$BASH" > "$scratch/bin/git"
+cat >> "$scratch/bin/git" <<'MOCK'
+set -eu
+args=("$@")
+for i in "${!args[@]}"; do
+  case ${args[i]} in
+    https://github.com/alesha-pro/maya-inkling-mini.git) remote=maya ;;
+    https://github.com/ggml-org/llama.cpp.git) remote=llama ;;
+    https://*) echo "Unexpected fetch URL: ${args[i]}" >&2; exit 1 ;;
+    *) continue ;;
+  esac
+  printf '%s\n' "$remote" >> "$FETCH_CALLS"
+  args[i]="file://$REMOTES/$remote"
+  if [[ $remote == maya && ${WRONG_FETCH:-0} == 1 ]]; then args[i+1]=HEAD; fi
+  break
+done
+GIT_ALLOW_PROTOCOL=file exec "$REAL_GIT" "${args[@]}"
+MOCK
+chmod +x "$scratch/bin/"{cmake,ninja,git}
+cd -- "$fixture"
+
+run() {
+  local expected=$1 actual=0
+  shift
+  : > "$CALLS"
+  : > "$FETCH_CALLS"
+  "$@" > "$scratch/output" 2>&1 || actual=$?
+  if [[ $actual != "$expected" ]]; then
+    cat "$scratch/output" >&2
+    printf 'Expected exit %s, got %s: %s\n' "$expected" "$actual" "$*" >&2
+    exit 1
+  fi
+}
+says() { grep -Fq -- "$1" "$scratch/output" || { cat "$scratch/output" >&2; return 1; }; }
+silent_about() {
+  ! grep -F -- "$1" "$scratch/output" || { cat "$scratch/output" >&2; return 1; }
+}
+
+# Missing required commands are reported together before CMake runs.
+mkdir "$scratch/minimal"
+for tool in bash dirname cmake ninja; do ln -s "$(command -v "$tool")" "$scratch/minimal/$tool"; done
+run 1 env PATH="$scratch/minimal" native/maya/build.sh
+says 'Missing commands on PATH: jq sha256sum'
+[[ ! -s $CALLS ]]
+
+# Do not compile or try to download implicitly when sources are absent.
+run 1 native/maya/build.sh --gpu gfx1100
+says 'Run native/maya/fetch-sources.sh first'
+[[ ! -s $CALLS ]]
+
+commit_fixture() {
+  git -C "$REMOTES/$1" -c user.name=Fixture -c user.email=fixture@example.invalid \
+    -c commit.gpgSign=false commit --quiet -m "$2" || return
+  git -C "$REMOTES/$1" rev-parse HEAD
+}
+
+mkdir -p "$REMOTES/llama/ggml" "$REMOTES/maya/serve" "$REMOTES/maya/tools/ik2"
+for remote in llama maya; do
+  git init --quiet --template= --object-format=sha1 "$REMOTES/$remote"
+done
+printf '# llama\n' > "$REMOTES/llama/ggml/CMakeLists.txt"
+git -C "$REMOTES/llama" add -- ggml
+llama_pin=$(commit_fixture llama 'Pinned llama.cpp')
+printf '# pinned\n' > "$REMOTES/maya/CMakeLists.txt"
+printf '# server\n' > "$REMOTES/maya/serve/server.py"
+printf '# tokenizer\n' > "$REMOTES/maya/tools/strata_tokenizer.py"
+printf '{{ messages }}\n' > "$REMOTES/maya/tools/ik2/chat_template.jinja"
+git -C "$REMOTES/maya" add -- CMakeLists.txt serve tools
+maya_pin=$(commit_fixture maya 'Pinned Maya PR #25')
+printf '# newer\n' > "$REMOTES/maya/CMakeLists.txt"
+git -C "$REMOTES/maya" add -- CMakeLists.txt
+commit_fixture maya 'Newer Maya' >/dev/null
+
+manifest=pkgs/maya/sources.json
+jq --arg maya "$maya_pin" --arg llama "$llama_pin" \
+  '.upstream.rev = $maya | .llama.rev = $llama | .patches = ["fixture.patch"]' \
+  "$manifest" > "$scratch/maya.json"
+cat > pkgs/maya/patches/fixture.patch <<'PATCH'
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1 +1 @@
+-# pinned
++# patched maya pin
+PATCH
+
+# A wrong commit must fail before publishing sources.
+cp "$scratch/maya.json" "$manifest"
+run 1 env WRONG_FETCH=1 native/maya/fetch-sources.sh
+says 'Fetched commit for maya-inkling-mini does not match the pin'
+[[ -z $(ls -A native/maya/.work/sources) ]]
+
+# shellcheck source=native/maya/common.sh
+source "$fixture/native/maya/common.sh"
+# shellcheck source=native/maya/sources.sh
+source "$fixture/native/maya/sources.sh"
+
+# Export the pinned tree rather than the remote tip, patch it, and reuse it offline.
+run 0 native/maya/fetch-sources.sh
+[[ $(cat "$FETCH_CALLS") == $'maya\nllama' ]]
+native_source_paths
+grep -Fxq '# patched maya pin' "$maya_src/CMakeLists.txt"
+grep -Fxq '# llama' "$llama_src/ggml/CMakeLists.txt"
+[[ ! -e $maya_src/.git && ! -e $llama_src/.git ]]
+run 0 native/maya/fetch-sources.sh
+[[ ! -s $FETCH_CALLS ]]
+
+build=native/maya/.work/build/gfx1100/maya
+run 0 native/maya/build.sh --gpu gfx1100 --jobs 2
+says 'Building maya-ik2 for gfx1100 with up to 2 parallel jobs'
+silent_about 'inferenix: warning:'
+grep -Fq -- '-DFETCHCONTENT_FULLY_DISCONNECTED=ON' "$CALLS"
+grep -Fq -- '-DSTRATA_HIP_IK2_SPIKE=ON' "$CALLS"
+grep -Fq -- '-DSTRATA_PREFILL_MMQ=ON' "$CALLS"
+grep -Fq -- "-DSTRATA_GGML_DIR=$llama_src" "$CALLS"
+grep -Fq -- '--parallel 2 --target maya-ik2' "$CALLS"
+[[ -e $build/ready ]]
+grep -Fxq "$maya_src" "$build/ready"
+
+# A failed probe is advisory.
+export PROBE_FAIL=1
+run 0 native/maya/build.sh --gpu gfx1100
+says 'Trying the build anyway.'
+says 'missing hipBLAS development package'
+silent_about 'Raw CMake diagnostic'
+grep -Fq 'Raw CMake diagnostic' "$build/dependencies.log"
+[[ -e $build/ready ]]
+
+# Configure or build failure clears ready.
+export PROBE_FAIL=0 CONFIGURE_FAIL=1
+run 8 native/maya/build.sh --gpu gfx1100
+says 'configure-maya.log'
+silent_about 'Raw configure diagnostic'
+[[ ! -e $build/ready ]]
+
+export CONFIGURE_FAIL=0
+run 0 native/maya/build.sh --gpu gfx1100
+export BUILD_FAIL=7
+run 7 native/maya/build.sh --gpu gfx1100
+[[ ! -e $build/ready ]]
+
+run 0 native/maya/run.sh --help
+says 'Usage: native/maya/run.sh'
+echo 'PASS: native Maya pinned fetch, patch, build preflight, and runner wiring'

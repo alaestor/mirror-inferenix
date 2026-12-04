@@ -4,6 +4,7 @@ result
 result-*
 /dist/
 /native/.work/
+/native/*/.work/
 /.venv/
 /models/
 /qwen38-packs/

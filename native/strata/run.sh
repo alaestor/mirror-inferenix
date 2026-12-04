@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# shellcheck source=native/common.sh
+# shellcheck source=native/strata/common.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
 
 usage() {
   cat <<'HELP'
-Usage: native/run.sh {qwen38|inkling2mini} [--gpu gfx1100] [--env-file PATH] [runner options]
-       native/run.sh qwen38 [--gpu gfx1100] {start|stop|status|logs} [runner options]
+Usage: native/strata/run.sh {qwen38|inkling2mini} [--gpu gfx1100] [--env-file PATH] [runner options]
+       native/strata/run.sh qwen38 [--gpu gfx1100] {start|stop|status|logs} [runner options]
 HELP
 }
 if [[ ${1:-} == --help || ${1:-} == -h ]]; then usage; exit 0; fi
@@ -25,7 +25,7 @@ runners=$repo/nix/runners
 source "$runners/launcher-common.sh"
 
 require_build() {
-  [[ -f $build/ready ]] || native_fail "No completed build for $model ($gpu). Run native/build.sh $model --gpu $gpu."
+  [[ -f $build/ready ]] || native_fail "No completed build for $model ($gpu). Run native/strata/build.sh $model --gpu $gpu."
 }
 
 if [[ $model == inkling2mini ]]; then

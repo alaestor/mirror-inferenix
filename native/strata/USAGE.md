@@ -23,7 +23,7 @@ change that limit. For example, to build Inkling with eight jobs after fetching
 its sources:
 
 ```bash
-./native/build.sh inkling2mini --gpu gfx1201 --jobs 8
+./native/strata/build.sh inkling2mini --gpu gfx1201 --jobs 8
 ```
 
 Try `--jobs 2` if compilation slows down your desktop. This option only
@@ -31,7 +31,7 @@ affects compilation, not serving.
 
 ## Configure local models
 
-Copy [`.env.template`](../.env.template) to `.env` if you don't already
+Copy [`.env.template`](../../.env.template) to `.env` if you don't already
 have one. Set the entries for the model you want to run, using your actual
 filenames. Relative paths in these examples are relative to the checkout
 root. Full paths work too, so you don't have to move any downloads.
@@ -56,12 +56,12 @@ trust.
 ## Build and run Qwen3.8 Swift
 
 ```bash
-./native/fetch-sources.sh qwen38
-./native/build.sh qwen38 --gpu gfx1201
+./native/strata/fetch-sources.sh qwen38
+./native/strata/build.sh qwen38 --gpu gfx1201
 ```
 
 The fetch step verifies the pinned Git commits and exports their source
-trees. The build uses local sources. Both write under `native/.work/`;
+trees. The build uses local sources. Both write under `native/strata/.work/`;
 rerun them after updating the checkout.
 
 If you already have a working pack, skip preparation. Otherwise, create
@@ -71,7 +71,7 @@ disk space and leaves the GGUFs untouched.
 ```bash
 python3 -m venv .venv
 .venv/bin/python -m pip install numpy regex pyyaml tqdm
-./native/prepare-qwen38.sh
+./native/strata/prepare-qwen38.sh
 ```
 
 For optional speculative decoding, set `INFERENIX_MTP_SOURCE_QWEN38` to a
@@ -81,11 +81,11 @@ compatible local Q2_0 draft GGUF or a directory of raw BF16 tensors with its
 directory.
 
 ```bash
-./native/run.sh qwen38 --gpu gfx1201
+./native/strata/run.sh qwen38 --gpu gfx1201
 ```
 
 To run Qwen in the background instead, append `start` after the GPU option.
-Use `./native/run.sh qwen38 status`, `logs`, or `stop` to manage it.
+Use `./native/strata/run.sh qwen38 status`, `logs`, or `stop` to manage it.
 Those three commands don't need a GPU option or model config.
 
 ## Check readiness
