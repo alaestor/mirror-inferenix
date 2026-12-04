@@ -122,6 +122,12 @@ grep -F 'Trying the supplied pack anyway' stderr
 grep -F 'Serving without MTP' stderr
 run_serve 'model shard.gguf' 'prepared data' > stdout 2> stderr
 grep -Fx 'prepared data/mtp' stdout
+grep -Fx 'mmap' stdout
+[[ ! -s stderr ]]
+
+# Optional PLE I/O mode resolves through INFERENIX_PLE_IO_QWEN38 and keeps mmap as default.
+INFERENIX_PLE_IO_QWEN38=direct run_serve 'model shard.gguf' 'prepared data' > stdout 2> stderr
+grep -Fx 'direct' stdout
 [[ ! -s stderr ]]
 
 # Optional provenance is advisory, including for a renamed or replaced model.

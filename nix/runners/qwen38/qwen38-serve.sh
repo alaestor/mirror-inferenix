@@ -36,6 +36,6 @@ qwen38_run "$qwen38_frontend" --engine strata --model "$STRATA_MODEL" \
   "${strata_server_args[@]}" -- \
   --native "$STRATA_MODEL" --pack "$pack" "${draft_args[@]}" \
   --expert-profile "$pack/expert-profile.bin" --expert-cache auto --prefill auto \
-  --resident-experts --ple-io mmap \
+  --resident-experts --ple-io "${STRATA_QWEN38_PLE_IO:-mmap}" \
   --vram-reserve-mib "${STRATA_QWEN38_VRAM_RESERVE_MIB:-4096}" \
   "${strata_engine_args[@]}"

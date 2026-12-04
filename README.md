@@ -64,6 +64,14 @@ memory to 48 GiB by default and disables service swap.
 The flake does not download model weights, vision projectors, or draft
 tensors. Supply any of those files your runner needs.
 
+## NixOS module
+
+Import `inputs.inferenix.nixosModules.qwen38` (or `default`) to manage Qwen3.8
+as a NixOS systemd service (`services.inferenix.qwen38`) with a Nix-generated
+`--env-file`, cgroup memory limits, `Restart = "no"`, and optional CUDA builds
+(`backend = "cuda"`, including Pascal `sm_61` via `cudaPackages_12_8` and
+`experimentalSm60 = true`).
+
 ## Open Container Images
 
 The [images](oci/) package Qwen3.8 Swift and Inkling 2 Mini for

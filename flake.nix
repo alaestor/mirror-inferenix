@@ -12,6 +12,7 @@
       systems = [ "x86_64-linux" ];
       imports = [
         ./nix/engines.nix
+        ./nix/nixos
         ./nix/runners
         ./oci
       ];
