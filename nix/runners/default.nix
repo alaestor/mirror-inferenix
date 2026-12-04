@@ -3,6 +3,7 @@
     ./inkling2mini
     ./qwen36
     ./qwen38
+    ./qwen4
   ];
 
   perSystem = { pkgs, ... }: {

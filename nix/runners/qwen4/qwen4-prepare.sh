@@ -1,0 +1,95 @@
+# shellcheck shell=bash
+strata_parse_env_args "$@"
+set -- "${strata_launch_args[@]}"
+if [[ ${1:-} == --help || ${1:-} == -h ]]; then
+  echo 'Usage: prepare [--env-file PATH] [MODEL.gguf OUTPUT_DIR [MTP_GGUF]]'
+  exit 0
+fi
+load_qwen4_env
+case $# in
+  0) ;;
+  2|3)
+    STRATA_MODEL=$1
+    STRATA_PREPARED_DIR=$2
+    if (( $# == 3 )); then STRATA_QWEN4_MTP_SOURCE=$3; fi
+    ;;
+  *) qwen4_fail 'Usage: prepare [--env-file PATH] [MODEL.gguf OUTPUT_DIR [MTP_GGUF]]' ;;
+esac
+qwen4_check_model "$STRATA_MODEL"
+if [[ -z $STRATA_PREPARED_DIR ]]; then qwen4_fail 'Output directory must not be empty.'; fi
+
+out=$STRATA_PREPARED_DIR
+draft=$STRATA_QWEN4_MTP_SOURCE
+want_trunk=true
+want_pack=true
+want_mtp=true
+
+if [[ -e $out/trunk40.gguf || -L $out/trunk40.gguf ]]; then
+  want_trunk=false
+  if [[ ! -f $out/trunk40.gguf || ! -r $out/trunk40.gguf || ! -s $out/trunk40.gguf ]]; then
+    qwen4_warn "Keeping existing $out/trunk40.gguf as-is, but it is not a readable nonempty file."
+  fi
+fi
+if [[ -e $out/pack || -L $out/pack ]]; then
+  want_pack=false
+  qwen4_check_pack pack "$out/pack" ||
+    qwen4_warn 'Keeping the existing pack as-is. Use a fresh output directory to rebuild it.'
+fi
+if [[ -e $out/mtp || -L $out/mtp ]]; then
+  want_mtp=false
+  qwen4_check_pack mtp "$out/mtp" ||
+    qwen4_warn 'Keeping the existing draft pack as-is. Use a fresh output directory to rebuild it.'
+fi
+if [[ $want_mtp == true ]]; then
+  if [[ -z $draft ]]; then
+    want_mtp=false
+  elif [[ ! -f $draft || ! -r $draft || ! -s $draft ]]; then
+    qwen4_fail "MTP sidecar GGUF is not a readable, nonempty file: $draft"
+  fi
+fi
+
+if [[ $want_trunk == false && $want_pack == false && $want_mtp == false ]]; then
+  echo "No packs to prepare in $out."
+  exit 0
+fi
+
+publish_entry() {
+  if ! mv -nT -- "$1" "$2" || [[ -e $1 ]]; then
+    qwen4_fail "Could not publish $2 without replacing an existing entry."
+  fi
+}
+
+mkdir -p -- "$out"
+work=$(mktemp -d -- "$out/.prepare.XXXXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+
+trunk=$out/trunk40.gguf
+if [[ $want_trunk == true ]]; then
+  "$qwen4_python" "$qwen4_tools/qwen4_split_gguf.py" \
+    --gguf "$STRATA_MODEL" \
+    --out "$work/trunk40.gguf"
+  publish_entry "$work/trunk40.gguf" "$trunk"
+  echo "Prepared $trunk"
+fi
+
+if [[ $want_pack == true ]]; then
+  "$qwen4_python" "$qwen4_tools/iq_pack.py" \
+    --gguf "$trunk" \
+    --out "$work/pack" \
+    --compat-bf16
+  "$qwen4_python" "$qwen4_tools/make_profile.py" \
+    --no-base --n-layer 40 --n-expert 256 \
+    --out "$work/pack/expert-profile.bin"
+  qwen4_check_pack pack "$work/pack"
+  publish_entry "$work/pack" "$out/pack"
+  echo "Prepared $out/pack"
+fi
+
+if [[ $want_mtp == true ]]; then
+  "$qwen4_python" "$qwen4_tools/mtp_qwen4_rt.py" \
+    --gguf "$draft" \
+    --out "$work/mtp"
+  qwen4_check_pack mtp "$work/mtp"
+  publish_entry "$work/mtp" "$out/mtp"
+  echo "Prepared $out/mtp"
+fi

@@ -5,6 +5,7 @@
       strata = pkgs.callPackage ../pkgs/strata-unbiased { };
       frontend = strata.override { frontendOnly = true; };
       niko = import ../pkgs/strata { inherit pkgs; };
+      q4lite = pkgs.callPackage ../pkgs/strata/q4lite.nix { };
       gpuCheck = pkgs.writeShellApplication {
         name = "strata-check-gpu";
         runtimeInputs = [ strata ];
@@ -23,6 +24,8 @@
         strata-unbiased = strata;
         strata-unbiased-frontend = frontend;
         strata-niko-0-1-67 = niko;
+        strata-q4lite = q4lite;
+        strata-vision = q4lite.vision;
       };
       apps.default = {
         type = "app";
@@ -38,6 +41,7 @@
       checks = {
         strata-unbiased = strata;
         strata-niko-0-1-67 = niko;
+        strata-vision = q4lite.vision;
         frontend = frontend.overrideAttrs (old: {
           pname = "strata-frontend-tests";
           nativeBuildInputs = old.nativeBuildInputs ++ [

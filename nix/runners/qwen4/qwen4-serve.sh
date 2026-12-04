@@ -1,0 +1,152 @@
+# shellcheck shell=bash
+strata_parse_env_args "$@"
+set -- "${strata_launch_args[@]}"
+if [[ ${1:-} == --help || ${1:-} == -h ]]; then
+  echo 'Usage: serve [--env-file PATH] [MODEL.gguf PREPARED_DIR] [server options] [-- engine options]'
+  exit 0
+fi
+load_qwen4_env
+if (( $# )) && [[ $1 != -* ]]; then
+  if (( $# < 2 )) || [[ $2 == -* || -z $2 ]]; then
+    qwen4_fail 'A positional model path requires a prepared directory.'
+  fi
+  STRATA_MODEL=$1
+  STRATA_PREPARED_DIR=$2
+  shift 2
+fi
+
+qwen4_check_model "$STRATA_MODEL"
+ple_model=$(qwen4_resolve_ple_model "$STRATA_MODEL" "$STRATA_QWEN4_PLE_MODEL")
+qwen4_check_ple_model "$ple_model"
+qwen4_check_mmproj "${STRATA_MMPROJ:-}"
+
+trunk=$STRATA_PREPARED_DIR/trunk40.gguf
+pack=$STRATA_PREPARED_DIR/pack
+mtp=$STRATA_PREPARED_DIR/mtp
+
+if [[ ! -f $trunk || ! -r $trunk || ! -s $trunk ]]; then
+  qwen4_fail "Missing prepared trunk GGUF: $trunk. Run strata-prepare-qwen4 first."
+fi
+qwen4_check_pack pack "$pack" ||
+  qwen4_warn 'Trying the supplied pack anyway. If the backend fails, check the model and pack or run prepare into a fresh directory.'
+
+server_extra_args=()
+engine_extra_args=()
+parsing_engine=false
+while (( $# )); do
+  arg=$1
+  shift
+  if [[ $arg == -- && $parsing_engine == false ]]; then
+    parsing_engine=true
+  elif [[ $parsing_engine == true ]]; then
+    engine_extra_args+=("$arg")
+  elif [[ $arg == --ctx=* ]]; then
+    STRATA_CTX=${arg#*=}
+  elif [[ $arg == --ctx ]]; then
+    [[ $# -gt 0 ]] || qwen4_fail '--ctx requires a value.'
+    STRATA_CTX=$1
+    shift
+  elif [[ $arg == --mmproj=* ]]; then
+    STRATA_MMPROJ=${arg#*=}
+    qwen4_check_mmproj "$STRATA_MMPROJ"
+  elif [[ $arg == --mmproj ]]; then
+    [[ $# -gt 0 ]] || qwen4_fail '--mmproj requires a value.'
+    STRATA_MMPROJ=$1
+    qwen4_check_mmproj "$STRATA_MMPROJ"
+    shift
+  else
+    server_extra_args+=("$arg")
+  fi
+done
+
+engine_args=(
+  --pack "$pack"
+  --native "$trunk"
+  --native-dense-gguf "$trunk"
+  --ple-gguf "$ple_model"
+  --expert-profile "$pack/expert-profile.bin"
+  --expert-cache auto
+  --prefill "$STRATA_QWEN4_PREFILL"
+  --max-context "$STRATA_CTX"
+  --kv "$STRATA_KV"
+  --ple-io "$STRATA_QWEN4_PLE_IO"
+  --spec "$STRATA_QWEN4_SPEC"
+  --vram-reserve-mib "$STRATA_QWEN4_VRAM_RESERVE_MIB"
+)
+
+if [[ -n ${STRATA_RAM_CAP_GIB:-} ]]; then
+  engine_args+=(--resident-budget-gib "$STRATA_RAM_CAP_GIB")
+fi
+if [[ -n ${STRATA_THREADS:-} ]]; then
+  engine_args+=(--pool-workers "$STRATA_THREADS")
+fi
+if [[ -n ${STRATA_QWEN4_CONVERSATION_CACHE_MIB:-} ]]; then
+  engine_args+=(--conversation-cache-mib "$STRATA_QWEN4_CONVERSATION_CACHE_MIB")
+fi
+
+if qwen4_is_truthy "$STRATA_QWEN4_USE_MTP"; then
+  if [[ -d $mtp ]]; then
+    qwen4_check_pack mtp "$mtp" ||
+      qwen4_warn 'Trying the supplied draft pack anyway.'
+    engine_args+=(--mtp "$mtp")
+  else
+    qwen4_warn "INFERENIX_USE_MTP_QWEN4 is enabled, but no draft pack exists at $mtp. Serving without MTP."
+  fi
+fi
+
+vision_json=null
+if [[ -n ${STRATA_MMPROJ:-} ]]; then
+  engine_args+=(--vision)
+  vision_threads=${STRATA_QWEN4_VISION_THREADS:-${STRATA_THREADS:-4}}
+  vision_json=$(jq -cn \
+    --arg exe "$qwen4_vision" \
+    --arg mmproj "$STRATA_MMPROJ" \
+    --arg model "$trunk" \
+    --argjson max_tokens "$STRATA_VISION_TOKENS" \
+    --argjson threads "$vision_threads" \
+    '{exe: $exe, mmproj: $mmproj, model: $model, gpu: false, max_tokens: $max_tokens, threads: $threads}')
+fi
+
+engine_args+=("${engine_extra_args[@]}")
+
+sampling_json=$(jq -cn \
+  --arg temp "${STRATA_TEMPERATURE:-}" \
+  --arg top_p "${STRATA_TOP_P:-}" \
+  --arg top_k "${STRATA_TOP_K:-}" \
+  --arg min_p "${STRATA_MIN_P:-}" \
+  '{}
+   + (if $temp != "" then {temperature: ($temp | tonumber)} else {} end)
+   + (if $top_p != "" then {top_p: ($top_p | tonumber)} else {} end)
+   + (if $top_k != "" then {top_k: ($top_k | tonumber)} else {} end)
+   + (if $min_p != "" then {min_p: ($min_p | tonumber)} else {} end)')
+
+args_json=$(printf '%s\0' "${engine_args[@]}" | jq -Rs 'split("\u0000")[:-1]')
+
+runtime_dir=${RUNTIME_DIRECTORY:-${XDG_RUNTIME_DIR:-/tmp}}
+mkdir -p -- "$runtime_dir"
+cfg_file=$runtime_dir/inferenix-qwen4-${STRATA_PORT:-8080}.json
+umask 077
+jq -n \
+  --arg exe "$qwen4_engine" \
+  --arg model_name "$STRATA_QWEN4_MODEL_NAME" \
+  --argjson args "$args_json" \
+  --argjson vision "$vision_json" \
+  --argjson sampling "$sampling_json" \
+  '{
+    exe: $exe,
+    model_name: $model_name,
+    args: $args,
+    env: { STRATA_NO_ARENA_THP: "1" }
+  }
+  + (if $vision != null then { vision: $vision } else {} end)
+  + (if ($sampling | length) > 0 then { sampling: $sampling } else {} end)' \
+  > "$cfg_file"
+
+qwen4_run "$qwen4_python" -m serve.server \
+  --engine strata \
+  --config "$cfg_file" \
+  --tokenizer "$pack/tokenizer" \
+  --offline \
+  --host "${STRATA_HOST:-127.0.0.1}" \
+  --port "${STRATA_PORT:-8080}" \
+  "${server_extra_args[@]}"

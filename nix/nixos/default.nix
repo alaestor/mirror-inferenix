@@ -1,10 +1,12 @@
 { inputs, ... }:
 let
   qwen38Module = ./qwen38.nix;
+  qwen4Module = ./qwen4.nix;
 in
 {
   flake.nixosModules = {
     qwen38 = qwen38Module;
+    qwen4 = qwen4Module;
     default = qwen38Module;
   };
 
@@ -53,8 +55,59 @@ in
       customUnit = customEnvConfig.systemd.services.inferenix-qwen38;
       execStartCheck = builtins.unsafeDiscardStringContext hipUnit.serviceConfig.ExecStart;
       envPathCheck = builtins.unsafeDiscardStringContext (toString hipEnvFile);
+
+      evalQwen4 =
+        module:
+        (inputs.nixpkgs.lib.nixosSystem {
+          inherit system;
+          modules = [
+            qwen4Module
+            module
+          ];
+        }).config;
+      q4Config = evalQwen4 {
+        services.inferenix.qwen4 = {
+          enable = true;
+          user = "tester";
+          group = "users";
+          settings = {
+            INFERENIX_HOST_QWEN4 = "0.0.0.0";
+            INFERENIX_PORT_QWEN4 = 8080;
+            INFERENIX_MODEL_QWEN4 = "/models/Qwen4-35B-A3B-UD-Q6_K_XL-00001-of-00002.gguf";
+            INFERENIX_PREPARED_DIR_QWEN4 = "/packs/qwen4";
+            INFERENIX_MMPROJ_QWEN4 = "/models/mmproj-BF16.gguf";
+            INFERENIX_KV_QWEN4 = "int8";
+            INFERENIX_PLE_IO_QWEN4 = "direct";
+          };
+        };
+      };
+      q4Unit = q4Config.systemd.services.inferenix-qwen4;
+      q4EnvFile = q4Config.services.inferenix.qwen4.resolvedEnvFile;
+      q4ExecStart = builtins.unsafeDiscardStringContext q4Unit.serviceConfig.ExecStart;
+      q4EnvPath = builtins.unsafeDiscardStringContext (toString q4EnvFile);
     in
     {
+      checks.nixos-qwen4-module =
+        assert q4Unit.wantedBy == [ ];
+        assert q4Unit.serviceConfig.Restart == "no";
+        assert q4Unit.serviceConfig.User == "tester";
+        assert q4Unit.serviceConfig.Group == "users";
+        assert q4Unit.serviceConfig.MemoryMax == "48G";
+        assert q4Unit.serviceConfig.MemorySwapMax == "0";
+        assert q4Unit.serviceConfig.LimitMEMLOCK == "infinity";
+        assert q4Unit.serviceConfig.RuntimeDirectory == "inferenix-qwen4";
+        assert lib.hasInfix "--env-file ${q4EnvPath}" q4ExecStart;
+        pkgs.runCommand "inferenix-nixos-qwen4-module-check"
+          {
+            nativeBuildInputs = [ pkgs.gnugrep ];
+          }
+          ''
+            grep -Fx 'INFERENIX_HOST_QWEN4=0.0.0.0' ${q4EnvFile}
+            grep -Fx 'INFERENIX_KV_QWEN4=int8' ${q4EnvFile}
+            grep -Fx 'INFERENIX_MMPROJ_QWEN4=/models/mmproj-BF16.gguf' ${q4EnvFile}
+            touch "$out"
+          '';
+
       checks.nixos-qwen38-module =
         assert hipUnit.wantedBy == [ ];
         assert hipUnit.serviceConfig.Restart == "no";

@@ -1,0 +1,153 @@
+{
+  lib,
+  stdenv,
+  fetchFromGitHub,
+  cmake,
+  ninja,
+  rocmPackages ? null,
+  cudaPackages ? null,
+  autoAddDriverRunpath ? null,
+  backend ? "hip",
+  gpuArch ? if backend == "cuda" then "89" else "gfx1100",
+  experimentalSm60 ? false,
+}:
+assert lib.assertOneOf "backend" backend [
+  "hip"
+  "cuda"
+];
+let
+  useHip = backend == "hip";
+  useCuda = backend == "cuda";
+  rocm = rocmPackages;
+  effectiveStdenv = if useCuda then cudaPackages.backendStdenv else stdenv;
+  pin = builtins.fromJSON (builtins.readFile ./q4lite-source.json);
+  src = fetchFromGitHub {
+    inherit (pin)
+      owner
+      repo
+      rev
+      hash
+      ;
+  };
+  vision = stdenv.mkDerivation {
+    pname = "strata-vision-cpu";
+    inherit (pin) version;
+    inherit src;
+    sourceRoot = "source/terminal/tools/vision";
+
+    nativeBuildInputs = [
+      cmake
+      ninja
+    ];
+
+    cmakeFlags = [
+      "-GNinja"
+      "-DCMAKE_BUILD_TYPE=Release"
+      "-DSTRATA_PORTABLE=ON"
+    ];
+
+    buildPhase = ''
+      runHook preBuild
+      jobs="$NIX_BUILD_CORES"
+      if [ "$jobs" -eq 0 ] || [ "$jobs" -gt 8 ]; then jobs=8; fi
+      cmake --build . --target strata-vision --parallel "$jobs"
+      runHook postBuild
+    '';
+
+    installPhase = ''
+      runHook preInstall
+      install -Dm755 bin/strata-vision "$out/bin/strata-vision"
+      install -Dm644 ${src}/LICENSE "$out/share/licenses/strata-vision/LICENSE"
+      runHook postInstall
+    '';
+
+    meta = {
+      description = "Niko1221's standalone CPU vision encoder for Strata (Qwen vision tower)";
+      license = lib.licenses.mit;
+      platforms = [ "x86_64-linux" ];
+      mainProgram = "strata-vision";
+    };
+  };
+in
+effectiveStdenv.mkDerivation {
+  pname = if useCuda then "strata-q4lite-cuda" else "strata-q4lite-hip";
+  inherit (pin) version;
+  inherit src;
+  sourceRoot = "source/engine";
+
+  nativeBuildInputs = [
+    cmake
+    ninja
+  ]
+  ++ lib.optionals useCuda [
+    cudaPackages.cuda_nvcc
+    autoAddDriverRunpath
+  ];
+
+  buildInputs =
+    lib.optionals useHip [
+      rocm.clr
+      rocm.hipblas
+      rocm.rocblas
+    ]
+    ++ lib.optionals useCuda [
+      (cudaPackages.cccl or cudaPackages.cuda_cccl)
+      cudaPackages.cuda_cudart
+      cudaPackages.libcublas
+    ];
+
+  cmakeFlags = [
+    "-GNinja"
+    "-DCMAKE_BUILD_TYPE=Release"
+    "-DSTRATA_ENABLE_HIP=${if useHip then "ON" else "OFF"}"
+    "-DSTRATA_ENABLE_CUDA=${if useCuda then "ON" else "OFF"}"
+    "-DSTRATA_NATIVE_EXPERTS=ON"
+    "-DSTRATA_BUILD_TESTS=OFF"
+    "-DSTRATA_PORTABLE=ON"
+    "-DSTRATA_GEOMETRY=q4_lite"
+    "-DSTRATA_Q6K_EXPERTS=ON"
+  ]
+  ++ lib.optionals useHip [
+    "-DCMAKE_HIP_COMPILER=${rocm.clr.hipClangPath}/clang++"
+    "-DCMAKE_HIP_ARCHITECTURES=${gpuArch}"
+  ]
+  ++ lib.optionals useCuda (
+    [
+      "-DCMAKE_CUDA_ARCHITECTURES=${gpuArch}"
+    ]
+    ++ lib.optional experimentalSm60 "-DSTRATA_EXPERIMENTAL_SM60=ON"
+  );
+
+  buildPhase = ''
+    runHook preBuild
+    jobs="$NIX_BUILD_CORES"
+    if [ "$jobs" -eq 0 ] || [ "$jobs" -gt 6 ]; then jobs=6; fi
+    cmake --build . --target strata --parallel "$jobs"
+    runHook postBuild
+  '';
+
+  installPhase = ''
+    runHook preInstall
+    install -Dm755 strata "$out/bin/strata"
+    for so in *.so; do
+      if [ -f "$so" ]; then
+        install -Dm755 "$so" "$out/bin/$so"
+      fi
+    done
+    install -Dm644 ${src}/LICENSE "$out/share/licenses/strata-q4lite/LICENSE"
+    runHook postInstall
+  '';
+
+  passthru = {
+    inherit src vision;
+  };
+
+  meta = {
+    description = "Niko1221's Strata q4_lite (Qwen4-35B-A3B) ${
+      if useCuda then "CUDA" else "HIP"
+    } engine";
+    license = lib.licenses.mit;
+    platforms = [ "x86_64-linux" ];
+    mainProgram = "strata";
+  };
+}
