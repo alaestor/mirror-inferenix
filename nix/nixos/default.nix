@@ -78,6 +78,7 @@ in
             INFERENIX_MMPROJ_QWEN4 = "/models/mmproj-BF16.gguf";
             INFERENIX_KV_QWEN4 = "int8";
             INFERENIX_PLE_IO_QWEN4 = "direct";
+            INFERENIX_ALLOWED_HOSTS_QWEN4 = "armatus.tailnet.0x04.cc";
           };
         };
       };
@@ -105,6 +106,7 @@ in
             grep -Fx 'INFERENIX_HOST_QWEN4=0.0.0.0' ${q4EnvFile}
             grep -Fx 'INFERENIX_KV_QWEN4=int8' ${q4EnvFile}
             grep -Fx 'INFERENIX_MMPROJ_QWEN4=/models/mmproj-BF16.gguf' ${q4EnvFile}
+            grep -Fx 'INFERENIX_ALLOWED_HOSTS_QWEN4=armatus.tailnet.0x04.cc' ${q4EnvFile}
             touch "$out"
           '';
 

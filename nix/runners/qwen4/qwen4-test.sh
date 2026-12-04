@@ -68,6 +68,54 @@ jq -e '.args | index("--mtp") == null' "$cfg" >/dev/null
 jq -e --arg ple "$tmp/models/Qwen4-35B-A3B-UD-Q6_K_XL-00002-of-00002.gguf" '.args | index($ple) != null' "$cfg" >/dev/null
 jq -e '.args | index("--spec") != null' "$cfg" >/dev/null
 jq -e '.args | index("int8") != null' "$cfg" >/dev/null
+jq -e 'has("allowed_hosts") | not' "$cfg" >/dev/null
+
+# Shared INFERENIX_ALLOWED_HOSTS splits on commas and trims whitespace
+cp "$tmp/base.env" "$tmp/allowed-shared.env"
+echo 'INFERENIX_ALLOWED_HOSTS=" armatus.tailnet.0x04.cc , , apc.tailnet.0x04.cc "' >> "$tmp/allowed-shared.env"
+run_serve "$tmp/allowed-shared.env" >/dev/null
+jq -e '.allowed_hosts == ["armatus.tailnet.0x04.cc", "apc.tailnet.0x04.cc"]' "$cfg" >/dev/null
+
+# Family override wins over shared INFERENIX_ALLOWED_HOSTS
+cp "$tmp/allowed-shared.env" "$tmp/allowed-family.env"
+echo 'INFERENIX_ALLOWED_HOSTS_QWEN4=qwen4.tailnet.0x04.cc' >> "$tmp/allowed-family.env"
+run_serve "$tmp/allowed-family.env" >/dev/null
+jq -e '.allowed_hosts == ["qwen4.tailnet.0x04.cc"]' "$cfg" >/dev/null
+
+# Explicit empty family override clears shared INFERENIX_ALLOWED_HOSTS
+cp "$tmp/allowed-shared.env" "$tmp/allowed-clear.env"
+echo 'INFERENIX_ALLOWED_HOSTS_QWEN4=' >> "$tmp/allowed-clear.env"
+run_serve "$tmp/allowed-clear.env" >/dev/null
+jq -e 'has("allowed_hosts") | not' "$cfg" >/dev/null
+
+# CLI --allowed-hosts overrides env file
+run_serve "$tmp/allowed-family.env" --allowed-hosts "cli1.example.com, cli2.example.com" >/dev/null
+jq -e '.allowed_hosts == ["cli1.example.com", "cli2.example.com"]' "$cfg" >/dev/null
+run_serve "$tmp/allowed-family.env" --allowed-hosts=cli3.example.com >/dev/null
+jq -e '.allowed_hosts == ["cli3.example.com"]' "$cfg" >/dev/null
+
+# Negative test: --allowed-hosts without a value fails clearly
+if run_serve "$tmp/base.env" --allowed-hosts 2>/dev/null; then
+  echo 'serve should have failed when --allowed-hosts has no value' >&2
+  exit 1
+fi
+
+# Inherited STRATA_ALLOWED_HOSTS is not clobbered when INFERENIX_ALLOWED_HOSTS* is unset
+preserved=$(
+  STRATA_ALLOWED_HOSTS=external.tailnet.0x04.cc RUNTIME_DIRECTORY=$tmp/runtime bash -c '
+    set -euo pipefail
+    source "$1"
+    source "$2"
+    serve_script=$3
+    qwen4_engine=/fake/strata
+    qwen4_vision=/fake/strata-vision
+    qwen4_python=/fake/python
+    qwen4_run() { printf "%s\n" "$STRATA_ALLOWED_HOSTS"; }
+    shift 3
+    source "$serve_script"
+  ' _ "$launcher_common" "$qwen4_inputs" "$qwen4_serve" --env-file "$tmp/base.env"
+)
+[[ $preserved == external.tailnet.0x04.cc ]]
 
 # Enabling USE_MTP includes --mtp
 cp "$tmp/base.env" "$tmp/mtp.env"

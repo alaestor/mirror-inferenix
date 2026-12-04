@@ -54,6 +54,12 @@ while (( $# )); do
     STRATA_MMPROJ=$1
     qwen4_check_mmproj "$STRATA_MMPROJ"
     shift
+  elif [[ $arg == --allowed-hosts=* ]]; then
+    STRATA_QWEN4_ALLOWED_HOSTS=${arg#*=}
+  elif [[ $arg == --allowed-hosts ]]; then
+    [[ $# -gt 0 ]] || qwen4_fail '--allowed-hosts requires a value.'
+    STRATA_QWEN4_ALLOWED_HOSTS=$1
+    shift
   else
     server_extra_args+=("$arg")
   fi
@@ -122,6 +128,9 @@ sampling_json=$(jq -cn \
 
 args_json=$(printf '%s\0' "${engine_args[@]}" | jq -Rs 'split("\u0000")[:-1]')
 
+allowed_hosts_json=$(jq -cn --arg raw "${STRATA_QWEN4_ALLOWED_HOSTS:-}" \
+  '$raw | split(",") | map(gsub("^\\s+|\\s+$"; "")) | map(select(length > 0))')
+
 runtime_dir=${RUNTIME_DIRECTORY:-${XDG_RUNTIME_DIR:-/tmp}}
 mkdir -p -- "$runtime_dir"
 cfg_file=$runtime_dir/inferenix-qwen4-${STRATA_PORT:-8080}.json
@@ -132,6 +141,7 @@ jq -n \
   --argjson args "$args_json" \
   --argjson vision "$vision_json" \
   --argjson sampling "$sampling_json" \
+  --argjson allowed_hosts "$allowed_hosts_json" \
   '{
     exe: $exe,
     model_name: $model_name,
@@ -139,7 +149,8 @@ jq -n \
     env: { STRATA_NO_ARENA_THP: "1" }
   }
   + (if $vision != null then { vision: $vision } else {} end)
-  + (if ($sampling | length) > 0 then { sampling: $sampling } else {} end)' \
+  + (if ($sampling | length) > 0 then { sampling: $sampling } else {} end)
+  + (if ($allowed_hosts | length) > 0 then { allowed_hosts: $allowed_hosts } else {} end)' \
   > "$cfg_file"
 
 qwen4_run "$qwen4_python" -m serve.server \
