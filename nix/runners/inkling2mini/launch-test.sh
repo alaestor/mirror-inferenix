@@ -7,6 +7,7 @@ work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 cd -- "$work"
 unset INFERENIX_ENV_FILE INFERENIX_HOST INFERENIX_PORT INFERENIX_CTX
+unset INFERENIX_KV INFERENIX_KV_INKLING2MINI
 unset INFERENIX_MODEL_INKLING2MINI INFERENIX_CTX_INKLING2MINI INFERENIX_DRAFT_INKLING2MINI INFERENIX_VRAM_RESERVE_MIB_INKLING2MINI
 
 printf '#!%s\n' "$BASH" > front
@@ -39,16 +40,28 @@ printf '%s\n' --engine "$PWD/front" -m "$PWD/model file.gguf" --alias inkling-2-
   --parallel 1 --vram-reserve-mib 4096 > expected
 diff -u expected actual
 
+# An empty family override masks the shared value and leaves the engine default.
+INFERENIX_KV=q4_0 INFERENIX_KV_INKLING2MINI='' run > actual
+diff -u expected actual
+
+# CLI options replace the env flag, including when the CLI requests auto.
+for flag in --kv --kv-dtype; do
+  INFERENIX_KV_INKLING2MINI=fp8 run -- "$flag" auto > actual
+  { cat expected; printf '%s\n' "$flag" auto; } > expected-cli
+  diff -u expected-cli actual
+done
+
 cat > 'other profile' <<'ENV'
 INFERENIX_MODEL_INKLING2MINI="$PWD/model file.gguf"
 INFERENIX_DRAFT_INKLING2MINI="$PWD/draft.safetensors"
 INFERENIX_HOST=localhost
 INFERENIX_VRAM_RESERVE_MIB_INKLING2MINI=2048
+INFERENIX_KV=fp8
 ENV
 run --env-file 'other profile' --temp 0 -- --max-context 8192 --draft dspark > actual
 printf '%s\n' --engine "$PWD/front" -m "$PWD/model file.gguf" --alias inkling-2-mini \
   --host localhost --port 8080 --temp 0 -- --native "$PWD/model file.gguf" --max-context 4096 \
-  --parallel 1 --vram-reserve-mib 2048 --dspark "$PWD/draft.safetensors" --max-context 8192 --draft dspark > expected
+  --parallel 1 --vram-reserve-mib 2048 --kv fp8 --dspark "$PWD/draft.safetensors" --max-context 8192 --draft dspark > expected
 diff -u expected actual
 
 cat > "inferenix profile" <<'ENV'
@@ -57,11 +70,13 @@ INFERENIX_CTX=6144
 INFERENIX_CTX_INKLING2MINI=7168
 INFERENIX_PORT=8090
 INFERENIX_TEMPERATURE_INKLING2MINI=0
+INFERENIX_KV=q4_0
+INFERENIX_KV_INKLING2MINI=fp16
 ENV
 INFERENIX_ENV_FILE="$PWD/inferenix profile" run > actual
 printf '%s\n' --engine "$PWD/front" -m "$PWD/model file.gguf" --alias inkling-2-mini \
   --host 127.0.0.1 --port 8090 --temp 0 -- --native "$PWD/model file.gguf" --max-context 7168 \
-  --parallel 1 --vram-reserve-mib 4096 > expected
+  --parallel 1 --vram-reserve-mib 4096 --kv fp16 > expected
 diff -u expected actual
 
 fails_with() {
@@ -74,6 +89,7 @@ fails_with() {
   grep -Fq "$expected" actual || { cat actual >&2; exit 1; }
 }
 fails_with 'Cannot read configuration' --env-file missing
+INFERENIX_KV=q4_0 fails_with "Unsupported Inkling HIP KV format 'q4_0'"
 mv -- draft.safetensors unavailable
 fails_with 'INFERENIX_DRAFT_INKLING2MINI' --env-file 'other profile'
 mv -- 'model file.gguf' unavailable.gguf

@@ -11,6 +11,7 @@ inferenix_source_env || exit $?
 inferenix_apply_frontend INKLING2MINI
 inferenix_apply INKLING2MINI MODEL STRATA_INKLING2MINI_MODEL
 inferenix_apply INKLING2MINI CTX STRATA_INKLING2MINI_CTX
+inferenix_apply INKLING2MINI KV STRATA_INKLING2MINI_KV
 inferenix_apply INKLING2MINI DRAFT STRATA_INKLING2MINI_DRAFT
 inferenix_apply INKLING2MINI VRAM_RESERVE_MIB STRATA_INKLING2MINI_VRAM_RESERVE_MIB
 strata_configure_sampling
@@ -41,6 +42,24 @@ while (( $# )); do
   shift
 done
 
+kv=${STRATA_INKLING2MINI_KV:-}
+# Let the engine see only the CLI setting if supplied. Its "auto" option
+# does not reset a dtype set by an earlier flag.
+for arg in "${engine_args[@]}"; do
+  case $arg in
+    --kv|--kv-dtype) kv=; break ;;
+  esac
+done
+kv_args=()
+case $kv in
+  '') ;;
+  auto|fp16|f16|fp8|fp8_e4m3) kv_args=(--kv "$kv") ;;
+  *)
+    echo "Unsupported Inkling HIP KV format '$kv'. Set INFERENIX_KV_INKLING2MINI to auto, fp16, or fp8." >&2
+    exit 2
+    ;;
+esac
+
 draft_args=()
 if [[ -n ${STRATA_INKLING2MINI_DRAFT:-} ]]; then
   if [[ ! -f "$STRATA_INKLING2MINI_DRAFT" || ! -r "$STRATA_INKLING2MINI_DRAFT" ]]; then
@@ -57,4 +76,4 @@ exec "$inkling2mini_frontend" --engine "$inkling2mini_engine" -m "$model" --alia
   --host "${STRATA_HOST:-127.0.0.1}" --port "${STRATA_PORT:-8080}" "${strata_sampling_args[@]}" "${front_args[@]}" -- \
   --native "$model" --max-context "${STRATA_INKLING2MINI_CTX:-4096}" --parallel 1 \
   --vram-reserve-mib "${STRATA_INKLING2MINI_VRAM_RESERVE_MIB:-4096}" \
-  "${draft_args[@]}" "${engine_args[@]}"
+  "${kv_args[@]}" "${draft_args[@]}" "${engine_args[@]}"
