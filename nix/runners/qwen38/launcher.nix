@@ -65,7 +65,7 @@ let
             else
               ''
                 if [[ -n ''${STRATA_QWEN38_MEMORY_MAX:-} ]]; then
-                  qwen38_warn 'INFERENIX_MEMORY_MAX applies only to the systemd launcher. Set a Podman memory limit instead.'
+                  qwen38_warn 'INFERENIX_MEMORY_MAX applies only to the systemd launcher. Set a systemd or cgroup memory limit instead.'
                 fi
                 exec "$@"
               ''

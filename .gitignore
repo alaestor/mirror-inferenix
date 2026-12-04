@@ -2,7 +2,6 @@
 .env-*
 result
 result-*
-/dist/
 /native/.work/
 /native/*/.work/
 /.venv/

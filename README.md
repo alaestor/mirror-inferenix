@@ -20,12 +20,14 @@ systemd user manager for more control of system resource consumption.
 | --- | --- | --- |
 | `qwen36` | [UnbiasedStrata](pkgs/strata-unbiased/) HIP, `strata-poly` | Qwen3.6-35B-A3B GGUF |
 | `qwen38` | [UnbiasedStrata](pkgs/strata-unbiased/) HIP, `strata` | Both Flash-Next GGUF shards and prepared packs |
-| `inkling2mini` | [Niko Strata 0.1.67](pkgs/strata/) HIP, with the UnbiasedStrata HTTP frontend | Inkling 2 Mini GGUF |
+| `inkling2mini` | [Niko Strata 0.1.67](pkgs/strata/) HIP, with the UnbiasedStrata HTTP frontend | Inkling 2 Mini GGUF (Unsloth and Swift quants) |
+| `inkling2mini-maya` | [Experimental Maya (`maya-ik2` PR #25)](pkgs/maya/) HIP, with Maya's HTTP server | Unsloth Inkling 2 Mini GGUF (`UD-Q4_K_M`, `UD-Q4_K_XL`) |
 
 ## Run a model
 
-Building without Nix or Podman? Start with the [native Linux guide](native/README.md).
-It covers Inkling 2 Mini and Qwen3.8 on openSUSE and other Linux distros.
+Building without Nix? Start with the [native Linux guide](native/README.md).
+It covers Inkling 2 Mini (`native/strata/` and experimental `native/maya/`) and
+Qwen3.8 (`native/strata/`) on openSUSE and other Linux distros.
 
 Launchers source the selected file as Bash.
 
@@ -71,9 +73,3 @@ as a NixOS systemd service (`services.inferenix.qwen38`) with a Nix-generated
 `--env-file`, cgroup memory limits, `Restart = "no"`, and optional CUDA builds
 (`backend = "cuda"`, including Pascal `sm_61` via `cudaPackages_12_8` and
 `experimentalSm60 = true`).
-
-## Open Container Images
-
-The [images](oci/) package Qwen3.8 Swift and Inkling 2 Mini for
-`gfx1201` and `gfx1100` GPUs. The Qwen image can reuse existing packs or
-prepare them offline. Best used with Podman.

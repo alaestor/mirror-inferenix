@@ -27,9 +27,6 @@ when launching a runner. Do not add runtime routing.
   For example, `INFERENIX_CTX_QWEN38` overrides `INFERENIX_CTX`. Accept
   host-local and Nix-store model paths without fetching missing weights.
 
-- Keep OCI definitions and Podman instructions in `oci/`. Reuse native
-  runner settings. Build images without models or packs; prepare writes a
-  host cache and serve opens it read-only.
 - Keep non-Nix build scripts and their user guide in `native/`. Reuse pins
   and patch order from `pkgs/` and Bash runner policy from `nix/runners/`.
   The native fetch step verifies pinned Git commits; build, prepare, and serve

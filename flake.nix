@@ -14,7 +14,6 @@
         ./nix/engines.nix
         ./nix/nixos
         ./nix/runners
-        ./oci
       ];
     };
 }
