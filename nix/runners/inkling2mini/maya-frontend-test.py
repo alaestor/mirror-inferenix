@@ -109,6 +109,87 @@ class InklingFrontendPatchTests(unittest.TestCase):
         # Default (other engines, max_top_k=64) preserves upstream behavior
         self.assertIn("top_k=64", server.StrataEngine.sampling_keys({"temperature": 1.0, "top_k": 0}).split())
 
+    def test_inkling_decimal_reasoning_effort_and_ceiling(self):
+        # Config validation accepts 0.0..0.99 decimals for Inkling and rejects out-of-range values
+        self.assertEqual(frontend.config_effort(0.3, False, inkling=True), 0.3)
+        self.assertEqual(frontend.config_effort("0.25", False, inkling=True), 0.25)
+        self.assertEqual(frontend.config_effort(0.0, False, inkling=True), 0.0)
+        self.assertEqual(frontend.config_effort("low", False, inkling=True), "low")
+        for bad in (-0.1, 1.0, 1.5, "nan", "inf"):
+            with self.assertRaises(ValueError):
+                frontend.config_effort(bad, False, inkling=True)
+
+        # Ceiling validation accepts decimals and concrete names, rejects auto / out-of-range
+        self.assertEqual(frontend.inkling_effort_max(0.3), 0.3)
+        self.assertEqual(frontend.inkling_effort_max("low"), 0.2)
+        self.assertEqual(frontend.inkling_effort_max("xhigh"), 0.99)
+        for bad in ("auto", -0.1, 1.0, "bogus"):
+            with self.assertRaises(ValueError):
+                frontend.inkling_effort_max(bad)
+
+        # Service.prepare + Service.chat_prompt apply default_effort and effort_max ceiling
+        tok = server.ByteTokenizer()
+        svc = server.Service(server.MockEngine(tok, ["ok"]), tok, self.tpl, model_name="inkling-2-mini")
+        svc.default_effort = 0.25
+        svc.effort_max = 0.3
+
+        def rendered_for(req, api="openai"):
+            if api == "openai":
+                msgs, tools, kw = frontend.openai_to_messages(req, inkling=True)
+            else:
+                msgs, tools, kw = frontend.anthropic_to_messages(req, inkling=True)
+            ids, _, _ = svc.prepare(msgs, tools, kw, 64)
+            return tok.decode(ids)
+
+        ask_oai = {"messages": [{"role": "user", "content": "hi"}]}
+        # Unspecified -> default_effort (0.25)
+        self.assertIn("Thinking effort level: 0.25<|end_message|>", rendered_for(ask_oai))
+        # Client "xhigh" (0.99) -> clamped to ceiling 0.3
+        self.assertIn(
+            "Thinking effort level: 0.3<|end_message|>",
+            rendered_for({**ask_oai, "reasoning_effort": "xhigh"}),
+        )
+        # Client "low" (0.2) -> stays below ceiling at 0.2
+        self.assertIn(
+            "Thinking effort level: 0.2<|end_message|>",
+            rendered_for({**ask_oai, "reasoning_effort": "low"}),
+        )
+        # Client explicit decimal 0.15 -> stays at 0.15
+        self.assertIn(
+            "Thinking effort level: 0.15<|end_message|>",
+            rendered_for({**ask_oai, "reasoning_effort": 0.15}),
+        )
+        # Client "none" -> stays off (0)
+        self.assertIn(
+            "Thinking effort level: 0<|end_message|>",
+            rendered_for({**ask_oai, "reasoning_effort": "none"}),
+        )
+        # Anthropic high budget_tokens (maps to max=0.99) -> clamped to ceiling 0.3
+        self.assertIn(
+            "Thinking effort level: 0.3<|end_message|>",
+            rendered_for(
+                {
+                    "messages": [{"role": "user", "content": "hi"}],
+                    "thinking": {"type": "enabled", "budget_tokens": 16000},
+                },
+                api="anthropic",
+            ),
+        )
+        # Anthropic disabled thinking -> stays off (0)
+        self.assertIn(
+            "Thinking effort level: 0<|end_message|>",
+            rendered_for(
+                {
+                    "messages": [{"role": "user", "content": "hi"}],
+                    "thinking": {"type": "disabled"},
+                },
+                api="anthropic",
+            ),
+        )
+        # Ceiling alone (no default_effort) clamps template default 0.9 -> 0.3
+        svc.default_effort = None
+        self.assertIn("Thinking effort level: 0.3<|end_message|>", rendered_for(ask_oai))
+
 
 if __name__ == "__main__":
     unittest.main()

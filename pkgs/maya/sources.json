@@ -14,6 +14,7 @@
   },
   "patches": [
     "0001-inkling2-loop-loader.patch",
-    "0002-inkling-tool-ids-and-topk.patch"
+    "0002-inkling-tool-ids-and-topk.patch",
+    "0003-inkling-reasoning-effort-decimal-and-cap.patch"
   ]
 }

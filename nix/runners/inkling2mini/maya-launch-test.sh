@@ -8,8 +8,10 @@ trap 'rm -rf -- "$work"' EXIT
 cd -- "$work"
 
 unset INFERENIX_ENV_FILE INFERENIX_HOST INFERENIX_PORT INFERENIX_CTX INFERENIX_KV
+unset INFERENIX_REASONING_EFFORT INFERENIX_REASONING_EFFORT_MAX
 unset INFERENIX_MODEL_INKLING2MINI INFERENIX_CTX_INKLING2MINI INFERENIX_KV_INKLING2MINI
 unset INFERENIX_DRAFT_INKLING2MINI INFERENIX_CACHE_DIR_INKLING2MINI INFERENIX_API_KEY_INKLING2MINI
+unset INFERENIX_REASONING_EFFORT_INKLING2MINI INFERENIX_REASONING_EFFORT_MAX_INKLING2MINI
 unset IK2_KV IK2_FUSE_MASK IK2_GRAPH IK2_HBPF IK2_MEMTRIM IK2_DSC MAYA_UPDATE_CHECK
 
 printf '#!%s\nexit 0\n' "$BASH" > maya-ik2
@@ -97,6 +99,21 @@ grep -Fq 'KV=fp8 ' actual
 # Caller env overrides for IK2_* are preserved.
 IK2_GRAPH=0 IK2_HBPF=0 INFERENIX_KV_INKLING2MINI=fp16 run > actual
 grep -Fq 'KV=fp16 FUSE=0xf14f GRAPH=0 HBPF=0 MEMTRIM=0x13' actual
+if grep -Fq '"reasoning_effort"' actual; then exit 1; fi
+
+# Reasoning effort default and ceiling: decimals serialize as JSON numbers, names as strings.
+INFERENIX_REASONING_EFFORT=high \
+  INFERENIX_REASONING_EFFORT_INKLING2MINI=0.25 \
+  INFERENIX_REASONING_EFFORT_MAX_INKLING2MINI=0.3 \
+  run > actual
+grep -Fq '"reasoning_effort":0.25' actual
+grep -Fq '"reasoning_effort_max":0.3' actual
+
+INFERENIX_REASONING_EFFORT_INKLING2MINI=low \
+  INFERENIX_REASONING_EFFORT_MAX_INKLING2MINI=medium \
+  run > actual
+grep -Fq '"reasoning_effort":"low"' actual
+grep -Fq '"reasoning_effort_max":"medium"' actual
 
 # Draft safetensors, custom env-file, API key, frontend args, and engine passthrough.
 cat > 'other profile' <<ENV
@@ -126,6 +143,10 @@ fails_with() {
 }
 fails_with 'Cannot read configuration' --env-file missing
 INFERENIX_KV=q4_0 fails_with "Unsupported Maya Inkling KV format 'q4_0'"
+INFERENIX_REASONING_EFFORT_INKLING2MINI=1.0 fails_with "Unsupported INFERENIX_REASONING_EFFORT_INKLING2MINI '1.0'"
+INFERENIX_REASONING_EFFORT_INKLING2MINI=-0.1 fails_with "Unsupported INFERENIX_REASONING_EFFORT_INKLING2MINI '-0.1'"
+INFERENIX_REASONING_EFFORT_MAX_INKLING2MINI=auto fails_with "Unsupported INFERENIX_REASONING_EFFORT_MAX_INKLING2MINI 'auto'"
+INFERENIX_REASONING_EFFORT_MAX_INKLING2MINI=bogus fails_with "Unsupported INFERENIX_REASONING_EFFORT_MAX_INKLING2MINI 'bogus'"
 INFERENIX_DRAFT_INKLING2MINI="$work/draft.gguf" fails_with 'does not load GGUF dflash drafters'
 INFERENIX_DRAFT_INKLING2MINI="$work/missing.safetensors" fails_with 'INFERENIX_DRAFT_INKLING2MINI'
 mv -- 'model file.gguf' unavailable.gguf

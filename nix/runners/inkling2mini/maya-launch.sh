@@ -16,6 +16,8 @@ inferenix_apply INKLING2MINI KV MAYA_INKLING2MINI_KV
 inferenix_apply INKLING2MINI DRAFT MAYA_INKLING2MINI_DRAFT
 inferenix_apply INKLING2MINI CACHE_DIR MAYA_INKLING2MINI_CACHE_DIR
 inferenix_apply INKLING2MINI API_KEY MAYA_INKLING2MINI_API_KEY
+inferenix_apply INKLING2MINI REASONING_EFFORT MAYA_INKLING2MINI_REASONING_EFFORT
+inferenix_apply INKLING2MINI REASONING_EFFORT_MAX MAYA_INKLING2MINI_REASONING_EFFORT_MAX
 
 model=${MAYA_INKLING2MINI_MODEL:-}
 if [[ "$model" != *.gguf || ! -f "$model" || ! -r "$model" ]]; then
@@ -52,6 +54,35 @@ case $kv in
     exit 2
     ;;
 esac
+
+validate_inkling_effort() {
+  local var=$1 val=$2 allow_auto=$3
+  case $val in
+    '') return 0 ;;
+    auto)
+      if [[ $allow_auto == 1 ]]; then return 0; fi
+      ;;
+    none|minimal|low|medium|high|xhigh|max) return 0 ;;
+    *)
+      if jq -en --arg v "$val" \
+          '($v | test("^[0-9]+(\\.[0-9]+)?$")) and (($v | tonumber) >= 0) and (($v | tonumber) <= 0.99)' \
+          >/dev/null 2>&1; then
+        return 0
+      fi
+      ;;
+  esac
+  if [[ $allow_auto == 1 ]]; then
+    echo "Unsupported $var '$val'. Use auto, none, minimal, low, medium, high, xhigh, max, or a decimal in 0..0.99." >&2
+  else
+    echo "Unsupported $var '$val'. Use none, minimal, low, medium, high, xhigh, max, or a decimal in 0..0.99." >&2
+  fi
+  exit 2
+}
+
+effort=${MAYA_INKLING2MINI_REASONING_EFFORT:-}
+effort_max=${MAYA_INKLING2MINI_REASONING_EFFORT_MAX:-}
+validate_inkling_effort INFERENIX_REASONING_EFFORT_INKLING2MINI "$effort" 1
+validate_inkling_effort INFERENIX_REASONING_EFFORT_MAX_INKLING2MINI "$effort_max" 0
 
 draft=${MAYA_INKLING2MINI_DRAFT:-}
 if [[ -n $draft ]]; then
@@ -100,7 +131,12 @@ if ! jq -n \
     --arg exe "$maya_engine" \
     --arg tok "$tok_dir" \
     --arg name "inkling-2-mini" \
-    '$ARGS.positional | {exe: $exe, args: ., tokenizer: $tok, model_name: $name}' \
+    --arg effort "$effort" \
+    --arg effort_max "$effort_max" \
+    '$ARGS.positional
+     | {exe: $exe, args: ., tokenizer: $tok, model_name: $name}
+     | if $effort != "" then . + {reasoning_effort: (try ($effort | tonumber) catch $effort)} else . end
+     | if $effort_max != "" then . + {reasoning_effort_max: (try ($effort_max | tonumber) catch $effort_max)} else . end' \
     --args -- "${engine_cfg_args[@]}" > "$cfg_tmp"; then
   rm -f -- "$cfg_tmp"
   exit 1

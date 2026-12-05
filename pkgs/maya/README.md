@@ -11,6 +11,11 @@ Builds `maya-ik2` from [`alesha-pro/maya-inkling-mini` PR #25](https://github.co
   tool results carry `<|message_tool|>NAME`, and allow `maya-ik2` requests with
   `top_k=0` (or `top_k > 64`) to use `maya-ik2`'s full 1,000-candidate pool
   instead of clamping to 64.
+- [`0003-inkling-reasoning-effort-decimal-and-cap.patch`](patches/0003-inkling-reasoning-effort-decimal-and-cap.patch):
+  accept Inkling decimal `reasoning_effort` values (`0.0`–`0.99`) in configs
+  and HTTP requests, and support an optional `reasoning_effort_max` ceiling so
+  higher client requests (such as `"high"` or `"xhigh"`) clamp while lower
+  levels stay untouched.
 
 ## Compatibility
 
@@ -36,6 +41,10 @@ nix run .#inkling2mini-maya
 
 - Context defaults to `163840` tokens (`INFERENIX_CTX_INKLING2MINI`) and KV
   cache defaults to `fp8` (`INFERENIX_KV_INKLING2MINI=fp8` or `fp16`).
+- Optional `INFERENIX_REASONING_EFFORT_INKLING2MINI` sets the default thinking
+  effort (`auto`, `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`,
+  or a decimal in `0..0.99`), and `INFERENIX_REASONING_EFFORT_MAX_INKLING2MINI`
+  sets an upper ceiling that clamps higher client-requested efforts.
 - On `gfx1100`, the launcher enables `IK2_FUSE_MASK=0xf14f`, `IK2_GRAPH=1`,
   `IK2_HBPF=183`, and `IK2_MEMTRIM=0x13` unless overridden in the environment.
 - Automatic GitHub update checks in Maya's `serve/server.py` are disabled

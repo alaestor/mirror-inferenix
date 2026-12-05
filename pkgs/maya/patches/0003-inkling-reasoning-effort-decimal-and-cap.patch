@@ -1,0 +1,267 @@
+Allow Inkling-2-Mini numeric reasoning_effort decimals in [0.0, 0.99]
+(matching tools/ik2/chat_template.jinja) in both run configs and HTTP
+requests, and add an optional config reasoning_effort_max ceiling that
+clamps higher client-requested levels (such as "high"/"xhigh") while
+leaving lower levels ("none"/"low"/lower decimals) untouched.
+
+--- a/serve/frontend.py
++++ b/serve/frontend.py
+@@ -168,16 +168,29 @@
+             return self.template.render(messages=messages, tools=tools, add_generation_prompt=add_generation_prompt,
+                                         **kwargs)
+         if self.inkling:
+-            # thinking off is effort "none" (the template's 0); a level it knows by name goes as it is; none named:
+-            # the template's default (0.9, its "high")
++            # thinking off is effort "none" (the template's 0); a numeric level in [0.0, 0.99] or a level it knows
++            # by name goes through (clamped by _effort_max when configured); none named: template's default (0.9)
+             off = kwargs.pop("enable_thinking", None) is False
+             level = kwargs.pop("reasoning_effort", None)
+             level = name or level
++            cap = kwargs.pop("_effort_max", None)
+             kwargs.pop("thinking_mode", None)
+             if off:
+                 kwargs["reasoning_effort"] = "none"
++            elif isinstance(level, (int, float)) and not isinstance(level, bool):
++                num = float(level)
++                if cap is not None:
++                    num = min(num, cap)
++                kwargs["reasoning_effort"] = "none" if num <= 0.0 else num
+             elif level in INKLING_EFFORT:
+-                kwargs["reasoning_effort"] = level
++                if cap is not None:
++                    num = min(INKLING_EFFORT_MAP[level], cap)
++                    kwargs["reasoning_effort"] = "none" if num <= 0.0 else num
++                else:
++                    kwargs["reasoning_effort"] = level
++            elif cap is not None:
++                num = min(0.9, cap)
++                kwargs["reasoning_effort"] = "none" if num <= 0.0 else num
+             return self.template.render(messages=inkling_messages(messages), tools=tools,
+                                         add_generation_prompt=add_generation_prompt, **kwargs)
+         if self.hy4:
+@@ -327,14 +340,67 @@
+     return value
+ 
+ 
+-def config_effort(value, deepseek: bool):
++def _inkling_numeric(value) -> float | None:
++    if isinstance(value, bool) or value is None:
++        return None
++    if isinstance(value, (int, float)):
++        num = float(value)
++    elif isinstance(value, str):
++        s = value.strip()
++        if not s:
++            return None
++        try:
++            num = float(s)
++        except ValueError:
++            return None
++    else:
++        return None
++    if not (0.0 <= num <= 0.99):
++        raise ValueError(f"Inkling reasoning_effort must be in [0.0, 0.99], not {value!r}")
++    return num
++
++
++def inkling_effort_kwargs(value) -> dict:
++    """Inkling 2 reasoning effort: a decimal in [0.0, 0.99] (the template's range) or a named effort."""
++    num = _inkling_numeric(value)
++    if num is not None:
++        return {"enable_thinking": False} if num == 0.0 else {"reasoning_effort": num}
++    return effort_kwargs(value)
++
++
++def inkling_effort_max(value) -> float:
++    """Inkling 2 reasoning effort ceiling: a decimal in [0.0, 0.99] or a concrete named effort (not auto)."""
++    num = _inkling_numeric(value)
++    if num is not None:
++        return num
++    if value is False:
++        return 0.0
++    key = str(value).strip().lower() if value is not None else ""
++    if key in INKLING_EFFORT_MAP:
++        return INKLING_EFFORT_MAP[key]
++    level = effort_name(value)
++    if level in INKLING_EFFORT_MAP:
++        return INKLING_EFFORT_MAP[level]
++    raise ValueError(
++        f"unknown Inkling reasoning_effort_max {value!r}: use 0.0..0.99 or none/minimal/low/medium/high/xhigh/max"
++    )
++
++
++def config_effort(value, deepseek: bool, inkling: bool = False):
+     """A run config's reasoning_effort, checked by the model's family before the model loads (#807) -> the value the
+-    server keeps.  DeepSeek: a level 1..100 ("42" is 42) or a named effort; every other model: a named effort only.
+-    ValueError says what is wrong; a number meant as tokens is pointed to thinking_budget."""
++    server keeps.  DeepSeek: a level 1..100 ("42" is 42) or a named effort; Inkling: a decimal 0.0..0.99 or a named
++    effort; every other model: a named effort only.  ValueError says what is wrong; a number meant as tokens is pointed
++    to thinking_budget."""
+     if deepseek:
+         value = config_budget(value)
+         deepseek_effort_kwargs(value)
+         return value
++    if inkling:
++        num = _inkling_numeric(value)
++        if num is not None:
++            return num
++        effort_kwargs(value)
++        return value
+     if (type(value) is int or type(value) is float or
+             isinstance(value, str) and value.strip().lstrip("+-").replace(".", "", 1).isdecimal()):
+         raise ValueError(f"reasoning_effort is a level ({EFFORT_WORDS}), not a number: {TOKEN_CAP_HINT}")
+@@ -773,13 +839,17 @@
+     kwargs = {}
+     # OpenAI Chat Completions: "reasoning_effort"; Responses style: "reasoning": {"effort": ...}
+     reasoning = req.get("reasoning") if isinstance(req.get("reasoning"), dict) else {}
+-    kwargs.update(effort_kwargs(req.get("reasoning_effort") or reasoning.get("effort")))
++    eff_fn = inkling_effort_kwargs if inkling else effort_kwargs
++    req_eff = req.get("reasoning_effort")
++    if req_eff is None or req_eff == "":
++        req_eff = reasoning.get("effort")
++    kwargs.update(eff_fn(req_eff))
+     # the vLLM / llama.cpp convention: {"chat_template_kwargs": {"enable_thinking": false, "reasoning_effort": "low"}}
+     for k, v in (req.get("chat_template_kwargs") or {}).items():
+         if k == "enable_thinking" and not v:
+             kwargs = {"enable_thinking": False}
+         elif k == "reasoning_effort" and "enable_thinking" not in kwargs:
+-            kwargs.update(effort_kwargs(v))
++            kwargs.update(eff_fn(v))
+     if glm_dsa:
+         kwargs.update(_clear_thinking(req))
+     # "required" / a named function: the answer starts with the call (Service.prepare; from Strata #790)
+@@ -850,8 +920,8 @@
+     effort = (req.get("output_config") or {}).get("effort") if isinstance(req.get("output_config"), dict) else None
+     if isinstance(thinking, dict) and thinking.get("type") == "disabled":
+         kwargs["enable_thinking"] = False
+-    elif effort or (deepseek and effort is not None and effort != ""):
+-        kwargs.update(deepseek_effort_kwargs(effort) if deepseek else effort_kwargs(effort))
++    elif effort or ((deepseek or inkling) and effort is not None and effort != ""):
++        kwargs.update(deepseek_effort_kwargs(effort) if deepseek else inkling_effort_kwargs(effort) if inkling else effort_kwargs(effort))
+     elif isinstance(thinking, dict) and thinking.get("budget_tokens"):
+         kwargs.update(budget_effort(thinking["budget_tokens"]))
+     if glm_dsa:
+@@ -1329,6 +1399,7 @@
+ 
+ 
+ INKLING_EFFORT = ("none", "minimal", "low", "medium", "high", "xhigh", "max")   # (its template's effort_map)
++INKLING_EFFORT_MAP = {"none": 0.0, "minimal": 0.1, "low": 0.2, "medium": 0.7, "high": 0.9, "xhigh": 0.99, "max": 0.99}
+ 
+ 
+ def inkling_messages(messages: list[dict]) -> list[dict]:
+--- a/serve/server.py
++++ b/serve/server.py
+@@ -85,7 +85,7 @@
+                             EFFORT_WORDS, QWEN_EFFORT, anthropic_to_messages, config_effort, deepseek_effort_kwargs,
+                             deepseek_images,
+                             effort_kwargs,
+-                            effort_level, effort_name, literal_tags, mark_literals, media_of, openai_to_messages,
++                            effort_level, effort_name, inkling_effort_kwargs, inkling_effort_max, literal_tags, mark_literals, media_of, openai_to_messages,
+                             unmark_literals, LiteralMemo)
+ from serve.mcp import McpCancelled, hub_from_config  # noqa: E402
+ from serve.responses import (ResponseStore, input_items, input_page, normalize_request,  # noqa: E402
+@@ -2574,6 +2574,7 @@
+         self.fit_max_tokens = fit_max_tokens          # --fit-max-tokens: clamp the output cap instead of 400
+         self.sampling_defaults = dict(sampling_defaults or {})   # the run config's `sampling` block
+         self.default_effort = None                    # the run config's `reasoning_effort`: a request without one
++        self.effort_max = None                        # Inkling 2 `reasoning_effort_max`: upper ceiling for requests
+         self.shared = {}                              # the web app's Chat settings for every client (POST /settings)
+         self.shared_path = None                       # where they are kept between starts (next to the config)
+         self.fifo = FairLock()
+@@ -3752,9 +3753,12 @@
+         if force is not None and tools:
+             kwargs["enable_thinking"] = False
+         own_level = kwargs.get("reasoning_effort")  # (the request's own level, before the run config's below)
+-        if self.default_effort and "reasoning_effort" not in kwargs and "enable_thinking" not in kwargs:
++        if self.default_effort is not None and self.default_effort != "" and "reasoning_effort" not in kwargs and "enable_thinking" not in kwargs:
+             kwargs = {**kwargs, **(deepseek_effort_kwargs(self.default_effort) if getattr(self.template, "deepseek", False)
++                                  else inkling_effort_kwargs(self.default_effort) if getattr(self.template, "inkling", False)
+                                   else effort_kwargs(self.default_effort))}   # the run config's thinking level
++        if self.effort_max is not None and getattr(self.template, "inkling", False):
++            kwargs = {**kwargs, "_effort_max": self.effort_max}
+         if getattr(self.template, "glm_dsa", False):
+             # GLM-5.3: the request asks for Max itself - its own level, not the run config's and not "auto" (the model's
+             # default) - and its prompt is rendered at Max: run() may give it the long budget (think_budget_max,
+@@ -3775,7 +3779,7 @@
+             else:
+                 prefill = CALL_START + (force if glm_calls else "\n" + (f"<function={force}>\n" if force else ""))
+         if not prefill and not tools and getattr(self.template, "inkling", False) and \
+-                (kwargs.get("enable_thinking") is False or kwargs.get("reasoning_effort") == "none"):
++                (kwargs.get("enable_thinking") is False or kwargs.get("reasoning_effort") == "none" or self.effort_max == 0.0):
+             # Inkling 2 has no switch for its thinking, only its effort level - and at the lowest ("none": 0.0) it
+             # still thinks a little.  With thinking off the prompt opens the answer's text segment itself, as the
+             # template writes an earlier turn that had no reasoning.  (With tools the turn is left to the model: its
+@@ -3957,9 +3961,12 @@
+         if req.get("strata_mcp") is True and self.mcp is not None:
+             own = {t.get("name") for t in tools or []}
+             tools = (tools or []) + self.mcp.template_tools(exclude=own) or None
+-        if self.default_effort and "reasoning_effort" not in kw and "enable_thinking" not in kw:
++        if self.default_effort is not None and self.default_effort != "" and "reasoning_effort" not in kw and "enable_thinking" not in kw:
+             kw = {**kw, **(deepseek_effort_kwargs(self.default_effort) if getattr(self.template, "deepseek", False)
++                                  else inkling_effort_kwargs(self.default_effort) if getattr(self.template, "inkling", False)
+                                   else effort_kwargs(self.default_effort))}
++        if self.effort_max is not None and getattr(self.template, "inkling", False):
++            kw = {**kw, "_effort_max": self.effort_max}
+         return messages, tools, kw
+ 
+     def tokenize(self, req: dict) -> dict:
+@@ -7205,11 +7212,17 @@
+     thinking_budget."""
+     if "reasoning_effort" not in cfg and maya:          # (a config without one: the model's own level)
+         cfg = dict(cfg, reasoning_effort=maya_quants.model_defaults(cfg)[1])
+-    if cfg.get("reasoning_effort") or (template.deepseek and cfg.get("reasoning_effort") is not None):
++    inkling = getattr(template, "inkling", False)
++    if cfg.get("reasoning_effort") or ((template.deepseek or inkling) and cfg.get("reasoning_effort") is not None):
+         try:
+-            cfg = dict(cfg, reasoning_effort=config_effort(cfg["reasoning_effort"], template.deepseek))
++            cfg = dict(cfg, reasoning_effort=config_effort(cfg["reasoning_effort"], template.deepseek, inkling=inkling))
+         except ValueError as e:
+             raise SystemExit(f"[maya] config reasoning_effort: {e}")
++    if inkling and cfg.get("reasoning_effort_max") is not None and cfg.get("reasoning_effort_max") != "":
++        try:
++            cfg = dict(cfg, reasoning_effort_max=inkling_effort_max(cfg["reasoning_effort_max"]))
++        except ValueError as e:
++            raise SystemExit(f"[maya] config reasoning_effort_max: {e}")
+     return cfg
+ 
+ 
+@@ -7642,20 +7655,27 @@
+     if getattr(engine, "multi", 0) > 1:                 # n conversations at once: n places in the FIFO
+         svc.fifo.set_capacity(engine.multi)
+         print(f"[maya] {engine.multi} conversations at once (--parallel)", flush=True)
+-    if cfg.get("reasoning_effort") or (svc.template.deepseek and cfg.get("reasoning_effort") is not None):
++    if cfg.get("reasoning_effort") or ((svc.template.deepseek or getattr(svc.template, "inkling", False)) and cfg.get("reasoning_effort") is not None):
+         svc.default_effort = cfg["reasoning_effort"]    # (checked before the load: checked_config_effort)
+         # (#363: DeepSeek's 1..100 budget is a level of its own - it was shown as "none")
+-        level = (effort_name if svc.template.minimax or getattr(svc.template, "inkling", False) else effort_level)(
+-            svc.default_effort) or \
+-            (f"{svc.default_effort} of 100" if type(svc.default_effort) is int
+-                                                     else "none")
+-        if getattr(svc.template, "forced_thinking", False):   # (CYBER-FROST: Qwen's words, low / medium / xhigh)
+-            level = QWEN_EFFORT.get(level, level)
+-        if getattr(svc.template, "hy4", False):               # (Hy4-flash: the level it runs at, none / high)
+-            level = svc.template.effort_shown(svc.default_effort) or level
+-        print(f"[maya] thinking level when a request names none: {level}"
+-              f"{'' if level in (svc.default_effort, f'{svc.default_effort} of 100') else f' (the config says {svc.default_effort})'}",
+-              flush=True)
++        if getattr(svc.template, "inkling", False) and isinstance(svc.default_effort, (int, float)) and not isinstance(svc.default_effort, bool):
++            level = f"{float(svc.default_effort):g}"
++            print(f"[maya] thinking level when a request names none: {level}", flush=True)
++        else:
++            level = (effort_name if svc.template.minimax or getattr(svc.template, "inkling", False) else effort_level)(
++                svc.default_effort) or \
++                (f"{svc.default_effort} of 100" if type(svc.default_effort) is int
++                                                         else "none")
++            if getattr(svc.template, "forced_thinking", False):   # (CYBER-FROST: Qwen's words, low / medium / xhigh)
++                level = QWEN_EFFORT.get(level, level)
++            if getattr(svc.template, "hy4", False):               # (Hy4-flash: the level it runs at, none / high)
++                level = svc.template.effort_shown(svc.default_effort) or level
++            print(f"[maya] thinking level when a request names none: {level}"
++                  f"{'' if level in (svc.default_effort, f'{svc.default_effort} of 100') else f' (the config says {svc.default_effort})'}",
++                  flush=True)
++    if getattr(svc.template, "inkling", False) and cfg.get("reasoning_effort_max") is not None:
++        svc.effort_max = float(cfg["reasoning_effort_max"])
++        print(f"[maya] thinking level ceiling: {svc.effort_max:g}", flush=True)
+     svc.think_budget = int(cfg["thinking_budget"] if cfg.get("thinking_budget") is not None else
+                            maya_quants.default_thinking_budget(cfg) if a.engine == "maya" else 32768)         if svc.think_end_id is not None else 0
+     svc.idle_unload_s = max(0.0, a.idle_unload if a.idle_unload is not None else float(cfg.get("idle_unload_s") or 0))
