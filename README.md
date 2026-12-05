@@ -20,8 +20,8 @@ systemd user manager for more control of system resource consumption.
 | --- | --- | --- |
 | `qwen36` | [UnbiasedStrata](pkgs/strata-unbiased/) HIP, `strata-poly` | Qwen3.6-35B-A3B GGUF |
 | `qwen38` | [UnbiasedStrata](pkgs/strata-unbiased/) HIP, `strata` | Both Flash-Next GGUF shards and prepared packs |
-| `inkling2mini` | [Niko Strata 0.1.67](pkgs/strata/) HIP, with the UnbiasedStrata HTTP frontend | Inkling 2 Mini GGUF (Unsloth and Swift quants) |
-| `inkling2mini-maya` | [Experimental Maya (`maya-ik2` PR #25)](pkgs/maya/) HIP, with Maya's HTTP server | Unsloth Inkling 2 Mini GGUF (`UD-Q4_K_M`, `UD-Q4_K_XL`) |
+| `inkling2mini`, `inkling2mini-maya` | [Experimental Maya (`maya-ik2` PR #25)](pkgs/maya/) HIP, with Maya's HTTP server | Unsloth Inkling 2 Mini GGUF (`UD-Q4_K_M`, `UD-Q4_K_XL`) |
+| `inkling2mini-strata` | [Niko Strata 0.1.67](pkgs/strata/) HIP, with the UnbiasedStrata HTTP frontend | Inkling 2 Mini GGUF (Unsloth and Swift quants) |
 
 ## Run a model
 
@@ -46,7 +46,8 @@ Set `INFERENIX_CTX=8192` for a shared context and
 `INFERENIX_CTX_QWEN38=16384` to override it for Qwen3.8. The order is CLI
 flags, family-specific variables, shared variables, then runner defaults.
 An empty family variable clears its shared value. The default contexts are
-32768 for Qwen3.6, 8192 for Qwen3.8, and 4096 for Inkling.
+32768 for Qwen3.6, 8192 for Qwen3.8, 163840 for Inkling on Maya, and 4096 for
+Inkling on Strata.
 
 `INFERENIX_MODEL` and `INFERENIX_MODEL_<FAMILY>` take a GGUF filename, whether
 it comes from a manual download or a separate Nix package. Use the GGUF

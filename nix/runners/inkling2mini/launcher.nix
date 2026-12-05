@@ -4,7 +4,7 @@
   engine,
 }:
 pkgs.writeShellApplication {
-  name = "inkling2mini";
+  name = "inkling2mini-strata";
   extraShellCheckFlags = [ "-x" ];
   text = ''
     inkling2mini_frontend=${frontend}/bin/unbiased-strata

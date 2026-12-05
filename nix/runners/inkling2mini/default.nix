@@ -4,32 +4,35 @@
     let
       frontend = config.packages.strata-unbiased-frontend;
       engine = config.packages.strata;
-      launcher = import ./launcher.nix { inherit pkgs frontend engine; };
+      strataLauncher = import ./launcher.nix { inherit pkgs frontend engine; };
       mayaLauncher = import ./maya-launcher.nix {
         inherit pkgs;
         engine = config.packages.maya-ik2;
       };
+      mayaApp = {
+        type = "app";
+        program = "${mayaLauncher}/bin/inkling2mini-maya";
+        meta.description = "Serve Inkling 2 Mini with experimental Maya (PR #25) on AMD HIP";
+      };
     in
     {
       packages = {
-        inkling2mini = launcher;
+        inkling2mini = mayaLauncher;
         inkling2mini-maya = mayaLauncher;
+        inkling2mini-strata = strataLauncher;
       };
       apps = {
-        inkling2mini = {
+        inkling2mini = mayaApp;
+        inkling2mini-maya = mayaApp;
+        inkling2mini-strata = {
           type = "app";
-          program = "${launcher}/bin/inkling2mini";
+          program = "${strataLauncher}/bin/inkling2mini-strata";
           meta.description = "Serve Inkling 2 Mini with Niko Strata on AMD HIP";
-        };
-        inkling2mini-maya = {
-          type = "app";
-          program = "${mayaLauncher}/bin/inkling2mini-maya";
-          meta.description = "Serve Inkling 2 Mini with experimental Maya (PR #25) on AMD HIP";
         };
       };
       checks = {
-        inkling2mini-runner = launcher;
-        inkling2mini-launcher = pkgs.runCommand "inkling2mini-launcher-tests" { } ''
+        inkling2mini-strata-runner = strataLauncher;
+        inkling2mini-strata-launcher = pkgs.runCommand "inkling2mini-strata-launcher-tests" { } ''
           bash ${./launch-test.sh} ${../launcher-common.sh} ${./launch.sh}
           touch "$out"
         '';

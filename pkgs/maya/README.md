@@ -13,7 +13,7 @@ This backend is experimental and stricter about quant layouts than
   `IQ4_XS` (validated on Unsloth `Inkling-2-Mini-UD-Q4_K_M.gguf` and
   `Inkling-2-Mini-UD-Q4_K_XL.gguf`).
 - **Unsupported quants:** `Q4_1`, `Q4_K`, `Q5_0` (such as
-  `Swift-Inkling-2-Mini-Q4_1` and `Q4_K_M`). Keep `nix run .#inkling2mini`
+  `Swift-Inkling-2-Mini-Q4_1` and `Q4_K_M`). Keep `nix run .#inkling2mini-strata`
   (or `native/strata/`) for those models.
 - **Drafter:** Optional `INFERENIX_DRAFT_INKLING2MINI` accepts Thinking
   Machines' BF16 `mtp.safetensors` only, not Unsloth's `dflash` GGUF.
@@ -21,6 +21,8 @@ This backend is experimental and stricter about quant layouts than
 ## Usage
 
 ```sh
+nix run .#inkling2mini
+# or explicitly:
 nix run .#inkling2mini-maya
 ```
 
