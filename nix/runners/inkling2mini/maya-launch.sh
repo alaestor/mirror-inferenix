@@ -3,7 +3,7 @@ strata_parse_env_args "$@"
 # shellcheck disable=SC2154
 set -- "${strata_launch_args[@]}"
 if [[ ${1:-} == --help || ${1:-} == -h ]]; then
-  echo "Usage: ${0##*/} [--env-file PATH] [server options] [-- maya-ik2 options]"
+  echo "Usage: ${0##*/} [--env-file PATH] [--mmproj PATH] [server options] [-- maya-ik2 options]"
   exit 0
 fi
 
@@ -11,6 +11,8 @@ inferenix_source_env || exit $?
 inferenix_apply INKLING2MINI HOST
 inferenix_apply INKLING2MINI PORT
 inferenix_apply INKLING2MINI MODEL MAYA_INKLING2MINI_MODEL
+inferenix_apply INKLING2MINI MMPROJ MAYA_INKLING2MINI_MMPROJ
+inferenix_apply INKLING2MINI VISION_THREADS MAYA_INKLING2MINI_VISION_THREADS
 inferenix_apply INKLING2MINI CTX MAYA_INKLING2MINI_CTX
 inferenix_apply INKLING2MINI KV MAYA_INKLING2MINI_KV
 inferenix_apply INKLING2MINI DRAFT MAYA_INKLING2MINI_DRAFT
@@ -40,9 +42,20 @@ while (( $# )); do
     shift
     engine_args=("$@")
     break
+  elif [[ "$1" == --mmproj=* ]]; then
+    MAYA_INKLING2MINI_MMPROJ=${1#*=}
+    shift
+  elif [[ "$1" == --mmproj ]]; then
+    if (( $# < 2 )); then
+      echo "--mmproj requires a path." >&2
+      exit 2
+    fi
+    MAYA_INKLING2MINI_MMPROJ=$2
+    shift 2
+  else
+    front_args+=("$1")
+    shift
   fi
-  front_args+=("$1")
-  shift
 done
 
 kv=${MAYA_INKLING2MINI_KV:-fp8}
@@ -96,6 +109,25 @@ if [[ -n $draft ]]; then
   fi
 fi
 
+mmproj=${MAYA_INKLING2MINI_MMPROJ:-}
+mmproj_real=
+vision_threads=${MAYA_INKLING2MINI_VISION_THREADS:-}
+if [[ -n $vision_threads && ! $vision_threads =~ ^[1-9][0-9]*$ ]]; then
+  echo "INFERENIX_VISION_THREADS_INKLING2MINI must be a positive integer." >&2
+  exit 2
+fi
+if [[ -n $mmproj ]]; then
+  if [[ "$mmproj" != *.gguf || ! -f "$mmproj" || ! -r "$mmproj" || ! -s "$mmproj" ]]; then
+    echo "INFERENIX_MMPROJ_INKLING2MINI must point to a readable, nonempty Inkling 2 vision projector GGUF (mmproj-BF16.gguf)." >&2
+    exit 1
+  fi
+  if [[ ! -x "${maya_vision:-}" ]]; then
+    echo "Missing Maya vision encoder (maya-vision)." >&2
+    exit 1
+  fi
+  mmproj_real=$(realpath -- "$mmproj")
+fi
+
 cache_dir=${MAYA_INKLING2MINI_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/inferenix/inkling2mini-maya}
 mkdir -p -- "$cache_dir"
 
@@ -133,10 +165,20 @@ if ! jq -n \
     --arg name "inkling-2-mini" \
     --arg effort "$effort" \
     --arg effort_max "$effort_max" \
+    --arg vision_exe "${maya_vision:-}" \
+    --arg mmproj "$mmproj_real" \
+    --arg model "$model_real" \
+    --arg vision_threads "$vision_threads" \
     '$ARGS.positional
      | {exe: $exe, args: ., tokenizer: $tok, model_name: $name}
      | if $effort != "" then . + {reasoning_effort: (try ($effort | tonumber) catch $effort)} else . end
-     | if $effort_max != "" then . + {reasoning_effort_max: (try ($effort_max | tonumber) catch $effort_max)} else . end' \
+     | if $effort_max != "" then . + {reasoning_effort_max: (try ($effort_max | tonumber) catch $effort_max)} else . end
+     | if $mmproj != "" then . + {
+         vision: (
+           {exe: $vision_exe, mmproj: $mmproj, model: $model, gpu: false, resident: true}
+           + (if $vision_threads != "" then {threads: ($vision_threads | tonumber)} else {} end)
+         )
+       } else . end' \
     --args -- "${engine_cfg_args[@]}" > "$cfg_tmp"; then
   rm -f -- "$cfg_tmp"
   exit 1

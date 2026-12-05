@@ -29,7 +29,7 @@ native_gpu "$gpu"
 native_require cmake ninja jq sha256sum cat flock grep mkdir rm
 native_check_cmake
 native_source_paths
-if [[ ! -f $maya_src/CMakeLists.txt || ! -f $llama_src/ggml/CMakeLists.txt ]]; then
+if [[ ! -f $maya_src/CMakeLists.txt || ! -f $llama_src/ggml/CMakeLists.txt || ! -f $llama_vision_src/tools/mtmd/CMakeLists.txt ]]; then
   native_fail 'Pinned sources are missing. Run native/maya/fetch-sources.sh first.'
 fi
 
@@ -74,5 +74,16 @@ cmake --fresh -G Ninja -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_FULLY_DISCONNEC
   native_fail "Could not configure maya-ik2. See $cfg_log and native/maya/README.md." || exit "$status"
 }
 cmake --build "$build/maya" --parallel "$jobs" --target maya-ik2
+vision_cfg_log="$build/configure-vision.log"
+cmake --fresh -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -S "$maya_src/tools/vision" -B "$build/vision" \
+  "-DLLAMA_DIR=$llama_vision_src" \
+  -DSTRATA_VISION_CUDA=OFF \
+  -DSTRATA_VISION_HIP=OFF \
+  -DSTRATA_PORTABLE=ON >"$vision_cfg_log" 2>&1 || {
+  status=$?
+  native_fail "Could not configure maya-vision. See $vision_cfg_log and native/maya/README.md." || exit "$status"
+}
+cmake --build "$build/vision" --parallel "$jobs" --target maya-vision
 printf '%s\n' "$maya_src" > "$build/ready"
-echo "Built maya-ik2 for $gpu in $build"
+echo "Built maya-ik2 and maya-vision for $gpu in $build"

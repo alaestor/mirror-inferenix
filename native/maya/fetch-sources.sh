@@ -57,4 +57,9 @@ if [[ ! -d $llama_src ]]; then
   export_tree "$scratch/llama.git" "$llama_rev" "$scratch/llama"
   mv -T -- "$scratch/llama" "$llama_src"
 fi
+if [[ ! -d $llama_vision_src ]]; then
+  fetch_commit "$scratch/llama-vision.git" 'llama.cpp (vision)' "$llama_vision_url" "$llama_vision_rev"
+  export_tree "$scratch/llama-vision.git" "$llama_vision_rev" "$scratch/llama-vision"
+  mv -T -- "$scratch/llama-vision" "$llama_vision_src"
+fi
 echo "Sources ready in $work/sources"

@@ -87,14 +87,18 @@ commit_fixture() {
   git -C "$REMOTES/$1" rev-parse HEAD
 }
 
-mkdir -p "$REMOTES/llama/ggml" "$REMOTES/maya/serve" "$REMOTES/maya/tools/ik2"
+mkdir -p "$REMOTES/llama/ggml" "$REMOTES/llama/tools/mtmd" "$REMOTES/maya/serve" "$REMOTES/maya/tools/ik2" "$REMOTES/maya/tools/vision"
 for remote in llama maya; do
   git init --quiet --template= --object-format=sha1 "$REMOTES/$remote"
 done
 printf '# llama\n' > "$REMOTES/llama/ggml/CMakeLists.txt"
 git -C "$REMOTES/llama" add -- ggml
 llama_pin=$(commit_fixture llama 'Pinned llama.cpp')
+printf '# mtmd\n' > "$REMOTES/llama/tools/mtmd/CMakeLists.txt"
+git -C "$REMOTES/llama" add -- tools
+llama_vision_pin=$(commit_fixture llama 'Pinned llama.cpp vision')
 printf '# pinned\n' > "$REMOTES/maya/CMakeLists.txt"
+printf '# vision\n' > "$REMOTES/maya/tools/vision/CMakeLists.txt"
 printf '# server\n' > "$REMOTES/maya/serve/server.py"
 printf '# tokenizer\n' > "$REMOTES/maya/tools/strata_tokenizer.py"
 printf '{{ messages }}\n' > "$REMOTES/maya/tools/ik2/chat_template.jinja"
@@ -105,8 +109,8 @@ git -C "$REMOTES/maya" add -- CMakeLists.txt
 commit_fixture maya 'Newer Maya' >/dev/null
 
 manifest=pkgs/maya/sources.json
-jq --arg maya "$maya_pin" --arg llama "$llama_pin" \
-  '.upstream.rev = $maya | .llama.rev = $llama | .patches = ["fixture.patch"]' \
+jq --arg maya "$maya_pin" --arg llama "$llama_pin" --arg llama_vision "$llama_vision_pin" \
+  '.upstream.rev = $maya | .llama.rev = $llama | .llamaVision.rev = $llama_vision | .patches = ["fixture.patch"]' \
   "$manifest" > "$scratch/maya.json"
 cat > pkgs/maya/patches/fixture.patch <<'PATCH'
 --- a/CMakeLists.txt
@@ -129,11 +133,12 @@ source "$fixture/native/maya/sources.sh"
 
 # Export the pinned tree rather than the remote tip, patch it, and reuse it offline.
 run 0 native/maya/fetch-sources.sh
-[[ $(cat "$FETCH_CALLS") == $'maya\nllama' ]]
+[[ $(cat "$FETCH_CALLS") == $'maya\nllama\nllama' ]]
 native_source_paths
 grep -Fxq '# patched maya pin' "$maya_src/CMakeLists.txt"
 grep -Fxq '# llama' "$llama_src/ggml/CMakeLists.txt"
-[[ ! -e $maya_src/.git && ! -e $llama_src/.git ]]
+grep -Fxq '# mtmd' "$llama_vision_src/tools/mtmd/CMakeLists.txt"
+[[ ! -e $maya_src/.git && ! -e $llama_src/.git && ! -e $llama_vision_src/.git ]]
 run 0 native/maya/fetch-sources.sh
 [[ ! -s $FETCH_CALLS ]]
 
@@ -146,6 +151,10 @@ grep -Fq -- '-DSTRATA_HIP_IK2_SPIKE=ON' "$CALLS"
 grep -Fq -- '-DSTRATA_PREFILL_MMQ=ON' "$CALLS"
 grep -Fq -- "-DSTRATA_GGML_DIR=$llama_src" "$CALLS"
 grep -Fq -- '--parallel 2 --target maya-ik2' "$CALLS"
+grep -Fq -- "-DLLAMA_DIR=$llama_vision_src" "$CALLS"
+grep -Fq -- '-DSTRATA_VISION_CUDA=OFF' "$CALLS"
+grep -Fq -- '-DSTRATA_VISION_HIP=OFF' "$CALLS"
+grep -Fq -- '--parallel 2 --target maya-vision' "$CALLS"
 [[ -e $build/ready ]]
 grep -Fxq "$maya_src" "$build/ready"
 

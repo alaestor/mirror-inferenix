@@ -1,6 +1,7 @@
 {
   pkgs,
   engine,
+  vision ? engine.vision,
 }:
 let
   mayaSrc = engine.src;
@@ -8,6 +9,7 @@ let
     ps.jinja2
     ps.regex
     ps.psutil
+    ps.pillow
   ]);
   # Keep the C++/HIP source tree out of the runtime closure.
   runtimeAssets = pkgs.runCommand "inkling2mini-maya-assets" { } ''
@@ -34,6 +36,7 @@ pkgs.writeShellApplication {
   ];
   text = ''
     maya_engine=${engine}/bin/maya-ik2
+    maya_vision=${vision}/bin/maya-vision
     maya_python=${mayaPython}/bin/inkling2mini-maya-python
     maya_server=${runtimeAssets}/serve/server.py
     maya_tokenizer_tool=${runtimeAssets}/tools/strata_tokenizer.py

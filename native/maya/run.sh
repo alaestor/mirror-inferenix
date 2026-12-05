@@ -5,7 +5,7 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
 
 usage() {
   cat <<'HELP'
-Usage: native/maya/run.sh [--gpu gfx1100] [--env-file PATH] [server options] [-- maya-ik2 options]
+Usage: native/maya/run.sh [--gpu gfx1100] [--env-file PATH] [--mmproj PATH] [server options] [-- maya-ik2 options]
 HELP
 }
 if [[ ${1:-} == --help || ${1:-} == -h ]]; then usage; exit 0; fi
@@ -25,6 +25,7 @@ if [[ -f $build/ready ]]; then
   IFS= read -r maya_src < "$build/ready"
 fi
 maya_engine="$build/maya/maya-ik2"
+maya_vision="$build/vision/bin/maya-vision"
 maya_python=python3
 if [[ -x $repo/.venv/bin/python ]]; then maya_python=$repo/.venv/bin/python; fi
 maya_server="$maya_src/serve/server.py"

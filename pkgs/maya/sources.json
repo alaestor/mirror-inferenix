@@ -12,6 +12,12 @@
     "rev": "3cf03257f219afbe7334045ff7c6a06ac68c627d",
     "hash": "sha256-SRGoXa+4ACBCB3eaG9XFYhMN1i0FyPEy9Rrer+dFGYI="
   },
+  "llamaVision": {
+    "owner": "ggml-org",
+    "repo": "llama.cpp",
+    "rev": "1579b02545274244eb159d204218d8dfab37baf0",
+    "hash": "sha256-TbaztJwADE4M3BsdAQ/tz44UuzHWDRU6uWZWInzjgLw="
+  },
   "patches": [
     "0001-inkling2-loop-loader.patch",
     "0002-inkling-tool-ids-and-topk.patch",

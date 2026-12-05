@@ -13,6 +13,7 @@ native_source_paths() {
   local manifest=$repo/pkgs/maya/sources.json patch_names tree_key patch_hash patch
   maya_rev=$(native_source_rev '.upstream.rev' "$manifest")
   llama_rev=$(native_source_rev '.llama.rev' "$manifest")
+  llama_vision_rev=$(native_source_rev '.llamaVision.rev' "$manifest")
   patch_names=$(jq -er '.patches[]' "$manifest")
   patches=()
   while IFS= read -r patch; do
@@ -26,6 +27,7 @@ native_source_paths() {
   tree_key=$(printf '%s\n' "$maya_rev" "$patch_hash" | sha256sum)
   maya_src="$work/sources/maya-${tree_key%% *}"
   llama_src="$work/sources/llama-$llama_rev"
+  llama_vision_src="$work/sources/llama-$llama_vision_rev"
 }
 
 native_source_urls() {
@@ -33,4 +35,5 @@ native_source_urls() {
   local query='"https://github.com/\(.owner)/\(.repo).git"'
   maya_url=$(jq -er ".upstream | $query" "$manifest")
   llama_url=$(jq -er ".llama | $query" "$manifest")
+  llama_vision_url=$(jq -er ".llamaVision | $query" "$manifest")
 }

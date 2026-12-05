@@ -17,14 +17,15 @@ backend without Nix.
 - Bash, Git 2.29 or newer, GNU coreutils, grep, util-linux, jq, tar, and patch.
 - CMake 3.24 or newer, Ninja, and a C/C++20 toolchain.
 - ROCm HIP, hipBLAS, and rocBLAS development packages and runtime.
-- Python 3 with `jinja2` and `regex` (`psutil` optional for telemetry).
+- Python 3 with `jinja2` and `regex` (`psutil` optional for telemetry,
+  `pillow` optional for non-JPEG/PNG/BMP/GIF images such as WebP).
 
 Create a local Python virtual environment at the checkout root if your system
 Python does not provide `jinja2` and `regex`:
 
 ```bash
 python3 -m venv .venv
-.venv/bin/python -m pip install jinja2 regex psutil
+.venv/bin/python -m pip install jinja2 regex psutil pillow
 ```
 
 ## Fetch and build
@@ -59,6 +60,10 @@ Copy [`.env.template`](../../.env.template) to `.env` and set
   `INFERENIX_PORT_INKLING2MINI`).
 - Context defaults to `163840` tokens (`INFERENIX_CTX_INKLING2MINI`) and KV
   cache defaults to `fp8` (`INFERENIX_KV_INKLING2MINI=fp8` or `fp16`).
+- Optional `INFERENIX_MMPROJ_INKLING2MINI` (or `--mmproj PATH`) enables CPU
+  image encoding through `maya-vision` with Unsloth's `mmproj-BF16.gguf` (no
+  VRAM used); `INFERENIX_VISION_THREADS_INKLING2MINI` overrides the CPU thread
+  count.
 - Extracts the tokenizer once into
   `${XDG_CACHE_HOME:-$HOME/.cache}/inferenix/inkling2mini-maya`.
 - Sets `MAYA_UPDATE_CHECK=0` and validated `gfx1100` defaults

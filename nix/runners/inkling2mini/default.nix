@@ -8,6 +8,7 @@
       mayaLauncher = import ./maya-launcher.nix {
         inherit pkgs;
         engine = config.packages.maya-ik2;
+        vision = config.packages.maya-vision;
       };
       mayaApp = {
         type = "app";
@@ -44,6 +45,7 @@
               ps.jinja2
               ps.regex
               ps.psutil
+              ps.pillow
             ]);
           in
           pkgs.runCommand "inkling2mini-maya-frontend-tests" { } ''

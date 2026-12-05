@@ -30,6 +30,12 @@ This backend is experimental and stricter about quant layouts than
   (or `native/strata/`) for those models.
 - **Drafter:** Optional `INFERENIX_DRAFT_INKLING2MINI` accepts Thinking
   Machines' BF16 `mtp.safetensors` only, not Unsloth's `dflash` GGUF.
+- **Vision (images):** Optional `INFERENIX_MMPROJ_INKLING2MINI` (or
+  `--mmproj PATH`) enables image inputs via the CPU-only `maya-vision` encoder
+  (built against `llama.cpp` `v1.1.1` for `inkling2v` + `inkling2_loop`
+  support) using Unsloth's `mmproj-BF16.gguf`. Because `maya-vision` runs on
+  the CPU, it uses no VRAM. Optional `INFERENIX_VISION_THREADS_INKLING2MINI`
+  overrides `mtmd`'s default thread count (4).
 
 ## Usage
 

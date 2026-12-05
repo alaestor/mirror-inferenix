@@ -22,6 +22,7 @@ let
         ;
     };
   llamaSource = githubSource pins.llama;
+  llamaVisionSource = githubSource pins.llamaVision;
   patchFiles = map (patch: ./patches + "/${patch}") pins.patches;
   patchedSrc = runCommand "maya-ik2-src-${pins.version}" { } ''
     cp -r ${githubSource pins.upstream} "$out"
@@ -30,6 +31,48 @@ let
       patch --batch --forward --fuzz=0 -p1 -d "$out" -i "$patchFile"
     done
   '';
+  vision = stdenv.mkDerivation {
+    pname = "maya-vision-cpu";
+    inherit (pins) version;
+    src = patchedSrc;
+    sourceRoot = "${patchedSrc.name}/tools/vision";
+
+    nativeBuildInputs = [
+      cmake
+      ninja
+    ];
+
+    cmakeFlags = [
+      "-GNinja"
+      "-DCMAKE_BUILD_TYPE=Release"
+      "-DLLAMA_DIR=${llamaVisionSource}"
+      "-DSTRATA_VISION_CUDA=OFF"
+      "-DSTRATA_VISION_HIP=OFF"
+      "-DSTRATA_PORTABLE=ON"
+    ];
+
+    buildPhase = ''
+      runHook preBuild
+      jobs="$NIX_BUILD_CORES"
+      if [ "$jobs" -eq 0 ] || [ "$jobs" -gt 8 ]; then jobs=8; fi
+      cmake --build . --target maya-vision --parallel "$jobs"
+      runHook postBuild
+    '';
+
+    installPhase = ''
+      runHook preInstall
+      install -Dm755 bin/maya-vision "$out/bin/maya-vision"
+      install -Dm644 "${patchedSrc}/LICENSE" "$out/share/licenses/maya-vision/LICENSE"
+      runHook postInstall
+    '';
+
+    meta = {
+      description = "CPU vision encoder (llama.cpp mtmd) for Maya Inkling 2 Mini";
+      license = lib.licenses.mit;
+      platforms = [ "x86_64-linux" ];
+      mainProgram = "maya-vision";
+    };
+  };
 in
 stdenv.mkDerivation {
   pname = "maya-ik2-hip";
@@ -76,7 +119,7 @@ stdenv.mkDerivation {
     runHook postInstall
   '';
 
-  passthru = { inherit llamaSource; };
+  passthru = { inherit llamaSource llamaVisionSource vision; };
 
   meta = {
     description = "Experimental Maya Inkling 2 Mini HIP engine (PR #25)";

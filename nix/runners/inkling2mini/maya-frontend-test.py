@@ -1,9 +1,13 @@
 """Regression checks for inferenix's patched Maya Inkling-2-Mini frontend."""
 from __future__ import annotations
 
+import contextlib
+import io
+import tempfile
 import unittest
 from pathlib import Path
 
+from PIL import Image
 from serve import frontend, server
 import maya_quants
 
@@ -189,6 +193,69 @@ class InklingFrontendPatchTests(unittest.TestCase):
         # Ceiling alone (no default_effort) clamps template default 0.9 -> 0.3
         svc.default_effort = None
         self.assertIn("Thinking effort level: 0.3<|end_message|>", rendered_for(ask_oai))
+
+    def test_inkling_vision_expands_image_tokens_and_pillow_normalizes(self):
+        class InkVisionTok(server.ByteTokenizer):
+            SPECIALS = server.ByteTokenizer.SPECIALS + [
+                "<|message_user|>",
+                "<|message_model|>",
+                "<|message_system|>",
+                "<|content_text|>",
+                "<|content_image|>",
+                "<|unused_200054|>",
+                "<|end_message|>",
+                "<|content_model_end_sampling|>",
+            ]
+            special_tokens = {s: 256 + k for k, s in enumerate(SPECIALS)}
+            special_ids = {"eos": special_tokens["<|content_model_end_sampling|>"]}
+
+        class FakeVision:
+            owed = False
+
+            def __init__(self, d: Path):
+                self.dir = d
+                self.rows = d / "img.sve"
+                self.rows.write_bytes(b"SVE1rows")
+
+            def encode(self, source):
+                return self.rows, 4
+
+            def active(self):
+                return contextlib.nullcontext(self)
+
+        tok = InkVisionTok()
+        with tempfile.TemporaryDirectory() as td:
+            svc = server.Service(
+                server.MockEngine(tok, ["ok"]),
+                tok,
+                self.tpl,
+                model_name="inkling-2-mini",
+                vision=FakeVision(Path(td)),
+            )
+            req = {
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": [
+                            {"type": "text", "text": "Describe this."},
+                            {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAAA"}},
+                        ],
+                    }
+                ]
+            }
+            msgs, tools, kw = frontend.openai_to_messages(req, inkling=True)
+            ids, _, _ = svc.prepare(msgs, tools, kw, 64)
+            pad = tok.special_tokens["<|unused_200054|>"]
+            self.assertEqual(ids.count(pad), 4)
+            self.assertIsNotNone(svc.embeddings)
+            self.assertEqual(svc.embeddings.path.read_bytes(), b"SVE1rows")
+            svc.embeddings.path.unlink(missing_ok=True)
+
+        # Pillow is bundled so non-stb_image formats (e.g. WebP) convert to PNG.
+        buf = io.BytesIO()
+        Image.new("RGBA", (4, 4), (10, 20, 30, 128)).save(buf, format="WEBP")
+        png = server.Vision.normalize(buf.getvalue())
+        self.assertTrue(png.startswith(b"\x89PNG\r\n\x1a\n"))
 
 
 if __name__ == "__main__":

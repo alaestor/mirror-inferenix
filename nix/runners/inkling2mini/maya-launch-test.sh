@@ -8,17 +8,24 @@ trap 'rm -rf -- "$work"' EXIT
 cd -- "$work"
 
 unset INFERENIX_ENV_FILE INFERENIX_HOST INFERENIX_PORT INFERENIX_CTX INFERENIX_KV
+unset INFERENIX_MMPROJ INFERENIX_VISION_THREADS
 unset INFERENIX_REASONING_EFFORT INFERENIX_REASONING_EFFORT_MAX
-unset INFERENIX_MODEL_INKLING2MINI INFERENIX_CTX_INKLING2MINI INFERENIX_KV_INKLING2MINI
+unset INFERENIX_MODEL_INKLING2MINI INFERENIX_MMPROJ_INKLING2MINI INFERENIX_VISION_THREADS_INKLING2MINI
+unset INFERENIX_CTX_INKLING2MINI INFERENIX_KV_INKLING2MINI
 unset INFERENIX_DRAFT_INKLING2MINI INFERENIX_CACHE_DIR_INKLING2MINI INFERENIX_API_KEY_INKLING2MINI
 unset INFERENIX_REASONING_EFFORT_INKLING2MINI INFERENIX_REASONING_EFFORT_MAX_INKLING2MINI
 unset IK2_KV IK2_FUSE_MASK IK2_GRAPH IK2_HBPF IK2_MEMTRIM IK2_DSC MAYA_UPDATE_CHECK
 
 printf '#!%s\nexit 0\n' "$BASH" > maya-ik2
 chmod +x maya-ik2
+printf '#!%s\nexit 0\n' "$BASH" > maya-vision
+chmod +x maya-vision
 touch server.py strata_tokenizer.py
 printf '{{ messages }}\n' > chat_template.jinja
 printf 'gguf' > 'model file.gguf'
+printf 'mmproj' > 'mmproj file.gguf'
+: > empty-mmproj.gguf
+printf 'not-gguf' > mmproj.bin
 printf 'safetensors' > draft.safetensors
 printf 'gguf' > draft.gguf
 
@@ -64,6 +71,8 @@ run() (
   # shellcheck disable=SC2034
   maya_engine="$work/maya-ik2"
   # shellcheck disable=SC2034
+  maya_vision="${TEST_MAYA_VISION-$work/maya-vision}"
+  # shellcheck disable=SC2034
   maya_python="$work/fake-python"
   # shellcheck disable=SC2034
   maya_server="$work/server.py"
@@ -85,6 +94,7 @@ grep -Fq "ARGS:--engine maya --config $work/cache/config.json --host 127.0.0.1 -
 grep -Fq "\"exe\":\"$work/maya-ik2\"" actual
 grep -Fq "\"args\":[\"--model\",\"$work/model file.gguf\",\"--max-context\",\"163840\"]" actual
 grep -Fq '"model_name":"inkling-2-mini"' actual
+if grep -Fq '"vision"' actual; then exit 1; fi
 
 # Second run reuses cached tokenizer without re-extracting.
 run > actual2
@@ -131,6 +141,17 @@ grep -Fq 'ENV:UPDATE=0 KV=fp16 FUSE=0xf14f GRAPH=1 HBPF=183 MEMTRIM=0x13 DSC=7' 
 grep -Fq -- '--host localhost --port 8091 --api-key secret-token --fit-max-tokens' actual
 grep -Fq "\"args\":[\"--model\",\"$work/model file.gguf\",\"--max-context\",\"131072\",\"--draft\",\"$work/draft.safetensors\",\"--chunk\",\"1024\"]" actual
 
+# Optional CPU vision encoder via env var, CLI flag override, and threads.
+INFERENIX_MMPROJ_INKLING2MINI="$work/mmproj file.gguf" run > actual
+grep -Fq "\"vision\":{\"exe\":\"$work/maya-vision\",\"mmproj\":\"$work/mmproj file.gguf\",\"model\":\"$work/model file.gguf\",\"gpu\":false,\"resident\":true}" actual
+
+INFERENIX_VISION_THREADS_INKLING2MINI=8 run --mmproj "$work/mmproj file.gguf" > actual
+grep -Fq "\"vision\":{\"exe\":\"$work/maya-vision\",\"mmproj\":\"$work/mmproj file.gguf\",\"model\":\"$work/model file.gguf\",\"gpu\":false,\"resident\":true,\"threads\":8}" actual
+if grep -Fq -- '--mmproj' actual; then exit 1; fi
+
+INFERENIX_MMPROJ_INKLING2MINI="$work/mmproj file.gguf" run --mmproj= > actual
+if grep -Fq '"vision"' actual; then exit 1; fi
+
 # Negative cases.
 fails_with() {
   local expected=$1
@@ -139,7 +160,7 @@ fails_with() {
     echo "Unexpected launch success: $*" >&2
     exit 1
   fi
-  grep -Fq "$expected" actual || { cat actual >&2; exit 1; }
+  grep -Fq -- "$expected" actual || { cat actual >&2; exit 1; }
 }
 fails_with 'Cannot read configuration' --env-file missing
 INFERENIX_KV=q4_0 fails_with "Unsupported Maya Inkling KV format 'q4_0'"
@@ -149,5 +170,11 @@ INFERENIX_REASONING_EFFORT_MAX_INKLING2MINI=auto fails_with "Unsupported INFEREN
 INFERENIX_REASONING_EFFORT_MAX_INKLING2MINI=bogus fails_with "Unsupported INFERENIX_REASONING_EFFORT_MAX_INKLING2MINI 'bogus'"
 INFERENIX_DRAFT_INKLING2MINI="$work/draft.gguf" fails_with 'does not load GGUF dflash drafters'
 INFERENIX_DRAFT_INKLING2MINI="$work/missing.safetensors" fails_with 'INFERENIX_DRAFT_INKLING2MINI'
+INFERENIX_MMPROJ_INKLING2MINI="$work/missing-mmproj.gguf" fails_with 'INFERENIX_MMPROJ_INKLING2MINI'
+INFERENIX_MMPROJ_INKLING2MINI="$work/empty-mmproj.gguf" fails_with 'INFERENIX_MMPROJ_INKLING2MINI'
+INFERENIX_MMPROJ_INKLING2MINI="$work/mmproj.bin" fails_with 'INFERENIX_MMPROJ_INKLING2MINI'
+TEST_MAYA_VISION="$work/missing-vision" INFERENIX_MMPROJ_INKLING2MINI="$work/mmproj file.gguf" fails_with 'Missing Maya vision encoder'
+INFERENIX_VISION_THREADS_INKLING2MINI=0 fails_with 'INFERENIX_VISION_THREADS_INKLING2MINI'
+fails_with '--mmproj requires a path' --mmproj
 mv -- 'model file.gguf' unavailable.gguf
 fails_with 'INFERENIX_MODEL_INKLING2MINI'
