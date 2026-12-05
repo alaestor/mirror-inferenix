@@ -1,6 +1,7 @@
 {
   lib,
   stdenv,
+  runCommand,
   fetchFromGitHub,
   cmake,
   ninja,
@@ -10,15 +11,30 @@
 let
   rocm = rocmPackages;
   pins = builtins.fromJSON (builtins.readFile ./sources.json);
-  githubSource = pin: fetchFromGitHub { inherit (pin) owner repo rev hash; };
+  githubSource =
+    pin:
+    fetchFromGitHub {
+      inherit (pin)
+        owner
+        repo
+        rev
+        hash
+        ;
+    };
   llamaSource = githubSource pins.llama;
+  patchFiles = map (patch: ./patches + "/${patch}") pins.patches;
+  patchedSrc = runCommand "maya-ik2-src-${pins.version}" { } ''
+    cp -r ${githubSource pins.upstream} "$out"
+    chmod -R u+w "$out"
+    for patchFile in ${lib.escapeShellArgs patchFiles}; do
+      patch --batch --forward --fuzz=0 -p1 -d "$out" -i "$patchFile"
+    done
+  '';
 in
 stdenv.mkDerivation {
   pname = "maya-ik2-hip";
   inherit (pins) version;
-  src = githubSource pins.upstream;
-
-  patches = map (patch: ./patches + "/${patch}") pins.patches;
+  src = patchedSrc;
 
   nativeBuildInputs = [
     cmake

@@ -1,8 +1,16 @@
 # Experimental Maya (`maya-ik2`) HIP backend
 
 Builds `maya-ik2` from [`alesha-pro/maya-inkling-mini` PR #25](https://github.com/alesha-pro/maya-inkling-mini/pull/25)
-(`4c55368e`) with a local backport patch ([`0001-inkling2-loop-loader.patch`](patches/0001-inkling2-loop-loader.patch))
-from `main` (`262540e4`) for post-2026-11-23 mainline `inkling2_loop` GGUFs.
+(`4c55368e`) with local patches:
+
+- [`0001-inkling2-loop-loader.patch`](patches/0001-inkling2-loop-loader.patch):
+  backport from `main` (`262540e4`) for post-2026-11-23 mainline `inkling2_loop`
+  GGUFs.
+- [`0002-inkling-tool-ids-and-topk.patch`](patches/0002-inkling-tool-ids-and-topk.patch):
+  preserve Inkling tool call IDs and tool names across Maya's HTTP adapters so
+  tool results carry `<|message_tool|>NAME`, and allow `maya-ik2` requests with
+  `top_k=0` (or `top_k > 64`) to use `maya-ik2`'s full 1,000-candidate pool
+  instead of clamping to 64.
 
 ## Compatibility
 

@@ -1,0 +1,167 @@
+Preserve Inkling-2-Mini tool call IDs and tool names across Maya's HTTP
+adapters (OpenAI Chat Completions, OpenAI Responses, Anthropic Messages,
+and /tokenize) so tools/ik2/chat_template.jinja emits <|message_tool|>NAME
+instead of dropping the tool name on every tool result. Also allow maya-ik2
+requests with top_k=0 (the model-card recommendation) or top_k > 64 to use
+maya-ik2's full kCandK (1000) candidate pool instead of clamping to 64.
+
+--- a/serve/frontend.py
++++ b/serve/frontend.py
+@@ -681,9 +681,11 @@
+ 
+ 
+ def openai_to_messages(req: dict, deepseek: bool = False,
+-                       glm_dsa: bool = False) -> tuple[list[dict], list[dict] | None, dict]:
++                       glm_dsa: bool = False,
++                       inkling: bool = False) -> tuple[list[dict], list[dict] | None, dict]:
+     """OpenAI Chat Completions -> (template messages, template tools, template kwargs).  glm_dsa (GLM-5.3's template,
+-    ChatTemplate.glm_dsa): the tool call ids and clear_thinking go to the template too."""
++    ChatTemplate.glm_dsa): the tool call ids and clear_thinking go to the template too.  inkling (Inkling 2's template,
++    ChatTemplate.inkling): tool call ids and tool names go to the template so <|message_tool|> carries the tool name."""
+     if deepseek:
+         from serve.ds41_encoding import _tool_name_for_encoding, tools_from_openai_format
+         messages = copy.deepcopy(req.get("messages", []))
+@@ -745,8 +747,10 @@
+         out = {"role": role, "content": _parts_of(m.get("content")) if role in ("user", "tool", "assistant") else _text_of(m.get("content"))}
+         if m.get("reasoning_content"):
+             out["reasoning_content"] = m["reasoning_content"]
+-        if glm_dsa and role == "tool" and m.get("tool_call_id"):   # GLM-5.3 orders parallel results by id
++        if (glm_dsa or inkling) and role == "tool" and m.get("tool_call_id"):
+             out["tool_call_id"] = m["tool_call_id"]
++        if inkling and role == "tool" and m.get("name"):
++            out["name"] = m["name"]
+         if m.get("tool_calls"):
+             calls = []
+             for c in m["tool_calls"]:
+@@ -755,7 +759,7 @@
+                 if isinstance(args, str):               # the template requires a mapping, not a JSON string
+                     args = json.loads(args) if args.strip() else {}
+                 calls.append({"function": {"name": fn.get("name"), "arguments": args or {}}})
+-                if glm_dsa and c.get("id"):
++                if (glm_dsa or inkling) and c.get("id"):
+                     calls[-1]["id"] = c["id"]
+             out["tool_calls"] = calls
+         if role == "assistant" and not out["content"] and not out.get("tool_calls") and not out.get("reasoning_content"):
+@@ -787,8 +791,9 @@
+ 
+ 
+ def anthropic_to_messages(req: dict, deepseek: bool = False,
+-                          glm_dsa: bool = False) -> tuple[list[dict], list[dict] | None, dict]:
+-    """Anthropic Messages -> (template messages, template tools, template kwargs).  glm_dsa: as openai_to_messages."""
++                          glm_dsa: bool = False,
++                          inkling: bool = False) -> tuple[list[dict], list[dict] | None, dict]:
++    """Anthropic Messages -> (template messages, template tools, template kwargs).  glm_dsa / inkling: as openai_to_messages."""
+     messages = []
+     system = req.get("system")
+     if system:
+@@ -819,12 +824,12 @@
+                 call = {"function": {"name": block.get("name"), "arguments": block.get("input") or {}}}
+                 if deepseek:
+                     call.update(id=block.get("id", ""), type="function")
+-                elif glm_dsa and block.get("id"):
++                elif (glm_dsa or inkling) and block.get("id"):
+                     call["id"] = block["id"]
+                 calls.append(call)
+             elif kind == "tool_result":
+                 messages.append({"role": "tool", "content": _parts_of(block.get("content"))})
+-                if glm_dsa and block.get("tool_use_id"):
++                if (glm_dsa or inkling) and block.get("tool_use_id"):
+                     messages[-1]["tool_call_id"] = block["tool_use_id"]
+         if text or calls or reasoning:
+             out = {"role": m["role"], "content": ("\n\n" if deepseek else "").join(text)}
+--- a/serve/server.py
++++ b/serve/server.py
+@@ -1350,7 +1350,7 @@
+         hist.append(st)
+ 
+     @staticmethod
+-    def sampling_keys(sampling: dict) -> str:
++    def sampling_keys(sampling: dict, max_top_k: int = 64) -> str:
+         keys = ""
+         t = sampling.get("temperature")
+         tb, te = sampling.get("_think_budget"), sampling.get("_think_end")   # the run config's (StrataService.run)
+@@ -1408,8 +1408,13 @@
+             keys += f" top_p={float(tp)!r}"
+         tk = sampling.get("top_k")
+         if isinstance(tk, int) and not isinstance(tk, bool) and tk >= 0:
+-            # the engine's sampled path keeps at most 64 candidates: 0 ("off") and wider lists get all 64
+-            keys += f" top_k={tk if 1 <= tk <= 64 else 64}"
++            if max_top_k > 64:
++                # maya-ik2 keeps up to kCandK (1000) candidates and treats omitted top_k (0) as off
++                if tk > 0:
++                    keys += f" top_k={min(tk, max_top_k)}"
++            else:
++                # the engine's sampled path keeps at most 64 candidates: 0 ("off") and wider lists get all 64
++                keys += f" top_k={tk if 1 <= tk <= 64 else 64}"
+         mp = sampling.get("min_p")
+         if isinstance(mp, (int, float)) and 0.0 < float(mp) <= 1.0:
+             keys += f" min_p={float(mp)!r}"
+@@ -1501,9 +1506,11 @@
+         self.__dict__.setdefault("_paused", set()).discard(None)
+         self.progress = None
+         self.prefill_tok_s_mean = None
++        max_top_k = 1000 if self.info.get("engine_kind") == "ik2" else 64
++        keys = self.sampling_keys(sampling or {}, max_top_k=max_top_k)
+         # an image request takes the same sampling keys as text (#75: it used to decode greedily whatever was asked)
+-        head = f"GENI {int(max_new)}{self.sampling_keys(sampling or {})} {embeddings}" if embeddings else \
+-            f"GEN {int(max_new)}{self.sampling_keys(sampling or {})}"
++        head = f"GENI {int(max_new)}{keys} {embeddings}" if embeddings else \
++            f"GEN {int(max_new)}{keys}"
+         try:
+             turn_mark("gen_start")
+             if prompt_memo_on():
+@@ -1704,7 +1711,8 @@
+         self._tls.rid = rid
+         self.progress = None
+         self.prefill_tok_s_mean = None
+-        keys = self.sampling_keys(sampling or {}) + f" rid={rid}"
++        max_top_k = 1000 if self.info.get("engine_kind") == "ik2" else 64
++        keys = self.sampling_keys(sampling or {}, max_top_k=max_top_k) + f" rid={rid}"
+         head = f"GENI {int(max_new)}{keys} {embeddings}" if embeddings else f"GEN {int(max_new)}{keys}"
+         done = False
+         try:
+@@ -3944,7 +3952,7 @@
+     def chat_prompt(self, req: dict):
+         """A chat request's template messages, tools and kwargs as prepare() gets them (the run config's thinking
+         level included), for measuring its prompt without running it."""
+-        messages, tools, kw = openai_to_messages(req, deepseek=getattr(self.template, "deepseek", False), glm_dsa=getattr(self.template, "glm_dsa", False))
++        messages, tools, kw = openai_to_messages(req, deepseek=getattr(self.template, "deepseek", False), glm_dsa=getattr(self.template, "glm_dsa", False), inkling=getattr(self.template, "inkling", False))
+         kw = {k: v for k, v in kw.items() if k != "_force_tool"}
+         if req.get("strata_mcp") is True and self.mcp is not None:
+             own = {t.get("name") for t in tools or []}
+@@ -5996,7 +6004,7 @@
+             oreq = svc.with_shared(oreq, "openai")
+             oreq["_api"] = "openai"
+             svc.check_request(oreq)
+-            messages, tools, kw = openai_to_messages(oreq, deepseek=getattr(svc.template, "deepseek", False), glm_dsa=getattr(svc.template, "glm_dsa", False))
++            messages, tools, kw = openai_to_messages(oreq, deepseek=getattr(svc.template, "deepseek", False), glm_dsa=getattr(svc.template, "glm_dsa", False), inkling=getattr(svc.template, "inkling", False))
+             max_new = int(oreq.get("max_tokens") or 0)
+             ids, thinking, max_new = svc.prepare(messages, tools, kw, max_new, guard=svc._loop_guard_on(oreq))
+             if kw.get("_prefill"):
+@@ -6852,7 +6860,7 @@
+         def _response_work(self, req, sampling, history, validation, owner, cancel, response_id=None, persist=True):
+             sampling = dict(sampling)
+             # Shared thinking defaults must be resolved by the same normalizer as request values.
+-            messages, tools, kw = openai_to_messages(sampling, glm_dsa=getattr(svc.template, "glm_dsa", False))
++            messages, tools, kw = openai_to_messages(sampling, glm_dsa=getattr(svc.template, "glm_dsa", False), inkling=getattr(svc.template, "inkling", False))
+             max_new = int(sampling.get("max_completion_tokens") or sampling.get("max_tokens") or 0)
+             events = None
+             svc.embeddings.path = None
+@@ -6885,7 +6893,7 @@
+             req = svc.with_shared(req, "openai")
+             req["_api"] = "web" if req.get("strata_resume") is True else "openai"   # the Monitor's request table
+             svc.check_request(req)                             # a bad sampling field or logit_bias: a 400, now
+-            messages, tools, kw = openai_to_messages(req, deepseek=getattr(svc.template, "deepseek", False), glm_dsa=getattr(svc.template, "glm_dsa", False))
++            messages, tools, kw = openai_to_messages(req, deepseek=getattr(svc.template, "deepseek", False), glm_dsa=getattr(svc.template, "glm_dsa", False), inkling=getattr(svc.template, "inkling", False))
+             max_req = max_new = int(req.get("max_completion_tokens") or req.get("max_tokens") or 0)   # 0/-1: the rest
+             use_mcp = req.get("strata_mcp") is True and svc.mcp is not None      # the web app's opt-in (serve/mcp.py)
+             own = {t.get("name") for t in tools or []}
+@@ -6994,7 +7002,7 @@
+             req = svc.with_shared(req, "anthropic")
+             req["_api"] = "anthropic"
+             svc.check_request(req)                             # a bad sampling field: a 400, now
+-            messages, tools, kw = anthropic_to_messages(req, deepseek=getattr(svc.template, "deepseek", False), glm_dsa=getattr(svc.template, "glm_dsa", False))
++            messages, tools, kw = anthropic_to_messages(req, deepseek=getattr(svc.template, "deepseek", False), glm_dsa=getattr(svc.template, "glm_dsa", False), inkling=getattr(svc.template, "inkling", False))
+             max_new = int(req.get("max_tokens") or 0)                  # 0/-1: the rest of the context
+             ids, thinking, max_new = svc.prepare(messages, tools, kw, max_new, guard=svc._loop_guard_on(req))
+             if kw.get("_prefill"):                             # a required tool call starts the answer

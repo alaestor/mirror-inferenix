@@ -37,6 +37,21 @@
           touch "$out"
         '';
         inkling2mini-maya-runner = mayaLauncher;
+        inkling2mini-maya-frontend =
+          let
+            mayaSrc = config.packages.maya-ik2.src;
+            python = pkgs.python3.withPackages (ps: [
+              ps.jinja2
+              ps.regex
+              ps.psutil
+            ]);
+          in
+          pkgs.runCommand "inkling2mini-maya-frontend-tests" { } ''
+            export PYTHONPATH=${mayaSrc}:${mayaSrc}/tools
+            ${python}/bin/python3 -m unittest serve.test_inkling2_frontend
+            ${python}/bin/python3 ${./maya-frontend-test.py}
+            touch "$out"
+          '';
         inkling2mini-maya-launcher =
           pkgs.runCommand "inkling2mini-maya-launcher-tests"
             {

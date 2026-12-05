@@ -13,6 +13,7 @@
     "hash": "sha256-SRGoXa+4ACBCB3eaG9XFYhMN1i0FyPEy9Rrer+dFGYI="
   },
   "patches": [
-    "0001-inkling2-loop-loader.patch"
+    "0001-inkling2-loop-loader.patch",
+    "0002-inkling-tool-ids-and-topk.patch"
   ]
 }
