@@ -20,7 +20,6 @@
     in
     {
       packages = {
-        default = strata;
         strata = niko;
         strata-unbiased = strata;
         strata-unbiased-frontend = frontend;
@@ -28,11 +27,6 @@
         maya-ik2 = maya;
         strata-q4lite = q4lite;
         strata-vision = q4lite.vision;
-      };
-      apps.default = {
-        type = "app";
-        program = "${strata}/bin/unbiased-strata";
-        meta.description = "Run the UnbiasedStrata HTTP server";
       };
       apps.check-gpu = {
         type = "app";
