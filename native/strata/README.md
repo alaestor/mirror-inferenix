@@ -18,30 +18,35 @@ or broader Inkling quant compatibility (such as `Swift-Inkling-2-Mini-Q4_1` or
 
 ## TL;DR: Build both models
 
-From the checkout root, run these commands with
-[your GPU's gfx target](USAGE.md#choose-a-gpu-target). These examples use
-`gfx1201` for an RX 9070 or 9070 XT; pass the target explicitly to each
-build and run command.
+From the checkout root, fetch the pinned sources and build. `build.sh` and
+`run.sh` automatically detect your primary supported AMD GPU (use `--gpu TARGET`
+or `INFERENIX_GPU` to override; see [GPU targets](USAGE.md#choose-a-gpu-target)):
 
 ```bash
 ./native/strata/fetch-sources.sh all
-./native/strata/build.sh inkling2mini --gpu gfx1201
-./native/strata/build.sh qwen38 --gpu gfx1201
+./native/strata/build.sh all
 ```
 
-To build just one, replace `all` with `inkling2mini` or `qwen38` and run
-only the matching build command. These steps don't need `.env` or model weights.
+To build just one, replace `all` with `inkling2mini` or `qwen38`. These steps
+don't need `.env` or model weights.
 
 Both builds default to four parallel jobs. Append `--jobs 8` for more
 parallelism or `--jobs 2` if the build slows down your desktop.
 
 ## Run a model
 
-Copy [`.env.template`](../../.env.template) to `.env` if you don't have one.
-For Inkling, set `INFERENIX_MODEL_INKLING2MINI` to the path of your local GGUF:
+Pass your local GGUF directly with `--model`, or copy
+[`.env.template`](../../.env.template) to `.env` and set
+`INFERENIX_MODEL_INKLING2MINI`:
 
 ```bash
-./native/strata/run.sh inkling2mini --gpu gfx1201
+./native/strata/run.sh inkling2mini --model /path/to/inkling-2-mini.gguf
+```
+
+With `.env` configured, omit `--model`:
+
+```bash
+./native/strata/run.sh inkling2mini
 ```
 
 The server listens on `127.0.0.1:8080` by default. The scripts don't install

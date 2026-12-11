@@ -6,15 +6,24 @@ as your regular user. If you're starting with Inkling 2 Mini, the
 
 ## Choose a GPU target
 
-Pass the same `--gpu` target when building and serving. The RX 9070 and 9070 XT use
-`gfx1201`, and the RX 7900 XT and 7900 XTX use `gfx1100`. If you're unsure,
-run `rocminfo | grep gfx` and look for the entry for your Radeon. See
+When `--gpu` is omitted, `build.sh` and `run.sh` automatically detect your
+primary supported AMD GPU from the Linux KFD topology (falling back to
+`rocminfo`, `rocm_agent_enumerator`, or `amdgpu-arch`). On hybrid systems with
+an integrated GPU and a discrete Radeon, the discrete GPU is chosen
+automatically and selected for the runtime if it is not device `0`.
+
+The scripts also honor `HIP_VISIBLE_DEVICES`, `ROCR_VISIBLE_DEVICES`,
+`GPU_DEVICE_ORDINAL`, and `HSA_OVERRIDE_GFX_VERSION`. If no supported AMD GPU
+is detected, the scripts stop early with an error instead of silently building
+for the wrong target.
+
+To override auto-detection (for example, to cross-build or pick a specific
+card), pass `--gpu TARGET` or set `INFERENIX_GPU` (and in `.env` for `run.sh`,
+`INFERENIX_GPU_<FAMILY>`). For example, the RX 9070 and 9070 XT use `gfx1201`,
+and the RX 7900 XT and 7900 XTX use `gfx1100`. If you're unsure, run
+`rocminfo | grep gfx` and look for the entry for your Radeon. See
 [AMD's ROCm installation guide](https://rocm.docs.amd.com/en/latest/install/rocm.html)
 for setup instructions for your GPU and distro.
-
-Both scripts default to `gfx1100` if you omit `--gpu`. Setting `gpu=gfx1201`
-in your shell does not change that default. Replace `gfx1201` in the examples
-with your GPU's target.
 
 ## Choose build parallelism
 
@@ -23,7 +32,7 @@ change that limit. For example, to build Inkling with eight jobs after fetching
 its sources:
 
 ```bash
-./native/strata/build.sh inkling2mini --gpu gfx1201 --jobs 8
+./native/strata/build.sh inkling2mini --jobs 8
 ```
 
 Try `--jobs 2` if compilation slows down your desktop. This option only
@@ -57,7 +66,7 @@ trust.
 
 ```bash
 ./native/strata/fetch-sources.sh qwen38
-./native/strata/build.sh qwen38 --gpu gfx1201
+./native/strata/build.sh qwen38
 ```
 
 The fetch step verifies the pinned Git commits and exports their source
@@ -81,12 +90,12 @@ compatible local Q2_0 draft GGUF or a directory of raw BF16 tensors with its
 directory.
 
 ```bash
-./native/strata/run.sh qwen38 --gpu gfx1201
+./native/strata/run.sh qwen38
 ```
 
-To run Qwen in the background instead, append `start` after the GPU option.
+To run Qwen in the background instead, pass `start` (`./native/strata/run.sh qwen38 start`).
 Use `./native/strata/run.sh qwen38 status`, `logs`, or `stop` to manage it.
-Those three commands don't need a GPU option or model config.
+Those three commands don't need a GPU or model config.
 
 ## Check readiness
 

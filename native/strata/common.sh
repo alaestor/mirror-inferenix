@@ -5,6 +5,9 @@ work=$native_dir/.work
 
 native_fail() { printf 'inferenix: %s\n' "$*" >&2; return 1; }
 
+# shellcheck source=native/gpu.sh
+source "$repo/native/gpu.sh"
+
 native_require() {
   local cmd missing=()
   for cmd; do
@@ -22,8 +25,14 @@ native_model() {
   esac
 }
 
-native_gpu() {
-  [[ $1 =~ ^gfx[0-9a-f]+$ ]] || native_fail "Invalid GPU target: '$1'. Use a gfx name from rocminfo, such as gfx1201."
+native_python() {
+  if [[ -n ${VIRTUAL_ENV:-} && -x $VIRTUAL_ENV/bin/python ]]; then
+    printf '%s\n' "$VIRTUAL_ENV/bin/python"
+  elif [[ -x $repo/.venv/bin/python ]]; then
+    printf '%s\n' "$repo/.venv/bin/python"
+  else
+    printf '%s\n' python3
+  fi
 }
 
 native_check_cmake() {
@@ -44,6 +53,7 @@ native_check_runtime() {
       native_fail "Missing executable: $binary. Run native/strata/build.sh for this model and GPU."
       return
     fi
+    native_ensure_rocm_ld_path "$binary"
     if ! result=$(ldd "$binary" 2>&1) || [[ $result == *'not found'* ]]; then
       printf '%s\n' "$result" >&2
       native_fail "Cannot load $binary. Check the system libraries and matching ROCm runtime."

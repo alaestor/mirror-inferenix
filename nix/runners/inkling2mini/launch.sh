@@ -3,7 +3,7 @@ strata_parse_env_args "$@"
 # shellcheck disable=SC2154
 set -- "${strata_launch_args[@]}"
 if [[ ${1:-} == --help || ${1:-} == -h ]]; then
-  echo "Usage: ${0##*/} [--env-file PATH] [front-end options] [-- engine options]"
+  echo "Usage: ${0##*/} [--env-file PATH] [--model PATH] [front-end options] [-- engine options]"
   exit 0
 fi
 
@@ -16,9 +16,32 @@ inferenix_apply INKLING2MINI DRAFT STRATA_INKLING2MINI_DRAFT
 inferenix_apply INKLING2MINI VRAM_RESERVE_MIB STRATA_INKLING2MINI_VRAM_RESERVE_MIB
 strata_configure_sampling
 
+front_args=()
+engine_args=()
+while (( $# )); do
+  if [[ "$1" == -- ]]; then
+    shift
+    engine_args=("$@")
+    break
+  elif [[ "$1" == --model=* ]]; then
+    STRATA_INKLING2MINI_MODEL=${1#*=}
+    shift
+  elif [[ "$1" == --model || "$1" == -m ]]; then
+    if (( $# < 2 )); then
+      echo "$1 requires a path." >&2
+      exit 2
+    fi
+    STRATA_INKLING2MINI_MODEL=$2
+    shift 2
+  else
+    front_args+=("$1")
+    shift
+  fi
+done
+
 model=${STRATA_INKLING2MINI_MODEL:-}
 if [[ "$model" != *.gguf || ! -f "$model" || ! -r "$model" ]]; then
-  echo "Set INFERENIX_MODEL_INKLING2MINI to a readable Inkling 2 Mini GGUF." >&2
+  echo "Set INFERENIX_MODEL_INKLING2MINI or pass --model PATH with a readable Inkling 2 Mini GGUF." >&2
   exit 1
 fi
 
@@ -29,18 +52,6 @@ if [[ ! -x "$inkling2mini_frontend" || ! -x "$inkling2mini_engine" ]]; then
   echo "Missing Inkling engine or frontend." >&2
   exit 1
 fi
-
-front_args=()
-engine_args=()
-while (( $# )); do
-  if [[ "$1" == -- ]]; then
-    shift
-    engine_args=("$@")
-    break
-  fi
-  front_args+=("$1")
-  shift
-done
 
 kv=${STRATA_INKLING2MINI_KV:-}
 # Let the engine see only the CLI setting if supplied. Its "auto" option

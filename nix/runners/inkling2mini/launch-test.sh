@@ -79,6 +79,18 @@ printf '%s\n' --engine "$PWD/front" -m "$PWD/model file.gguf" --alias inkling-2-
   --parallel 1 --vram-reserve-mib 4096 --kv fp16 > expected
 diff -u expected actual
 
+# CLI --model / -m overrides env and works without .env.
+touch 'cli model.gguf'
+run --model "$PWD/cli model.gguf" > actual
+printf '%s\n' --engine "$PWD/front" -m "$PWD/cli model.gguf" --alias inkling-2-mini \
+  --host 127.0.0.1 --port 8080 -- --native "$PWD/cli model.gguf" --max-context 38912 \
+  --parallel 1 --vram-reserve-mib 4096 > expected-cli-model
+diff -u expected-cli-model actual
+run -m "$PWD/cli model.gguf" > actual
+diff -u expected-cli-model actual
+run --model="$PWD/cli model.gguf" > actual
+diff -u expected-cli-model actual
+
 fails_with() {
   local expected=$1
   shift
@@ -86,8 +98,9 @@ fails_with() {
     echo "Unexpected launch success: $*" >&2
     exit 1
   fi
-  grep -Fq "$expected" actual || { cat actual >&2; exit 1; }
+  grep -Fq -- "$expected" actual || { cat actual >&2; exit 1; }
 }
+fails_with '--model requires a path' --model
 fails_with 'Cannot read configuration' --env-file missing
 INFERENIX_KV=q4_0 fails_with "Unsupported Inkling HIP KV format 'q4_0'"
 mv -- draft.safetensors unavailable

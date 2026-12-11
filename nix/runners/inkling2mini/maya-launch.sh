@@ -3,7 +3,7 @@ strata_parse_env_args "$@"
 # shellcheck disable=SC2154
 set -- "${strata_launch_args[@]}"
 if [[ ${1:-} == --help || ${1:-} == -h ]]; then
-  echo "Usage: ${0##*/} [--env-file PATH] [--mmproj PATH] [server options] [-- maya-ik2 options]"
+  echo "Usage: ${0##*/} [--env-file PATH] [--model PATH] [--mmproj PATH] [server options] [-- maya-ik2 options]"
   exit 0
 fi
 
@@ -21,20 +21,6 @@ inferenix_apply INKLING2MINI API_KEY MAYA_INKLING2MINI_API_KEY
 inferenix_apply INKLING2MINI REASONING_EFFORT MAYA_INKLING2MINI_REASONING_EFFORT
 inferenix_apply INKLING2MINI REASONING_EFFORT_MAX MAYA_INKLING2MINI_REASONING_EFFORT_MAX
 
-model=${MAYA_INKLING2MINI_MODEL:-}
-if [[ "$model" != *.gguf || ! -f "$model" || ! -r "$model" ]]; then
-  echo "Set INFERENIX_MODEL_INKLING2MINI to a readable Inkling 2 Mini GGUF (Unsloth UD-Q4_K_M / UD-Q4_K_XL)." >&2
-  exit 1
-fi
-
-if declare -F inkling2mini_maya_preflight >/dev/null; then inkling2mini_maya_preflight; fi
-
-# shellcheck disable=SC2154
-if [[ ! -x "$maya_engine" || ! -f "$maya_server" || ! -f "$maya_tokenizer_tool" || ! -f "$maya_chat_template" ]]; then
-  echo "Missing Maya Inkling engine or runtime assets." >&2
-  exit 1
-fi
-
 front_args=()
 engine_args=()
 while (( $# )); do
@@ -42,6 +28,16 @@ while (( $# )); do
     shift
     engine_args=("$@")
     break
+  elif [[ "$1" == --model=* ]]; then
+    MAYA_INKLING2MINI_MODEL=${1#*=}
+    shift
+  elif [[ "$1" == --model || "$1" == -m ]]; then
+    if (( $# < 2 )); then
+      echo "$1 requires a path." >&2
+      exit 2
+    fi
+    MAYA_INKLING2MINI_MODEL=$2
+    shift 2
   elif [[ "$1" == --mmproj=* ]]; then
     MAYA_INKLING2MINI_MMPROJ=${1#*=}
     shift
@@ -57,6 +53,20 @@ while (( $# )); do
     shift
   fi
 done
+
+model=${MAYA_INKLING2MINI_MODEL:-}
+if [[ "$model" != *.gguf || ! -f "$model" || ! -r "$model" ]]; then
+  echo "Set INFERENIX_MODEL_INKLING2MINI or pass --model PATH with a readable Inkling 2 Mini GGUF (Unsloth UD-Q4_K_M / UD-Q4_K_XL)." >&2
+  exit 1
+fi
+
+if declare -F inkling2mini_maya_preflight >/dev/null; then inkling2mini_maya_preflight; fi
+
+# shellcheck disable=SC2154
+if [[ ! -x "$maya_engine" || ! -f "$maya_server" || ! -f "$maya_tokenizer_tool" || ! -f "$maya_chat_template" ]]; then
+  echo "Missing Maya Inkling engine or runtime assets." >&2
+  exit 1
+fi
 
 kv=${MAYA_INKLING2MINI_KV:-fp8}
 case $kv in

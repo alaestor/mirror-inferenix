@@ -8,17 +8,19 @@ fails, look under `native/strata/.work/build/<gpu>/<model>/`.
 `dependencies.log` has the compiler check, and `configure-*.log` has
 the CMake configuration output.
 
-For a custom ROCm installation, export `ROCM_PATH` and add the ROCm
-prefix to `CMAKE_PREFIX_PATH` so CMake can find the SDK. If CMake can't
-find the HIP compiler for Qwen, set `HIPCXX` to the absolute path to
-ROCm's `clang++`. For Inkling, set `INFERENIX_NATIVE_HIPCC` to the
-path to `hipcc` or ROCm's `clang++`.
+The scripts automatically check `ROCM_PATH` (or `/opt/rocm` if present) and
+add it to `CMAKE_PREFIX_PATH` when building. For a custom ROCm installation in
+another location, export `ROCM_PATH`. If CMake still can't find the HIP
+compiler for Qwen, set `HIPCXX` to the absolute path to ROCm's `clang++`. For
+Inkling, set `INFERENIX_NATIVE_HIPCC` to the path to `hipcc` or ROCm's
+`clang++`.
 
 ## Missing library or inaccessible GPU
 
-Use the ROCm runtime that matches your build. For a custom installation,
-add its library directories to `LD_LIBRARY_PATH` and export it before
-launching the server. Make sure the build target matches your card.
+Use the ROCm runtime that matches your build. If the binary cannot resolve
+shared libraries, `run.sh` automatically retries with `${ROCM_PATH:-/opt/rocm}/lib`
+on `LD_LIBRARY_PATH`; for other custom library paths, export `LD_LIBRARY_PATH`
+before launching the server. Make sure the build target matches your card.
 See [GPU targets](USAGE.md#choose-a-gpu-target).
 
 Check `ls -l /dev/kfd /dev/dri/renderD*`. Your account needs read and

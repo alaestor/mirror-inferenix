@@ -111,7 +111,7 @@ strata_service_run_as() {
   shift 2
   local -a options=(--user --collect --unit="$unit" --working-directory="$PWD")
   if [[ $mode == local ]]; then
-    for variable in LD_LIBRARY_PATH HIP_VISIBLE_DEVICES ROCR_VISIBLE_DEVICES CUDA_VISIBLE_DEVICES GPU_DEVICE_ORDINAL; do
+    for variable in LD_LIBRARY_PATH HIP_VISIBLE_DEVICES ROCR_VISIBLE_DEVICES CUDA_VISIBLE_DEVICES GPU_DEVICE_ORDINAL HSA_OVERRIDE_GFX_VERSION; do
       if [[ -v $variable ]]; then options+=(--setenv="$variable=${!variable}"); fi
     done
   fi

@@ -12,11 +12,10 @@ qwen38_prepare_dependencies() {
     native_fail 'Packing tools are missing. Run native/strata/fetch-sources.sh qwen38 first.'
     return
   fi
-  qwen38_python=python3
-  if [[ -x $repo/.venv/bin/python ]]; then qwen38_python=$repo/.venv/bin/python; fi
+  qwen38_python=$(native_python)
   native_require "$qwen38_python"
   if ! "$qwen38_python" -c 'import numpy, regex, yaml, tqdm' > /dev/null 2>&1; then
-    native_fail "Missing or unusable Qwen preparation packages in $qwen38_python. See native/strata/README.md."
+    native_fail "Missing or unusable Qwen preparation packages in $qwen38_python (need numpy, regex, pyyaml, tqdm). See native/strata/USAGE.md."
     return
   fi
   qwen38_pack_tools=$strata_src/tools

@@ -31,6 +31,8 @@ else
   qwen38_warn "No draft pack at $mtp. Serving without MTP."
 fi
 
+if declare -F qwen38_preflight >/dev/null; then qwen38_preflight; fi
+
 export LLAMA_ARG_OFFLINE=1
 qwen38_run "$qwen38_frontend" --engine strata --model "$STRATA_MODEL" \
   "${strata_server_args[@]}" -- \

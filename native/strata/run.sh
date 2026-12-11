@@ -5,33 +5,90 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
 
 usage() {
   cat <<'HELP'
-Usage: native/strata/run.sh {qwen38|inkling2mini} [--gpu gfx1100] [--env-file PATH] [runner options]
-       native/strata/run.sh qwen38 [--gpu gfx1100] {start|stop|status|logs} [runner options]
+Usage: native/strata/run.sh {qwen38|inkling2mini} [--gpu TARGET] [--env-file PATH] [runner options]
+       native/strata/run.sh qwen38 {start|stop|status|logs} [--gpu TARGET] [runner options]
 HELP
 }
+
 if [[ ${1:-} == --help || ${1:-} == -h ]]; then usage; exit 0; fi
-model=${1:-}
-native_model "$model"
-shift
-gpu=gfx1100
-if [[ ${1:-} == --gpu ]]; then
-  gpu=${2:-}
-  native_gpu "$gpu"
-  shift 2
-fi
-build="$work/build/$gpu/$model"
+
+target_model='' explicit_gpu=''
+args=()
+while (( $# )); do
+  case $1 in
+    --gpu)
+      if (( $# < 2 )) || [[ -z $2 ]]; then usage >&2; exit 2; fi
+      explicit_gpu=$2
+      shift 2
+      ;;
+    --gpu=*)
+      explicit_gpu=${1#*=}
+      if [[ -z $explicit_gpu ]]; then usage >&2; exit 2; fi
+      shift
+      ;;
+    --env-file)
+      args+=("$1")
+      if (( $# >= 2 )); then args+=("$2"); shift 2; else shift; fi
+      ;;
+    --)
+      args+=("$@")
+      break
+      ;;
+    *)
+      if [[ -z $target_model && $1 != -* ]]; then
+        target_model=$1
+      else
+        args+=("$1")
+      fi
+      shift
+      ;;
+  esac
+done
+
+native_model "$target_model"
+if [[ -n $explicit_gpu ]]; then native_gpu "$explicit_gpu"; fi
+set -- "${args[@]}"
+
 runners=$repo/nix/runners
 # shellcheck source=nix/runners/launcher-common.sh
 source "$runners/launcher-common.sh"
 
+build=
 require_build() {
-  [[ -f $build/ready ]] || native_fail "No completed build for $model ($gpu). Run native/strata/build.sh $model --gpu $gpu."
+  if [[ ! -f $build/ready ]]; then
+    local existing build_cmd
+    existing=$(native_existing_builds "$work" "$target_model")
+    if (( native_gpu_auto )); then
+      build_cmd="native/strata/build.sh $target_model"
+    else
+      build_cmd="native/strata/build.sh $target_model --gpu $gpu"
+    fi
+    if [[ -n $existing ]]; then
+      native_fail "No completed build for $target_model ($gpu). Run $build_cmd (existing builds: $existing)."
+    else
+      native_fail "No completed build for $target_model ($gpu). Run $build_cmd."
+    fi
+    return
+  fi
 }
 
-if [[ $model == inkling2mini ]]; then
-  inkling2mini_frontend="$build/frontend/unbiased-strata"
-  inkling2mini_engine="$build/engine/strata-inkling"
+resolve_model_gpu() {
+  local family=$1 resolved_env=''
+  if [[ -z $explicit_gpu ]]; then
+    inferenix_apply "$family" GPU resolved_env
+  fi
+  native_resolve_gpu "$target_model" "${explicit_gpu:-$resolved_env}"
+  native_apply_auto_visible_device
+  build="$work/build/$gpu/$target_model"
+}
+
+if [[ $target_model == inkling2mini ]]; then
+  inkling2mini_frontend=
+  inkling2mini_engine=
   inkling2mini_preflight() {
+    resolve_model_gpu INKLING2MINI
+    inkling2mini_frontend="$build/frontend/unbiased-strata"
+    inkling2mini_engine="$build/engine/strata-inkling"
     require_build
     native_check_runtime "$inkling2mini_frontend" "$inkling2mini_engine"
   }
@@ -40,12 +97,17 @@ if [[ $model == inkling2mini ]]; then
   exit
 fi
 
-qwen38_frontend="$build/strata/unbiased-strata"
-qwen38_engine="$build/strata/strata"
+qwen38_frontend=
+qwen38_engine=
+qwen38_preflight() {
+  resolve_model_gpu QWEN38
+  qwen38_frontend="$build/strata/unbiased-strata"
+  qwen38_engine="$build/strata/strata"
+}
 qwen38_run() {
   local device="$build/strata/strata-device" variable
   require_build
-  for variable in LD_LIBRARY_PATH HIP_VISIBLE_DEVICES ROCR_VISIBLE_DEVICES CUDA_VISIBLE_DEVICES GPU_DEVICE_ORDINAL; do
+  for variable in LD_LIBRARY_PATH HIP_VISIBLE_DEVICES ROCR_VISIBLE_DEVICES CUDA_VISIBLE_DEVICES GPU_DEVICE_ORDINAL HSA_OVERRIDE_GFX_VERSION; do
     if [[ -v $variable ]]; then export "${variable?}"; fi
   done
   native_check_runtime "$qwen38_frontend" "$qwen38_engine" "$device"

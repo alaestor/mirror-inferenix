@@ -152,6 +152,15 @@ if grep -Fq -- '--mmproj' actual; then exit 1; fi
 INFERENIX_MMPROJ_INKLING2MINI="$work/mmproj file.gguf" run --mmproj= > actual
 if grep -Fq '"vision"' actual; then exit 1; fi
 
+# CLI --model / -m overrides env.
+printf 'gguf' > 'cli model.gguf'
+run --model "$work/cli model.gguf" > actual
+grep -Fq "\"args\":[\"--model\",\"$work/cli model.gguf\",\"--max-context\",\"163840\"]" actual
+run --model="$work/cli model.gguf" > actual
+grep -Fq "\"args\":[\"--model\",\"$work/cli model.gguf\",\"--max-context\",\"163840\"]" actual
+run -m "$work/cli model.gguf" > actual
+grep -Fq "\"args\":[\"--model\",\"$work/cli model.gguf\",\"--max-context\",\"163840\"]" actual
+
 # Negative cases.
 fails_with() {
   local expected=$1
@@ -162,6 +171,7 @@ fails_with() {
   fi
   grep -Fq -- "$expected" actual || { cat actual >&2; exit 1; }
 }
+fails_with '--model requires a path' --model
 fails_with 'Cannot read configuration' --env-file missing
 INFERENIX_KV=q4_0 fails_with "Unsupported Maya Inkling KV format 'q4_0'"
 INFERENIX_REASONING_EFFORT_INKLING2MINI=1.0 fails_with "Unsupported INFERENIX_REASONING_EFFORT_INKLING2MINI '1.0'"

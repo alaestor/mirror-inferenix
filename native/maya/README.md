@@ -30,11 +30,15 @@ python3 -m venv .venv
 
 ## Fetch and build
 
-From the checkout root, pass your GPU's `gfx` target (default: `gfx1100`):
+From the checkout root, fetch the pinned sources and build. `build.sh` and
+`run.sh` automatically detect your primary supported AMD GPU (preferring a
+discrete Radeon over an integrated GPU and honoring `HIP_VISIBLE_DEVICES`,
+`ROCR_VISIBLE_DEVICES`, and `HSA_OVERRIDE_GFX_VERSION`). Pass `--gpu TARGET`
+or set `INFERENIX_GPU` only if you want to override auto-detection:
 
 ```bash
 ./native/maya/fetch-sources.sh
-./native/maya/build.sh --gpu gfx1100
+./native/maya/build.sh
 ```
 
 `fetch-sources.sh` verifies the pinned commits from
@@ -49,11 +53,14 @@ Note: `maya-ik2` PR #25's WMMA prefill kernels (`IK2_HBPF=183`) are `gfx11`-only
 
 ## Run Inkling 2 Mini
 
-Copy [`.env.template`](../../.env.template) to `.env` and set
-`INFERENIX_MODEL_INKLING2MINI` to a compatible Unsloth GGUF:
+Pass a compatible Unsloth GGUF directly with `--model`, or copy
+[`.env.template`](../../.env.template) to `.env` and set
+`INFERENIX_MODEL_INKLING2MINI`:
 
 ```bash
-./native/maya/run.sh --gpu gfx1100
+./native/maya/run.sh --model /path/to/Inkling-2-Mini-UD-Q4_K_M.gguf
+# or with .env configured:
+./native/maya/run.sh
 ```
 
 - Listens on `127.0.0.1:8080` by default (`INFERENIX_HOST_INKLING2MINI`,

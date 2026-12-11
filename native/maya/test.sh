@@ -5,14 +5,17 @@ here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 fixture="$scratch/inferenix test"
-mkdir -p "$fixture/native/maya" "$fixture/native/strata/dependency-check" "$scratch/bin"
+mkdir -p "$fixture/native/maya" "$fixture/native/strata/dependency-check" "$scratch/bin" "$scratch/kfd-empty"
+cp "$here/../gpu.sh" "$fixture/native/"
 cp "$here"/{common,sources,fetch-sources,build,run}.sh "$fixture/native/maya/"
 cp -r "$here/../../pkgs" "$here/../../nix" "$fixture/"
 real_git=$(command -v git)
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_ALLOW_PROTOCOL=file
 export REAL_GIT="$real_git" REMOTES="$scratch/remotes" FETCH_CALLS="$scratch/fetch-calls"
 export PATH="$scratch/bin:$PATH" CALLS="$scratch/calls" PROBE_FAIL=0 BUILD_FAIL=0 CONFIGURE_FAIL=0
-unset INFERENIX_ENV_FILE ROCM_PATH
+export INFERENIX_KFD_NODES_DIR="$scratch/kfd-empty" ROCM_PATH=
+unset INFERENIX_ENV_FILE INFERENIX_GPU
+unset HIP_VISIBLE_DEVICES ROCR_VISIBLE_DEVICES CUDA_VISIBLE_DEVICES GPU_DEVICE_ORDINAL HSA_OVERRIDE_GFX_VERSION
 
 printf '#!%s\n' "$BASH" > "$scratch/bin/cmake"
 cat >> "$scratch/bin/cmake" <<'MOCK'
@@ -180,6 +183,53 @@ export BUILD_FAIL=7
 run 7 native/maya/build.sh --gpu gfx1100
 [[ ! -e $build/ready ]]
 
+# GPU auto-detection tests.
+make_kfd_node() {
+  local root=$1 id=$2 simds=$3 gfx_ver=$4 vram=${5:-0}
+  mkdir -p "$root/$id"
+  printf 'simd_count %s\ngfx_target_version %s\n' "$simds" "$gfx_ver" > "$root/$id/properties"
+  if (( vram > 0 )); then
+    mkdir -p "$root/$id/mem_banks/0"
+    printf 'heap_type 1\nsize_in_bytes %s\n' "$vram" > "$root/$id/mem_banks/0/properties"
+  fi
+}
+
+export BUILD_FAIL=0
+# No GPU detected fails early instead of defaulting to gfx1100.
+run 1 native/maya/build.sh
+says 'Could not detect an AMD GPU. Pass --gpu TARGET'
+[[ ! -s $CALLS ]]
+
+# Hybrid iGPU + dGPU picks the discrete GPU automatically.
+kfd_hybrid="$scratch/kfd-hybrid"
+make_kfd_node "$kfd_hybrid" 0 0 0
+make_kfd_node "$kfd_hybrid" 1 4 100306 536870912
+make_kfd_node "$kfd_hybrid" 2 128 120001 17179869184
+run 0 env INFERENIX_KFD_NODES_DIR="$kfd_hybrid" native/maya/build.sh --jobs=2
+says 'Auto-detected primary AMD GPU: gfx1201'
+says 'Building maya-ik2 for gfx1201 with up to 2 parallel jobs'
+[[ -e native/maya/.work/build/gfx1201/maya/ready ]]
+
+# Wave64 CDNA GPU (gfx942) is supported by Maya auto-detection.
+kfd_mi300="$scratch/kfd-mi300"
+make_kfd_node "$kfd_mi300" 0 0 0
+make_kfd_node "$kfd_mi300" 1 304 90402 206158430208
+run 0 env INFERENIX_KFD_NODES_DIR="$kfd_mi300" native/maya/build.sh
+says 'Auto-detected primary AMD GPU: gfx942'
+[[ -e native/maya/.work/build/gfx942/maya/ready ]]
+
+# Unsupported GPU fails clearly before CMake runs.
+kfd_polaris="$scratch/kfd-polaris"
+make_kfd_node "$kfd_polaris" 0 0 0
+make_kfd_node "$kfd_polaris" 1 36 80003 8589934592
+run 1 env INFERENIX_KFD_NODES_DIR="$kfd_polaris" native/maya/build.sh
+says "Detected primary AMD GPU 'gfx803', which is not supported by maya."
+[[ ! -s $CALLS ]]
+
+# run.sh --help works with no GPU; missing build reports existing builds; --model works without .env.
 run 0 native/maya/run.sh --help
 says 'Usage: native/maya/run.sh'
-echo 'PASS: native Maya pinned fetch, patch, build preflight, and runner wiring'
+printf gguf > 'maya-test.gguf'
+run 1 native/maya/run.sh --model 'maya-test.gguf' --gpu=gfx1101
+says 'No completed Maya build for gfx1101. Run native/maya/build.sh --gpu gfx1101 (existing builds: gfx1201 gfx942).'
+echo 'PASS: native Maya pinned fetch, GPU auto-detection, patch, build preflight, and runner wiring'

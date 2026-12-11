@@ -8,30 +8,52 @@ source "$native_dir/sources.sh"
 usage() {
   cat <<'HELP'
 Usage: native/maya/build.sh [--gpu TARGET] [--jobs N]
-  --gpu TARGET  GPU architecture to build for (default: gfx1100)
+  --gpu TARGET  AMD GPU architecture (default: auto-detect primary supported GPU)
   --jobs N      Maximum parallel build jobs (default: 4)
 HELP
 }
 
-gpu=gfx1100 jobs=4
+explicit_gpu='' jobs=4
 while (( $# )); do
   case $1 in
-    --gpu|--jobs)
-      if [[ -z ${2:-} ]]; then usage >&2; exit 2; fi
-      if [[ $1 == --gpu ]]; then gpu=$2; else jobs=$2; fi
-      shift 2 ;;
+    --gpu)
+      if (( $# < 2 )) || [[ -z $2 ]]; then usage >&2; exit 2; fi
+      explicit_gpu=$2
+      shift 2
+      ;;
+    --gpu=*)
+      explicit_gpu=${1#*=}
+      if [[ -z $explicit_gpu ]]; then usage >&2; exit 2; fi
+      shift
+      ;;
+    --jobs)
+      if (( $# < 2 )) || [[ -z $2 ]]; then usage >&2; exit 2; fi
+      jobs=$2
+      shift 2
+      ;;
+    --jobs=*)
+      jobs=${1#*=}
+      if [[ -z $jobs ]]; then usage >&2; exit 2; fi
+      shift
+      ;;
     -h|--help) usage; exit 0 ;;
     *) usage >&2; exit 2 ;;
   esac
 done
-native_gpu "$gpu"
+
 [[ $jobs =~ ^[1-9][0-9]*$ ]] || native_fail 'Use a positive number for --jobs.'
 native_require cmake ninja jq sha256sum cat flock grep mkdir rm
 native_check_cmake
+native_resolve_gpu maya "$explicit_gpu"
+if (( native_gpu_auto )); then
+  printf 'Auto-detected primary AMD GPU: %s\n' "$gpu"
+fi
 native_source_paths
 if [[ ! -f $maya_src/CMakeLists.txt || ! -f $llama_src/ggml/CMakeLists.txt || ! -f $llama_vision_src/tools/mtmd/CMakeLists.txt ]]; then
   native_fail 'Pinned sources are missing. Run native/maya/fetch-sources.sh first.'
 fi
+
+native_rocm_cmake_env
 
 build="$work/build/$gpu/maya"
 mkdir -p -- "$build"
@@ -40,8 +62,8 @@ flock -n 9 || native_fail "Another Maya build on $gpu is running."
 printf 'Building maya-ik2 for %s with up to %s parallel jobs\n' "$gpu" "$jobs"
 
 hip_flags=()
-if [[ -n ${ROCM_PATH:-} ]]; then
-  hip_flags+=("-DCMAKE_HIP_COMPILER_ROCM_ROOT=$ROCM_PATH")
+if [[ -n $rocm_root ]]; then
+  hip_flags+=("-DCMAKE_HIP_COMPILER_ROCM_ROOT=$rocm_root")
 fi
 
 log="$build/dependencies.log"
