@@ -10,6 +10,7 @@ fi
 inferenix_source_env || exit $?
 inferenix_apply_frontend INKLING2MINI
 inferenix_apply INKLING2MINI MODEL STRATA_INKLING2MINI_MODEL
+inferenix_apply INKLING2MINI MODEL_NAME STRATA_INKLING2MINI_MODEL_NAME
 inferenix_apply INKLING2MINI CTX STRATA_INKLING2MINI_CTX
 inferenix_apply INKLING2MINI KV STRATA_INKLING2MINI_KV
 inferenix_apply INKLING2MINI DRAFT STRATA_INKLING2MINI_DRAFT
@@ -32,6 +33,20 @@ while (( $# )); do
       exit 2
     fi
     STRATA_INKLING2MINI_MODEL=$2
+    shift 2
+  elif [[ "$1" == --alias=* || "$1" == --model-name=* ]]; then
+    if [[ -z ${1#*=} ]]; then
+      echo "${1%%=*} requires a value." >&2
+      exit 2
+    fi
+    STRATA_INKLING2MINI_MODEL_NAME=${1#*=}
+    shift
+  elif [[ "$1" == --alias || "$1" == -a || "$1" == --model-name ]]; then
+    if (( $# < 2 )) || [[ -z $2 ]]; then
+      echo "$1 requires a value." >&2
+      exit 2
+    fi
+    STRATA_INKLING2MINI_MODEL_NAME=$2
     shift 2
   else
     front_args+=("$1")
@@ -83,7 +98,7 @@ fi
 # The front end uses only the supplied local model. Keep llama.cpp offline.
 export LLAMA_ARG_OFFLINE=1
 
-exec "$inkling2mini_frontend" --engine "$inkling2mini_engine" -m "$model" --alias inkling-2-mini \
+exec "$inkling2mini_frontend" --engine "$inkling2mini_engine" -m "$model" --alias "${STRATA_INKLING2MINI_MODEL_NAME:-inkling-2-mini}" \
   --host "${STRATA_HOST:-127.0.0.1}" --port "${STRATA_PORT:-8080}" "${strata_sampling_args[@]}" "${front_args[@]}" -- \
   --native "$model" --max-context "${STRATA_INKLING2MINI_CTX:-4096}" --parallel 1 \
   --vram-reserve-mib "${STRATA_INKLING2MINI_VRAM_RESERVE_MIB:-4096}" \

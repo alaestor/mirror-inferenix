@@ -11,6 +11,7 @@ inferenix_source_env || exit $?
 inferenix_apply INKLING2MINI HOST
 inferenix_apply INKLING2MINI PORT
 inferenix_apply INKLING2MINI MODEL MAYA_INKLING2MINI_MODEL
+inferenix_apply INKLING2MINI MODEL_NAME MAYA_INKLING2MINI_MODEL_NAME
 inferenix_apply INKLING2MINI MMPROJ MAYA_INKLING2MINI_MMPROJ
 inferenix_apply INKLING2MINI VISION_THREADS MAYA_INKLING2MINI_VISION_THREADS
 inferenix_apply INKLING2MINI CTX MAYA_INKLING2MINI_CTX
@@ -47,6 +48,20 @@ while (( $# )); do
       exit 2
     fi
     MAYA_INKLING2MINI_MMPROJ=$2
+    shift 2
+  elif [[ "$1" == --model-name=* ]]; then
+    if [[ -z ${1#*=} ]]; then
+      echo "--model-name requires a value." >&2
+      exit 2
+    fi
+    MAYA_INKLING2MINI_MODEL_NAME=${1#*=}
+    shift
+  elif [[ "$1" == --model-name ]]; then
+    if (( $# < 2 )) || [[ -z $2 ]]; then
+      echo "--model-name requires a value." >&2
+      exit 2
+    fi
+    MAYA_INKLING2MINI_MODEL_NAME=$2
     shift 2
   else
     front_args+=("$1")
@@ -172,7 +187,7 @@ cfg_tmp=$(mktemp -- "$cache_dir/.config.XXXXXXXX")
 if ! jq -n \
     --arg exe "$maya_engine" \
     --arg tok "$tok_dir" \
-    --arg name "inkling-2-mini" \
+    --arg name "${MAYA_INKLING2MINI_MODEL_NAME:-inkling-2-mini}" \
     --arg effort "$effort" \
     --arg effort_max "$effort_max" \
     --arg vision_exe "${maya_vision:-}" \

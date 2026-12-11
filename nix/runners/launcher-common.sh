@@ -67,7 +67,7 @@ inferenix_apply_frontend() {
 inferenix_apply_qwen() {
   local key
   inferenix_apply_frontend "$1"
-  for key in MODEL CTX KV THREADS MMPROJ VISION_TOKENS; do
+  for key in MODEL MODEL_NAME CTX KV THREADS MMPROJ VISION_TOKENS; do
     inferenix_apply "$1" "$key"
   done
 }
@@ -109,7 +109,6 @@ load_qwen4_env() {
   inferenix_apply QWEN4 PREFILL STRATA_QWEN4_PREFILL
   inferenix_apply QWEN4 SPEC STRATA_QWEN4_SPEC
   inferenix_apply QWEN4 VISION_THREADS STRATA_QWEN4_VISION_THREADS
-  inferenix_apply QWEN4 MODEL_NAME STRATA_QWEN4_MODEL_NAME
   inferenix_apply QWEN4 CONVERSATION_CACHE_MIB STRATA_QWEN4_CONVERSATION_CACHE_MIB
   inferenix_apply QWEN4 ALLOWED_HOSTS STRATA_QWEN4_ALLOWED_HOSTS
   STRATA_PREPARED_DIR=${STRATA_PREPARED_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/inferenix/qwen4}
@@ -121,7 +120,7 @@ load_qwen4_env() {
   STRATA_QWEN4_PLE_IO=${STRATA_QWEN4_PLE_IO:-direct}
   STRATA_QWEN4_SPEC=${STRATA_QWEN4_SPEC:-4}
   STRATA_QWEN4_USE_MTP=${STRATA_QWEN4_USE_MTP:-0}
-  STRATA_QWEN4_MODEL_NAME=${STRATA_QWEN4_MODEL_NAME:-qwen4-35b-a3b}
+  STRATA_QWEN4_MODEL_NAME=${STRATA_MODEL_NAME:-qwen4-35b-a3b}
 }
 
 strata_configure_sampling() {
@@ -167,7 +166,8 @@ strata_configure_args() {
       strata_engine_args+=(--threads "$STRATA_THREADS")
     fi
   fi
-  local engine=false arg
+  local engine=false arg has_cli_alias=false
+  local cli_server_args=()
   while [[ $# -gt 0 ]]; do
     arg=$1
     shift
@@ -178,7 +178,7 @@ strata_configure_args() {
     elif [[ $arg == --ctx=* ]]; then
       strata_engine_args+=(--max-context "${arg#*=}")
     elif [[ $arg == --mmproj=* ]]; then
-      strata_server_args+=("$arg")
+      cli_server_args+=("$arg")
       if [[ $kind == flash ]]; then strata_engine_args+=(--vision); fi
     elif [[ $arg == --ctx ]]; then
       [[ $# -gt 0 ]] || { echo "$arg requires a value" >&2; return 2; }
@@ -186,15 +186,29 @@ strata_configure_args() {
       shift
     elif [[ $arg == --image-max-tokens ]]; then
       [[ $# -gt 0 ]] || { echo "$arg requires a value" >&2; return 2; }
-      strata_server_args+=(--image-max-tokens "$1")
+      cli_server_args+=(--image-max-tokens "$1")
       shift
     elif [[ $arg == --mmproj ]]; then
       [[ $# -gt 0 ]] || { echo "$arg requires a value" >&2; return 2; }
-      strata_server_args+=(--mmproj "$1")
+      cli_server_args+=(--mmproj "$1")
       if [[ $kind == flash ]]; then strata_engine_args+=(--vision); fi
       shift
+    elif [[ $arg == --alias || $arg == -a || $arg == --model-name ]]; then
+      [[ $# -gt 0 && -n $1 ]] || { echo "$arg requires a value" >&2; return 2; }
+      has_cli_alias=true
+      cli_server_args+=(--alias "$1")
+      shift
+    elif [[ $arg == --alias=* || $arg == --model-name=* ]]; then
+      has_cli_alias=true
+      if [[ -n ${arg#*=} ]]; then
+        cli_server_args+=(--alias "${arg#*=}")
+      fi
     else
-      strata_server_args+=("$arg")
+      cli_server_args+=("$arg")
     fi
   done
+  if [[ $has_cli_alias == false && -n ${STRATA_MODEL_NAME:-} ]]; then
+    strata_server_args+=(--alias "$STRATA_MODEL_NAME")
+  fi
+  strata_server_args+=("${cli_server_args[@]}")
 }

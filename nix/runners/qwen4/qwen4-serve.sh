@@ -60,6 +60,13 @@ while (( $# )); do
     [[ $# -gt 0 ]] || qwen4_fail '--allowed-hosts requires a value.'
     STRATA_QWEN4_ALLOWED_HOSTS=$1
     shift
+  elif [[ $arg == --model-name=* ]]; then
+    [[ -n ${arg#*=} ]] || qwen4_fail '--model-name requires a value.'
+    STRATA_QWEN4_MODEL_NAME=${arg#*=}
+  elif [[ $arg == --model-name ]]; then
+    [[ $# -gt 0 && -n $1 ]] || qwen4_fail '--model-name requires a value.'
+    STRATA_QWEN4_MODEL_NAME=$1
+    shift
   else
     server_extra_args+=("$arg")
   fi

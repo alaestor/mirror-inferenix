@@ -148,6 +148,16 @@ INFERENIX_PLE_IO_QWEN38=direct run_serve 'model shard.gguf' 'prepared data' > st
 grep -Fx 'direct' stdout
 [[ ! -s stderr ]]
 
+# Optional model name resolves through INFERENIX_MODEL_NAME_QWEN38 and yields to CLI override.
+INFERENIX_MODEL_NAME_QWEN38=qwen3.8-fn-iq3xxs run_serve 'model shard.gguf' 'prepared data' > stdout 2> stderr
+grep -Fx -- '--alias' stdout
+grep -Fx 'qwen3.8-fn-iq3xxs' stdout
+[[ ! -s stderr ]]
+INFERENIX_MODEL_NAME_QWEN38=qwen3.8-fn-iq3xxs run_serve 'model shard.gguf' 'prepared data' --model-name qwen3.8-cli > stdout 2> stderr
+grep -Fx 'qwen3.8-cli' stdout
+if grep -Fxq 'qwen3.8-fn-iq3xxs' stdout; then exit 1; fi
+[[ ! -s stderr ]]
+
 # Optional provenance is advisory, including for a renamed or replaced model.
 printf '{"source_shards":[{"name":"model shard.gguf","size":1}]}' > 'prepared data/pack/conversions.json'
 run_serve 'model shard.gguf' 'prepared data' > stdout 2> stderr

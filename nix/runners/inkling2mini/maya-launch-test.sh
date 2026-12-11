@@ -9,6 +9,7 @@ cd -- "$work"
 
 unset INFERENIX_ENV_FILE INFERENIX_HOST INFERENIX_PORT INFERENIX_CTX INFERENIX_KV
 unset INFERENIX_MMPROJ INFERENIX_VISION_THREADS
+unset INFERENIX_MODEL_NAME INFERENIX_MODEL_NAME_INKLING2MINI
 unset INFERENIX_REASONING_EFFORT INFERENIX_REASONING_EFFORT_MAX
 unset INFERENIX_MODEL_INKLING2MINI INFERENIX_MMPROJ_INKLING2MINI INFERENIX_VISION_THREADS_INKLING2MINI
 unset INFERENIX_CTX_INKLING2MINI INFERENIX_KV_INKLING2MINI
@@ -161,6 +162,14 @@ grep -Fq "\"args\":[\"--model\",\"$work/cli model.gguf\",\"--max-context\",\"163
 run -m "$work/cli model.gguf" > actual
 grep -Fq "\"args\":[\"--model\",\"$work/cli model.gguf\",\"--max-context\",\"163840\"]" actual
 
+# Model name resolves from INFERENIX_MODEL_NAME_INKLING2MINI and yields to CLI --model-name.
+INFERENIX_MODEL_NAME_INKLING2MINI=inkling-2-mini-q4km run > actual
+grep -Fq '"model_name":"inkling-2-mini-q4km"' actual
+INFERENIX_MODEL_NAME_INKLING2MINI=inkling-2-mini-q4km run --model-name inkling-cli > actual
+grep -Fq '"model_name":"inkling-cli"' actual
+INFERENIX_MODEL_NAME_INKLING2MINI=inkling-2-mini-q4km run --model-name=inkling-eq > actual
+grep -Fq '"model_name":"inkling-eq"' actual
+
 # Negative cases.
 fails_with() {
   local expected=$1
@@ -186,5 +195,7 @@ INFERENIX_MMPROJ_INKLING2MINI="$work/mmproj.bin" fails_with 'INFERENIX_MMPROJ_IN
 TEST_MAYA_VISION="$work/missing-vision" INFERENIX_MMPROJ_INKLING2MINI="$work/mmproj file.gguf" fails_with 'Missing Maya vision encoder'
 INFERENIX_VISION_THREADS_INKLING2MINI=0 fails_with 'INFERENIX_VISION_THREADS_INKLING2MINI'
 fails_with '--mmproj requires a path' --mmproj
+fails_with '--model-name requires a value' --model-name
+fails_with '--model-name requires a value' --model-name=
 mv -- 'model file.gguf' unavailable.gguf
 fails_with 'INFERENIX_MODEL_INKLING2MINI'

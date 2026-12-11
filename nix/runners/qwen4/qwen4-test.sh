@@ -100,6 +100,24 @@ if run_serve "$tmp/base.env" --allowed-hosts 2>/dev/null; then
   exit 1
 fi
 
+# Model name resolves from env and yields to CLI --model-name
+cp "$tmp/base.env" "$tmp/model-name.env"
+echo 'INFERENIX_MODEL_NAME_QWEN4=qwen4-35b-a3b-q6kxl' >> "$tmp/model-name.env"
+run_serve "$tmp/model-name.env" >/dev/null
+[[ $(jq -r '.model_name' "$cfg") == qwen4-35b-a3b-q6kxl ]]
+run_serve "$tmp/model-name.env" --model-name qwen4-cli >/dev/null
+[[ $(jq -r '.model_name' "$cfg") == qwen4-cli ]]
+run_serve "$tmp/model-name.env" --model-name=qwen4-eq >/dev/null
+[[ $(jq -r '.model_name' "$cfg") == qwen4-eq ]]
+if run_serve "$tmp/base.env" --model-name 2>/dev/null; then
+  echo 'serve should have failed when --model-name has no value' >&2
+  exit 1
+fi
+if run_serve "$tmp/base.env" --model-name= 2>/dev/null; then
+  echo 'serve should have failed when --model-name= is empty' >&2
+  exit 1
+fi
+
 # Inherited STRATA_ALLOWED_HOSTS is not clobbered when INFERENIX_ALLOWED_HOSTS* is unset
 preserved=$(
   STRATA_ALLOWED_HOSTS=external.tailnet.0x04.cc RUNTIME_DIRECTORY=$tmp/runtime bash -c '

@@ -40,6 +40,20 @@ In NixOS or flake configs, you can generate an env file with `pkgs.writeText`
 and pass it via `--env-file`—do not put secrets in Nix store files. InfereNix
 never downloads model weights, vision projectors, or draft tensors.
 
+### Advertised model IDs
+
+Set `INFERENIX_MODEL_NAME_<FAMILY>` (or pass `--model-name` on the CLI, or
+`--alias` on `strata`-fronted runners) to control the model `id` returned by
+`/v1/models` and matched in incoming requests. `qwen4` defaults to
+`qwen4-35b-a3b`, `inkling2mini` defaults to `inkling-2-mini`, and `qwen36` /
+`qwen38` fall back to the GGUF file stem when unset.
+
+Treat advertised model IDs as wire identifiers rather than UI display labels:
+prefer lowercase ASCII slugs without spaces or colons (for example,
+`qwen4-35b-a3b-q6kxl` or `qwen3.8-fn-iq3s`), and include a quantization or
+variant suffix when multiple builds of the same family may be served so IDs
+remain unambiguous without encoding hostnames.
+
 ## Runner defaults
 
 | Launcher | Default ctx | Default KV | Vision (`mmproj`) | Service / memory policy |

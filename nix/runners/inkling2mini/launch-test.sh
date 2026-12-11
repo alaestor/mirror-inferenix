@@ -8,6 +8,7 @@ trap 'rm -rf -- "$work"' EXIT
 cd -- "$work"
 unset INFERENIX_ENV_FILE INFERENIX_HOST INFERENIX_PORT INFERENIX_CTX
 unset INFERENIX_KV INFERENIX_KV_INKLING2MINI
+unset INFERENIX_MODEL_NAME INFERENIX_MODEL_NAME_INKLING2MINI
 unset INFERENIX_MODEL_INKLING2MINI INFERENIX_CTX_INKLING2MINI INFERENIX_DRAFT_INKLING2MINI INFERENIX_VRAM_RESERVE_MIB_INKLING2MINI
 
 printf '#!%s\n' "$BASH" > front
@@ -91,6 +92,20 @@ diff -u expected-cli-model actual
 run --model="$PWD/cli model.gguf" > actual
 diff -u expected-cli-model actual
 
+# Model name resolves from INFERENIX_MODEL_NAME_INKLING2MINI and yields to CLI flags.
+INFERENIX_MODEL_NAME_INKLING2MINI=inkling-2-mini-q4km run > actual
+printf '%s\n' --engine "$PWD/front" -m "$PWD/model file.gguf" --alias inkling-2-mini-q4km \
+  --host 127.0.0.1 --port 8080 -- --native "$PWD/model file.gguf" --max-context 38912 \
+  --parallel 1 --vram-reserve-mib 4096 > expected-name
+diff -u expected-name actual
+INFERENIX_MODEL_NAME_INKLING2MINI=inkling-2-mini-q4km run --model-name inkling-cli > actual
+sed 's/^inkling-2-mini-q4km$/inkling-cli/' expected-name > expected-cli-name
+diff -u expected-cli-name actual
+INFERENIX_MODEL_NAME_INKLING2MINI=inkling-2-mini-q4km run --alias=inkling-cli > actual
+diff -u expected-cli-name actual
+INFERENIX_MODEL_NAME_INKLING2MINI=inkling-2-mini-q4km run -a inkling-cli > actual
+diff -u expected-cli-name actual
+
 fails_with() {
   local expected=$1
   shift
@@ -101,6 +116,8 @@ fails_with() {
   grep -Fq -- "$expected" actual || { cat actual >&2; exit 1; }
 }
 fails_with '--model requires a path' --model
+fails_with '--model-name requires a value' --model-name
+fails_with '--alias requires a value' --alias=
 fails_with 'Cannot read configuration' --env-file missing
 INFERENIX_KV=q4_0 fails_with "Unsupported Inkling HIP KV format 'q4_0'"
 mv -- draft.safetensors unavailable

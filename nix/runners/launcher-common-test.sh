@@ -118,4 +118,35 @@ INFERENIX_ENV_FILE="$work/inferenix.env"
   [[ ${strata_server_args[*]} == *"--port 8090"* && ${strata_server_args[*]} != *--mmproj* ]]
   [[ ${strata_engine_args[*]} == "--max-context 6144"*"--max-context 8192" ]]
 )
+# Model name resolves through INFERENIX_MODEL_NAME[_<FAMILY>] and yields to CLI flags.
+cat > "$work/model-name.env" <<'CONFIG'
+INFERENIX_MODEL_NAME=shared-model
+INFERENIX_MODEL_NAME_QWEN38=qwen3.8-fn-iq3s
+CONFIG
+(
+  unset INFERENIX_TEMPERATURE INFERENIX_TOP_P INFERENIX_TOP_K INFERENIX_MIN_P
+  unset INFERENIX_PRESENCE_PENALTY INFERENIX_REPEAT_PENALTY INFERENIX_THREADS INFERENIX_MMPROJ INFERENIX_MMPROJ_QWEN38
+  INFERENIX_ENV_FILE="$work/model-name.env"
+  (
+    load_strata_env
+    strata_configure_args
+    [[ ${strata_server_args[*]} == '--host 127.0.0.1 --port 8080 --alias shared-model' ]]
+  )
+  (
+    load_qwen38_env
+    strata_configure_args
+    [[ ${strata_server_args[*]} == '--host 127.0.0.1 --port 8080 --alias qwen3.8-fn-iq3s' ]]
+    strata_configure_args --model-name qwen3.8-cli
+    [[ ${strata_server_args[*]} == '--host 127.0.0.1 --port 8080 --alias qwen3.8-cli' ]]
+    strata_configure_args --alias=qwen3.8-eq
+    [[ ${strata_server_args[*]} == '--host 127.0.0.1 --port 8080 --alias qwen3.8-eq' ]]
+    strata_configure_args -a qwen3.8-short
+    [[ ${strata_server_args[*]} == '--host 127.0.0.1 --port 8080 --alias qwen3.8-short' ]]
+    strata_configure_args --alias=
+    [[ ${strata_server_args[*]} == '--host 127.0.0.1 --port 8080' ]]
+    for flag in --alias -a --model-name; do
+      if strata_configure_args "$flag" 2>/dev/null; then echo "missing $flag value accepted" >&2; exit 1; fi
+    done
+  )
+)
 echo 'PASS: engine routing, images, sampling, config selection, invalid values/config'
