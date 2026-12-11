@@ -1,8 +1,38 @@
 # shellcheck shell=bash
+qwen38_usage() {
+  local cmd=${qwen38_usage_cmd:-${0##*/}}
+  cat <<HELP
+Usage: $cmd [--env-file PATH] [MODEL.gguf PREPARED_DIR] [SERVER_FLAGS...] [-- ENGINE_FLAGS...]
+
+Serve Qwen3.8 Flash-Next on Strata (flash_next) with optional CPU strata-vision.
+
+Runner options:
+  --env-file PATH                 Source PATH instead of .env (overrides INFERENIX_ENV_FILE)
+  --ctx TOKENS                    Context window size (overrides INFERENIX_CTX_QWEN38)
+  --mmproj PATH                   Optional vision projector GGUF for CPU strata-vision
+  --image-max-tokens N            Maximum vision tokens per image (default: 1024)
+  --allowed-hosts LIST            Comma-separated allowed HTTP Host headers
+  --model-name, --alias, -a NAME  Served API model name (default: qwen3.8-flash-next)
+  -h, --help                      Show this help and exit
+
+Pass-through flags:
+  SERVER_FLAGS                    Extra flags forwarded to Strata's HTTP server (serve.server),
+                                  e.g. --host 0.0.0.0 --port 8081
+  -- ENGINE_FLAGS                 Literal '--' separator followed by flags forwarded to
+                                  the strata engine, e.g. -- --spec 3 --kv int8
+
+Examples:
+  $cmd
+  $cmd --ctx 16384 -- --kv int8
+
+Config: reads --env-file, INFERENIX_ENV_FILE, or .env (see .env.template and nix/USAGE.md).
+HELP
+}
+
 strata_parse_env_args "$@"
 set -- "${strata_launch_args[@]}"
-if [[ ${1:-} == --help || ${1:-} == -h ]]; then
-  echo 'Usage: serve [--env-file PATH] [MODEL.gguf PREPARED_DIR] [server options] [-- engine options]'
+if strata_has_help_flag "$@"; then
+  qwen38_usage
   exit 0
 fi
 load_qwen38_env
@@ -46,6 +76,8 @@ while (( $# )); do
     parsing_engine=true
   elif [[ $parsing_engine == true ]]; then
     engine_extra_args+=("$arg")
+  elif [[ $arg == --engine || $arg == --engine=* ]]; then
+    qwen38_fail "--engine is managed by this runner. Pass engine flags after '--', e.g.: ${qwen38_usage_cmd:-${0##*/}} -- --kv int8" || exit 2
   elif [[ $arg == --ctx=* ]]; then
     STRATA_CTX=${arg#*=}
   elif [[ $arg == --ctx ]]; then

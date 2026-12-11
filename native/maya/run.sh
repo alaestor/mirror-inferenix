@@ -5,7 +5,7 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
 
 usage() {
   cat <<'HELP'
-Usage: native/maya/run.sh [--gpu TARGET] [--env-file PATH] [--model PATH] [--mmproj PATH] [server options] [-- maya-ik2 options]
+Usage: native/maya/run.sh [--gpu TARGET] [--env-file PATH] [--model PATH] [--mmproj PATH] [--model-name NAME] [SERVER_FLAGS...] [-- ENGINE_FLAGS...]
 HELP
 }
 
@@ -36,11 +36,15 @@ done
 
 if [[ -n $explicit_gpu ]]; then native_gpu "$explicit_gpu"; fi
 set -- "${args[@]}"
-if [[ ${1:-} == --help || ${1:-} == -h ]]; then usage; exit 0; fi
 
 runners=$repo/nix/runners
 # shellcheck source=nix/runners/launcher-common.sh
 source "$runners/launcher-common.sh"
+
+# shellcheck disable=SC2034
+maya_usage_cmd='native/maya/run.sh'
+# shellcheck disable=SC2034
+maya_has_gpu_flag=1
 
 build=
 maya_src=

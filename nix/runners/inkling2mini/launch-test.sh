@@ -106,6 +106,13 @@ diff -u expected-cli-name actual
 INFERENIX_MODEL_NAME_INKLING2MINI=inkling-2-mini-q4km run -a inkling-cli > actual
 diff -u expected-cli-name actual
 
+run --help > actual
+grep -Fq -- 'SERVER_FLAGS' actual
+grep -Fq -- '-- ENGINE_FLAGS' actual
+if grep -Fq -- 'front-end options' actual; then cat actual >&2; exit 1; fi
+run --model "$PWD/cli model.gguf" --help > actual
+grep -Fq -- 'SERVER_FLAGS' actual
+
 fails_with() {
   local expected=$1
   shift
@@ -115,6 +122,8 @@ fails_with() {
   fi
   grep -Fq -- "$expected" actual || { cat actual >&2; exit 1; }
 }
+fails_with '--engine is managed by this runner' --engine options
+fails_with '--engine is managed by this runner' --engine=options
 fails_with '--model requires a path' --model
 fails_with '--model-name requires a value' --model-name
 fails_with '--alias requires a value' --alias=

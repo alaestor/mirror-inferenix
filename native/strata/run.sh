@@ -5,8 +5,10 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
 
 usage() {
   cat <<'HELP'
-Usage: native/strata/run.sh {qwen38|inkling2mini} [--gpu TARGET] [--env-file PATH] [runner options]
-       native/strata/run.sh qwen38 {start|stop|status|logs} [--gpu TARGET] [runner options]
+Usage: native/strata/run.sh {qwen38|inkling2mini} [--gpu TARGET] [--env-file PATH] [RUNNER_FLAGS...]
+       native/strata/run.sh qwen38 {start|stop|status|logs} [--gpu TARGET] [RUNNER_FLAGS...]
+
+Run `native/strata/run.sh <model> --help` for model-specific options and examples.
 HELP
 }
 
@@ -83,6 +85,10 @@ resolve_model_gpu() {
 }
 
 if [[ $target_model == inkling2mini ]]; then
+  # shellcheck disable=SC2034
+  inkling2mini_usage_cmd='native/strata/run.sh inkling2mini'
+  # shellcheck disable=SC2034
+  inkling2mini_has_gpu_flag=1
   inkling2mini_frontend=
   inkling2mini_engine=
   inkling2mini_preflight() {
@@ -101,6 +107,10 @@ qwen38_frontend=
 qwen38_engine=
 # shellcheck disable=SC2034
 qwen38_prepare_cmd=./native/strata/prepare-qwen38.sh
+# shellcheck disable=SC2034
+qwen38_usage_cmd='native/strata/run.sh qwen38'
+# shellcheck disable=SC2034
+qwen38_has_gpu_flag=1
 qwen38_preflight() {
   resolve_model_gpu QWEN38
   qwen38_frontend="$build/strata/unbiased-strata"
@@ -128,7 +138,7 @@ qwen38_serve() {
   source "$runners/qwen38/qwen38-unbiased-serve.sh"
 }
 
-if [[ ${1:-} == --help || ${1:-} == -h ]]; then qwen38_serve "$@"; exit 0; fi
+if strata_has_help_flag "$@"; then qwen38_serve "$@"; exit 0; fi
 case ${1:-} in
   status|stop) native_require systemctl ;;
   logs) native_require journalctl ;;

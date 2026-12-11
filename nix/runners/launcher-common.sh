@@ -29,6 +29,17 @@ strata_parse_env_args() {
   done
 }
 
+strata_has_help_flag() {
+  local arg
+  for arg; do
+    case $arg in
+      --) return 1 ;;
+      -h|--help) return 0 ;;
+    esac
+  done
+  return 1
+}
+
 inferenix_source_env() {
   local selected=${INFERENIX_ENV_FILE:-}
   local env_file=${selected:-.env}
@@ -188,6 +199,9 @@ strata_configure_args() {
       engine=true
     elif [[ $engine == true ]]; then
       strata_engine_args+=("$arg")
+    elif [[ $arg == --engine || $arg == --engine=* ]]; then
+      echo "--engine is managed by this runner. Pass engine flags after '--', e.g.: -- --kv q4_0" >&2
+      return 2
     elif [[ $arg == --ctx=* ]]; then
       strata_engine_args+=(--max-context "${arg#*=}")
     elif [[ $arg == --mmproj=* ]]; then

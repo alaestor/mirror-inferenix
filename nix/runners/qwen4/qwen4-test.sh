@@ -96,6 +96,15 @@ jq -e '.allowed_hosts == ["cli1.example.com", "cli2.example.com"]' "$cfg" >/dev/
 run_serve "$tmp/allowed-family.env" --allowed-hosts=cli3.example.com >/dev/null
 jq -e '.allowed_hosts == ["cli3.example.com"]' "$cfg" >/dev/null
 
+# Negative test: --engine is rejected before --
+if run_serve "$tmp/base.env" --engine custom 2>/dev/null; then
+  echo 'serve should have failed when --engine is passed before --' >&2
+  exit 1
+fi
+help_out=$(run_serve "$tmp/base.env" --help)
+grep -Fq -- 'SERVER_FLAGS' <<< "$help_out"
+grep -Fq -- '-- ENGINE_FLAGS' <<< "$help_out"
+
 # Negative test: --allowed-hosts without a value fails clearly
 if run_serve "$tmp/base.env" --allowed-hosts 2>/dev/null; then
   echo 'serve should have failed when --allowed-hosts has no value' >&2

@@ -1,8 +1,43 @@
 # shellcheck shell=bash
+qwen38_unbiased_usage() {
+  local cmd=${qwen38_usage_cmd:-${0##*/}}
+  local gpu_synopsis='' gpu_opt='' doc_ref='nix/USAGE.md'
+  if [[ ${qwen38_has_gpu_flag:-0} == 1 ]]; then
+    gpu_synopsis=' [--gpu TARGET]'
+    gpu_opt=$'  --gpu TARGET                    AMD GPU target, e.g. gfx1100 (default: auto-detect)\n'
+    doc_ref='native/strata/USAGE.md'
+  fi
+  cat <<HELP
+Usage: $cmd$gpu_synopsis [--env-file PATH] [MODEL.gguf PREPARED_DIR] [SERVER_FLAGS...] [-- ENGINE_FLAGS...]
+
+Serve Qwen3.8 Flash-Next on UnbiasedStrata behind the unbiased-strata HTTP server.
+
+Runner options:
+${gpu_opt}  --env-file PATH                 Source PATH instead of .env (overrides INFERENIX_ENV_FILE)
+  --ctx TOKENS                    Context window size (overrides INFERENIX_CTX_QWEN38)
+  --mmproj PATH                   Vision projector GGUF
+  --image-max-tokens N            Maximum vision tokens per image
+  --model-name, --alias, -a NAME  Served API model name
+  -h, --help                      Show this help and exit
+
+Pass-through flags:
+  SERVER_FLAGS                    Extra flags forwarded to the HTTP server (unbiased-strata),
+                                  e.g. --host 0.0.0.0 --port 8081 --temp 0.6
+  -- ENGINE_FLAGS                 Literal '--' separator followed by flags forwarded to
+                                  the strata engine, e.g. -- --kv q4_0 --ple-io mmap
+
+Examples:
+  $cmd
+  $cmd --port 8081 -- --ple-io direct
+
+Config: reads --env-file, INFERENIX_ENV_FILE, or .env (see .env.template and $doc_ref).
+HELP
+}
+
 strata_parse_env_args "$@"
 set -- "${strata_launch_args[@]}"
-if [[ ${1:-} == --help || ${1:-} == -h ]]; then
-  echo 'Usage: serve [--env-file PATH] [MODEL.gguf PREPARED_DIR] [frontend options] [-- engine options]'
+if strata_has_help_flag "$@"; then
+  qwen38_unbiased_usage
   exit 0
 fi
 load_qwen38_env

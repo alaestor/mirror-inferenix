@@ -170,6 +170,10 @@ grep -Fq '"model_name":"inkling-cli"' actual
 INFERENIX_MODEL_NAME_INKLING2MINI=inkling-2-mini-q4km run --model-name=inkling-eq > actual
 grep -Fq '"model_name":"inkling-eq"' actual
 
+run --help > actual
+grep -Fq -- 'SERVER_FLAGS' actual
+grep -Fq -- '-- ENGINE_FLAGS' actual
+
 # Negative cases.
 fails_with() {
   local expected=$1
@@ -180,6 +184,8 @@ fails_with() {
   fi
   grep -Fq -- "$expected" actual || { cat actual >&2; exit 1; }
 }
+fails_with '--engine is managed by this runner' --engine options
+fails_with '--engine is managed by this runner' --engine=options
 fails_with '--model requires a path' --model
 fails_with 'Cannot read configuration' --env-file missing
 INFERENIX_KV=q4_0 fails_with "Unsupported Maya Inkling KV format 'q4_0'"

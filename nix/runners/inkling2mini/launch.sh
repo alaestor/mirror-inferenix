@@ -1,9 +1,42 @@
 # shellcheck shell=bash
+inkling2mini_usage() {
+  local cmd=${inkling2mini_usage_cmd:-${0##*/}}
+  local gpu_synopsis='' gpu_opt='' doc_ref='nix/USAGE.md'
+  if [[ ${inkling2mini_has_gpu_flag:-0} == 1 ]]; then
+    gpu_synopsis=' [--gpu TARGET]'
+    gpu_opt=$'  --gpu TARGET                    AMD GPU target, e.g. gfx1100 (default: auto-detect)\n'
+    doc_ref='native/strata/USAGE.md'
+  fi
+  cat <<HELP
+Usage: $cmd$gpu_synopsis [--env-file PATH] [--model PATH] [--model-name NAME] [SERVER_FLAGS...] [-- ENGINE_FLAGS...]
+
+Serve Inkling 2 Mini on Niko Strata (HIP) behind the unbiased-strata HTTP server.
+
+Runner options:
+${gpu_opt}  --env-file PATH                 Source PATH instead of .env (overrides INFERENIX_ENV_FILE)
+  --model, -m PATH                Local Inkling 2 Mini GGUF (overrides INFERENIX_MODEL_INKLING2MINI)
+  --model-name, --alias, -a NAME  Served API model name (default: inkling-2-mini)
+  -h, --help                      Show this help and exit
+
+Pass-through flags:
+  SERVER_FLAGS                    Extra flags forwarded to the HTTP server (unbiased-strata),
+                                  e.g. --host 0.0.0.0 --port 8081 --temp 0.6
+  -- ENGINE_FLAGS                 Literal '--' separator followed by flags forwarded to
+                                  the strata-inkling engine, e.g. -- --kv fp8 --max-context 8192
+
+Examples:
+  $cmd --model /path/to/inkling-2-mini.gguf
+  $cmd --model /path/to/inkling-2-mini.gguf --port 8081 -- --kv fp8
+
+Config: reads --env-file, INFERENIX_ENV_FILE, or .env (see .env.template and $doc_ref).
+HELP
+}
+
 strata_parse_env_args "$@"
 # shellcheck disable=SC2154
 set -- "${strata_launch_args[@]}"
-if [[ ${1:-} == --help || ${1:-} == -h ]]; then
-  echo "Usage: ${0##*/} [--env-file PATH] [--model PATH] [front-end options] [-- engine options]"
+if strata_has_help_flag "$@"; then
+  inkling2mini_usage
   exit 0
 fi
 
@@ -24,6 +57,9 @@ while (( $# )); do
     shift
     engine_args=("$@")
     break
+  elif [[ "$1" == --engine || "$1" == --engine=* ]]; then
+    echo "--engine is managed by this runner. Pass engine flags after '--', e.g.: ${inkling2mini_usage_cmd:-${0##*/}} -- --kv fp8" >&2
+    exit 2
   elif [[ "$1" == --model=* ]]; then
     STRATA_INKLING2MINI_MODEL=${1#*=}
     shift

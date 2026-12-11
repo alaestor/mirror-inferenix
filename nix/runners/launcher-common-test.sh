@@ -23,9 +23,13 @@ load_strata_env
 strata_configure_args --ctx 8192 --image-max-tokens 256 -- --lookup 0
 [[ ${strata_server_args[*]} == '--host 127.0.0.1 --port 8080 --mmproj /models/a projector.gguf --image-max-tokens 1024 --image-max-tokens 256' ]]
 [[ ${strata_engine_args[*]} == '--max-context 32768 --kv q8_0 --max-context 8192 --lookup 0' ]]
-for flag in --ctx --mmproj --image-max-tokens; do
-  if strata_configure_args "$flag" 2>/dev/null; then echo "missing $flag value accepted" >&2; exit 1; fi
+for flag in --ctx --mmproj --image-max-tokens --engine; do
+  if strata_configure_args "$flag" 2>/dev/null; then echo "invalid $flag accepted" >&2; exit 1; fi
 done
+if strata_configure_args --engine=custom 2>/dev/null; then echo 'invalid --engine= accepted' >&2; exit 1; fi
+strata_has_help_flag --help
+strata_has_help_flag --model foo -h
+if strata_has_help_flag -- --help; then echo '--help after -- triggered help' >&2; exit 1; fi
 INFERENIX_ENV_FILE="$work/missing.env"
 if load_strata_env 2>/dev/null; then echo 'missing config accepted' >&2; exit 1; fi
 INFERENIX_ENV_FILE="$work/config.env"

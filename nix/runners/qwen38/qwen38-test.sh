@@ -219,6 +219,13 @@ run_serve 'model shard.gguf' 'prepared data' --allowed-hosts=cli.example.com > s
 jq -e '.allowed_hosts == ["cli.example.com"]' "$cfg" >/dev/null
 expect_failure run_serve 'model shard.gguf' 'prepared data' --allowed-hosts
 
+# Help and --engine guard work cleanly.
+run_serve --help > stdout 2> stderr
+grep -F 'SERVER_FLAGS' stdout
+grep -F -- '-- ENGINE_FLAGS' stdout
+expect_failure run_serve 'model shard.gguf' 'prepared data' --engine custom
+grep -F -- '--engine is managed by this runner' stderr
+
 # Optional provenance is advisory, including for a renamed or replaced model.
 printf '{"source_shards":[{"name":"model shard.gguf","size":1}]}' > 'prepared data/pack/conversions.json'
 run_serve 'model shard.gguf' 'prepared data' > stdout 2> stderr

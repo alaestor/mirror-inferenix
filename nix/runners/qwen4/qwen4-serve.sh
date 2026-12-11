@@ -1,8 +1,37 @@
 # shellcheck shell=bash
+qwen4_usage() {
+  local cmd=${qwen4_usage_cmd:-${0##*/}}
+  cat <<HELP
+Usage: $cmd [--env-file PATH] [MODEL.gguf PREPARED_DIR] [SERVER_FLAGS...] [-- ENGINE_FLAGS...]
+
+Serve Qwen4 (35B-A3B) on Strata (q4_lite) with optional CPU strata-vision.
+
+Runner options:
+  --env-file PATH        Source PATH instead of .env (overrides INFERENIX_ENV_FILE)
+  --ctx TOKENS           Context window size (overrides INFERENIX_CTX_QWEN4)
+  --mmproj PATH          Optional vision projector GGUF for CPU strata-vision
+  --allowed-hosts LIST   Comma-separated allowed HTTP Host headers
+  --model-name NAME      Served API model name (default: qwen4-35b-a3b)
+  -h, --help             Show this help and exit
+
+Pass-through flags:
+  SERVER_FLAGS           Extra flags forwarded to Strata's HTTP server (serve.server),
+                         e.g. --host 0.0.0.0 --port 8081
+  -- ENGINE_FLAGS        Literal '--' separator followed by flags forwarded to
+                         the strata engine, e.g. -- --kv int8 --prefill 2048
+
+Examples:
+  $cmd
+  $cmd --ctx 65536 -- --prefill 2048
+
+Config: reads --env-file, INFERENIX_ENV_FILE, or .env (see .env.template and nix/USAGE.md).
+HELP
+}
+
 strata_parse_env_args "$@"
 set -- "${strata_launch_args[@]}"
-if [[ ${1:-} == --help || ${1:-} == -h ]]; then
-  echo 'Usage: serve [--env-file PATH] [MODEL.gguf PREPARED_DIR] [server options] [-- engine options]'
+if strata_has_help_flag "$@"; then
+  qwen4_usage
   exit 0
 fi
 load_qwen4_env
@@ -40,6 +69,8 @@ while (( $# )); do
     parsing_engine=true
   elif [[ $parsing_engine == true ]]; then
     engine_extra_args+=("$arg")
+  elif [[ $arg == --engine || $arg == --engine=* ]]; then
+    qwen4_fail "--engine is managed by this runner. Pass engine flags after '--', e.g.: ${qwen4_usage_cmd:-${0##*/}} -- --kv int8"
   elif [[ $arg == --ctx=* ]]; then
     STRATA_CTX=${arg#*=}
   elif [[ $arg == --ctx ]]; then
