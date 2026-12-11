@@ -1,65 +1,107 @@
 # Native Linux (Strata)
 
-Build and run Inkling 2 Mini (Niko Strata `0.1.67`) or Qwen3.8 Swift
-(UnbiasedStrata) on a Radeon without Nix. Keep this backend if you need Qwen3.8
-or broader Inkling quant compatibility (such as `Swift-Inkling-2-Mini-Q4_1` or
-`Q4_K_M`). For the experimental `maya-ik2` PR #25 backend (faster on Unsloth
-`UD-Q4_K_M` / `UD-Q4_K_XL`), see [`native/maya/`](../maya/README.md).
+Build and run **Inkling 2 Mini** (Niko Strata `0.1.67`) or **Qwen3.8 Flash-Next**
+(UnbiasedStrata) on an AMD Radeon without Nix.
 
-## Dependencies
+Use this backend for Qwen3.8 or broader Inkling quant compatibility
+(`Swift-Inkling-2-Mini-Q4_1`, `Q4_K_M`, Unsloth `UD-*`). For the experimental
+`maya-ik2` PR #25 backend (faster on Unsloth `UD-Q4_K_M` / `UD-Q4_K_XL`), see
+[`native/maya/`](../maya/README.md).
 
-- x86-64 Linux with glibc, an AVX2 CPU, and a working `amdgpu` driver.
-- Bash, Git 2.29 or newer, GNU coreutils, grep, util-linux, jq, tar, and patch.
-- CMake 3.24 or newer, Ninja, and a C/C++20 toolchain.
-- ROCm HIP development tools and runtime.
-- For Qwen: hipBLAS development libraries and their rocBLAS dependencies,
-  plus a systemd user manager with cgroup v2 memory control. To make
-  packs, you'll also need Python 3 with venv and pip.
+All commands run from the `inferenix` checkout root (beside `flake.nix`).
+The scripts never install system packages or download model weights.
 
-## TL;DR: Build both models
+---
 
-From the checkout root, fetch the pinned sources and build. `build.sh` and
-`run.sh` automatically detect your primary supported AMD GPU (use `--gpu TARGET`
-or `INFERENIX_GPU` to override; see [GPU targets](USAGE.md#choose-a-gpu-target)):
+### 1. Install dependencies
+
+You need x86-64 Linux (glibc, AVX2 CPU, working `amdgpu` driver), Bash,
+Git >= 2.29, GNU coreutils, `grep`, `util-linux`, `jq`, `tar`, `patch`,
+CMake >= 3.24, Ninja, a C/C++20 toolchain, and ROCm HIP (`hipblas`/`rocblas` +
+Python 3 with `venv`/`pip` + a systemd user manager for Qwen3.8).
+
+On openSUSE:
+
+```bash
+sudo zypper refresh
+sudo zypper install \
+  git cmake ninja gcc-c++ jq patch \
+  hipcc rocm-hip-devel hipblas-devel rocblas-devel hipblaslt-devel \
+  python3 python3-pip
+```
+
+### 2. Fetch and build
+
+`build.sh` and `run.sh` automatically detect your primary supported AMD GPU
+(and clean the build directory before rebuilding). Pass `--gpu TARGET` only to
+override, or `--jobs N` to change build parallelism (default `4`):
 
 ```bash
 ./native/strata/fetch-sources.sh all
 ./native/strata/build.sh all
 ```
 
-To build just one, replace `all` with `inkling2mini` or `qwen38`. These steps
-don't need `.env` or model weights.
+To build just one model, replace `all` with `inkling2mini` or `qwen38`.
 
-Both builds default to four parallel jobs. Append `--jobs 8` for more
-parallelism or `--jobs 2` if the build slows down your desktop.
+### 3. Run Inkling 2 Mini
 
-## Run a model
-
-Pass your local GGUF directly with `--model`, or copy
-[`.env.template`](../../.env.template) to `.env` and set
-`INFERENIX_MODEL_INKLING2MINI`:
+Pass your local GGUF directly:
 
 ```bash
 ./native/strata/run.sh inkling2mini --model /path/to/inkling-2-mini.gguf
 ```
 
-With `.env` configured, omit `--model`:
+Or copy [`.env.template`](../../.env.template) to `.env`, set
+`INFERENIX_MODEL_INKLING2MINI`, and run `./native/strata/run.sh inkling2mini`.
+
+### 4. Prepare and run Qwen3.8
+
+Put both Qwen3.8 GGUF shards in the same directory with their original
+filenames, then create `.env` in the repository root (or copy
+[`.env.template`](../../.env.template)):
 
 ```bash
-./native/strata/run.sh inkling2mini
+INFERENIX_MODEL_QWEN38="models/Qwen3.8-Flash-Next-00001-of-00002.gguf"
+INFERENIX_PREPARED_DIR_QWEN38="$HOME/.local/share/unbiased-strata/qwen38"
+# Optional: INFERENIX_MTP_SOURCE_QWEN38="/path/to/draft-tensors"
+
+INFERENIX_CTX_QWEN38=8192
+INFERENIX_RAM_CAP_GIB_QWEN38=40
+INFERENIX_MEMORY_MAX_QWEN38=48G
+INFERENIX_VRAM_RESERVE_MIB_QWEN38=4096
 ```
 
-For Qwen3.8, set `INFERENIX_MODEL_QWEN38` and `INFERENIX_PREPARED_DIR_QWEN38` in
-`.env`, prepare the pack once, then serve:
+Create the Python environment and prepare the pack once:
 
 ```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install numpy regex pyyaml tqdm
 ./native/strata/prepare-qwen38.sh
+```
+
+Launch the server (foreground, or append `start` to detach):
+
+```bash
 ./native/strata/run.sh qwen38
 ```
 
-The server listens on `127.0.0.1:8080` by default. The scripts don't install
-dependencies or download model weights.
+Stop with Ctrl-C, or manage a background run with:
 
-- [Usage](USAGE.md): See [`.env` examples](USAGE.md#configure-local-models)
-  and learn how to [prepare and run Qwen](USAGE.md#build-and-run-qwen38-swift).
-- [Troubleshooting](TROUBLESHOOT.md): Fix build, GPU access, or service errors.
+```bash
+./native/strata/run.sh qwen38 status
+./native/strata/run.sh qwen38 logs
+./native/strata/run.sh qwen38 stop
+```
+
+### 5. Check readiness
+
+Both servers listen on `127.0.0.1:8080` by default:
+
+```bash
+curl --fail http://127.0.0.1:8080/health
+```
+
+---
+
+- [Usage](USAGE.md): GPU override details, `--env-file` profiles, MTP drafting, and pack options.
+- [Troubleshooting](TROUBLESHOOT.md): ROCm paths, `/dev/kfd` permissions, and systemd/cgroup memory limits.
