@@ -31,7 +31,7 @@ python3 -m venv .venv
 ## 2. Fetch and build
 
 `build.sh` auto-detects your GPU and always builds fresh. Use `--gpu TARGET` to
-override and `--jobs N` to change parallelism (default `4`):
+override and `--jobs N` to change parallelism (default: physical cores minus 1):
 
 ```bash
 ./native/maya/fetch-sources.sh

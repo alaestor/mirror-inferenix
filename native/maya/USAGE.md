@@ -36,7 +36,8 @@ packages or download model weights.
 - **GPU override:** Auto-detected by default (`gfx1100`, `gfx1201`); override
   with `--gpu TARGET` or `INFERENIX_GPU` / `INFERENIX_GPU_INKLING2MINI` (see
   [GPU targets](../README.md#gpu-targets)).
-- **Parallelism:** Pass `--jobs N` to change build parallelism (default `4`).
+- **Parallelism:** Pass `--jobs N` to change build parallelism (default: physical
+  CPU cores minus 1, minimum 1).
 - **Offline builds & pins:** `fetch-sources.sh` verifies pinned commits from
   [`pkgs/maya/sources.json`](../../pkgs/maya/sources.json) and applies the
   ordered patch series in [`pkgs/maya/patches/`](../../pkgs/maya/patches/).

@@ -6,9 +6,28 @@ scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 fixture="$scratch/inferenix test"
 mkdir -p "$fixture/native/maya" "$fixture/native/strata/dependency-check" "$scratch/bin" "$scratch/kfd-empty"
-cp "$here/../gpu.sh" "$fixture/native/"
+cp "$here/../cpu.sh" "$here/../gpu.sh" "$fixture/native/"
 cp "$here"/{common,sources,fetch-sources,build,run}.sh "$fixture/native/maya/"
 cp -r "$here/../../pkgs" "$here/../../nix" "$fixture/"
+
+make_cpu_topology() {
+  local root=$1 cores=$2 smt=${3:-2}
+  local c t cpu siblings
+  mkdir -p "$root"
+  for (( c = 0; c < cores; c++ )); do
+    siblings="$c"
+    for (( t = 1; t < smt; t++ )); do
+      siblings+=",$(( c + t * cores ))"
+    done
+    for (( t = 0; t < smt; t++ )); do
+      cpu=$(( c + t * cores ))
+      mkdir -p "$root/cpu$cpu/topology"
+      printf '%s\n' "$siblings" > "$root/cpu$cpu/topology/core_cpus_list"
+    done
+  done
+}
+make_cpu_topology "$scratch/cpu-8c16t" 8 2
+export INFERENIX_CPU_SYSFS_DIR="$scratch/cpu-8c16t"
 real_git=$(command -v git)
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_ALLOW_PROTOCOL=file
 export REAL_GIT="$real_git" REMOTES="$scratch/remotes" FETCH_CALLS="$scratch/fetch-calls"
@@ -218,7 +237,13 @@ make_kfd_node "$kfd_mi300" 0 0 0
 make_kfd_node "$kfd_mi300" 1 304 90402 206158430208
 run 0 env INFERENIX_KFD_NODES_DIR="$kfd_mi300" native/maya/build.sh
 says 'Auto-detected primary AMD GPU: gfx942'
+says 'Building maya-ik2 for gfx942 with up to 7 parallel jobs'
 [[ -e native/maya/.work/build/gfx942/maya/ready ]]
+run 0 native/maya/build.sh --help
+says 'default: physical cores - 1, currently 7'
+make_cpu_topology "$scratch/cpu-1c2t" 1 2
+run 0 env INFERENIX_CPU_SYSFS_DIR="$scratch/cpu-1c2t" INFERENIX_KFD_NODES_DIR="$kfd_mi300" native/maya/build.sh
+says 'Building maya-ik2 for gfx942 with up to 1 parallel jobs'
 
 # Unsupported GPU fails clearly before CMake runs.
 kfd_polaris="$scratch/kfd-polaris"
@@ -231,6 +256,10 @@ says "Detected primary AMD GPU 'gfx803', which is not supported by maya."
 # run.sh --help works with no GPU; missing build reports existing builds; --model works without .env.
 run 0 native/maya/run.sh --help
 says 'Usage: native/maya/run.sh'
+says 'SERVER_FLAGS'
+says '-- ENGINE_FLAGS'
+run 2 native/maya/run.sh --engine options
+says '--engine is managed by this runner'
 printf gguf > 'maya-test.gguf'
 run 1 native/maya/run.sh --model 'maya-test.gguf' --gpu=gfx1101
 says 'No completed Maya build for gfx1101. Run native/maya/build.sh --gpu gfx1101 (existing builds: gfx1201 gfx942).'

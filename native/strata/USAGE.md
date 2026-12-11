@@ -26,9 +26,10 @@ packages or download model weights.
   and `build.sh`.
 - **GPU override:** Auto-detected by default (`gfx1100`, `gfx1201`); override
   with `--gpu TARGET` or `INFERENIX_GPU` (see [GPU targets](../README.md#gpu-targets)).
-- **Parallelism:** Builds default to 4 parallel jobs. Override with `--jobs N`
-  (e.g. `./native/strata/build.sh qwen38 --jobs 8`, or `--jobs 2` to keep the
-  desktop responsive). Compilation-only; does not affect serving.
+- **Parallelism:** Builds default to physical CPU cores minus 1 (minimum 1).
+  Override with `--jobs N` (e.g. `./native/strata/build.sh qwen38 --jobs 8`, or
+  `--jobs 2` to keep the desktop responsive). Compilation-only; does not affect
+  serving.
 - **Clean rebuilds:** `fetch-sources.sh` verifies pinned Git commits and
   exports patched trees under `native/strata/.work/sources/`. `build.sh` cleans
   its build directory and compiles offline under `native/strata/.work/build/`.

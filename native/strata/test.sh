@@ -5,10 +5,34 @@ here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 fixture="$scratch/inferenix test"
-mkdir -p "$fixture/native/strata" "$scratch/bin" "$scratch/kfd-empty"
-cp "$here/../gpu.sh" "$fixture/native/"
+mkdir -p "$fixture/native/strata" "$scratch/bin" "$scratch/kfd-empty" "$scratch/cpu-empty"
+cp "$here/../cpu.sh" "$here/../gpu.sh" "$fixture/native/"
 cp "$here"/{common,sources,fetch-sources,build,prepare-qwen38,run}.sh "$fixture/native/strata/"
 cp -r "$here/../../pkgs" "$here/../../nix" "$fixture/"
+
+make_cpu_topology() {
+  local root=$1 cores=$2 smt=${3:-2} offline_cores=${4:-0}
+  local c t cpu siblings
+  mkdir -p "$root"
+  for (( c = 0; c < cores; c++ )); do
+    siblings="$c"
+    for (( t = 1; t < smt; t++ )); do
+      siblings+=",$(( c + t * cores ))"
+    done
+    for (( t = 0; t < smt; t++ )); do
+      cpu=$(( c + t * cores ))
+      mkdir -p "$root/cpu$cpu/topology"
+      printf '%s\n' "$siblings" > "$root/cpu$cpu/topology/core_cpus_list"
+      if (( c >= cores - offline_cores )); then
+        printf '0\n' > "$root/cpu$cpu/online"
+      else
+        printf '1\n' > "$root/cpu$cpu/online"
+      fi
+    done
+  done
+}
+make_cpu_topology "$scratch/cpu-8c16t" 8 2
+export INFERENIX_CPU_SYSFS_DIR="$scratch/cpu-8c16t"
 real_git=$(command -v git)
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_ALLOW_PROTOCOL=file
 export REAL_GIT="$real_git" REMOTES="$scratch/remotes" FETCH_CALLS="$scratch/fetch-calls"
@@ -228,8 +252,26 @@ make_kfd_node "$kfd_single" 0 0 0
 make_kfd_node "$kfd_single" 1 128 120001 17179869184
 run 8 env INFERENIX_KFD_NODES_DIR="$kfd_single" CONFIGURE_FAIL=1 native/strata/build.sh inkling2mini
 says 'Auto-detected primary AMD GPU: gfx1201'
-says 'Building inkling2mini for gfx1201 with up to 4 parallel jobs'
+says 'Building inkling2mini for gfx1201 with up to 7 parallel jobs'
 says 'configure-engine.log'
+
+# Physical core job defaults: single core clamps to 1, offline cores are excluded, lscpu fallback works, and --help shows current default.
+run 0 native/strata/build.sh --help
+says 'default: physical cores - 1, currently 7'
+make_cpu_topology "$scratch/cpu-1c2t" 1 2
+run 8 env INFERENIX_CPU_SYSFS_DIR="$scratch/cpu-1c2t" INFERENIX_KFD_NODES_DIR="$kfd_single" CONFIGURE_FAIL=1 native/strata/build.sh inkling2mini
+says 'Building inkling2mini for gfx1201 with up to 1 parallel jobs'
+make_cpu_topology "$scratch/cpu-8c-2off" 8 2 2
+run 8 env INFERENIX_CPU_SYSFS_DIR="$scratch/cpu-8c-2off" INFERENIX_KFD_NODES_DIR="$kfd_single" CONFIGURE_FAIL=1 native/strata/build.sh inkling2mini
+says 'Building inkling2mini for gfx1201 with up to 5 parallel jobs'
+cat > "$scratch/bin/lscpu" <<'MOCK'
+#!/usr/bin/env bash
+printf '# Socket,Core\n0,0\n0,1\n0,2\n0,3\n0,4\n0,5\n0,0\n0,1\n0,2\n0,3\n0,4\n0,5\n'
+MOCK
+chmod +x "$scratch/bin/lscpu"
+run 8 env INFERENIX_CPU_SYSFS_DIR="$scratch/cpu-empty" INFERENIX_KFD_NODES_DIR="$kfd_single" CONFIGURE_FAIL=1 native/strata/build.sh inkling2mini
+says 'Building inkling2mini for gfx1201 with up to 5 parallel jobs'
+rm -f "$scratch/bin/lscpu"
 if grep -Fq -- '-DSTRATA_HIP_CXX=' "$CALLS"; then exit 1; fi
 run 1 env INFERENIX_KFD_NODES_DIR="$kfd_single" INFERENIX_NATIVE_HIPCC="$scratch/missing-compiler" native/strata/build.sh inkling2mini
 says 'Fix the path or unset it for automatic discovery.'
@@ -305,8 +347,22 @@ says 'Auto-detected primary AMD GPU: gfx1201'
 rm -f "$scratch/bin/rocminfo"
 
 # run.sh --help works without a GPU; missing build reports existing builds; --model works without .env.
+run 0 native/strata/run.sh --help
+says 'native/strata/run.sh <model> --help'
 run 0 native/strata/run.sh qwen38 --help
+says 'Usage: native/strata/run.sh qwen38'
+says 'SERVER_FLAGS'
+says '-- ENGINE_FLAGS'
+silent_about 'frontend options'
 run 0 native/strata/run.sh inkling2mini --help
+says 'Usage: native/strata/run.sh inkling2mini'
+says 'SERVER_FLAGS'
+says '-- ENGINE_FLAGS'
+silent_about 'front-end options'
+run 0 native/strata/run.sh inkling2mini --model nonexistent.gguf --help
+says 'Usage: native/strata/run.sh inkling2mini'
+run 2 native/strata/run.sh inkling2mini --engine options
+says '--engine is managed by this runner'
 printf gguf > 'inkling-test.gguf'
 run 1 env INFERENIX_KFD_NODES_DIR="$kfd_single" native/strata/run.sh inkling2mini --model 'inkling-test.gguf'
 says 'No completed build for inkling2mini (gfx1201). Run native/strata/build.sh inkling2mini (existing builds: gfx1100).'

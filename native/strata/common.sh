@@ -5,6 +5,8 @@ work=$native_dir/.work
 
 native_fail() { printf 'inferenix: %s\n' "$*" >&2; return 1; }
 
+# shellcheck source=native/cpu.sh
+source "$repo/native/cpu.sh"
 # shellcheck source=native/gpu.sh
 source "$repo/native/gpu.sh"
 

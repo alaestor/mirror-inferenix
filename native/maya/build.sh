@@ -6,14 +6,16 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
 source "$native_dir/sources.sh"
 
 usage() {
-  cat <<'HELP'
+  local default_jobs
+  default_jobs=$(native_default_jobs)
+  cat <<HELP
 Usage: native/maya/build.sh [--gpu TARGET] [--jobs N]
   --gpu TARGET  AMD GPU architecture (default: auto-detect primary supported GPU)
-  --jobs N      Maximum parallel build jobs (default: 4)
+  --jobs N      Maximum parallel build jobs (default: physical cores - 1, currently $default_jobs)
 HELP
 }
 
-explicit_gpu='' jobs=4
+explicit_gpu='' jobs=''
 while (( $# )); do
   case $1 in
     --gpu)
@@ -41,6 +43,7 @@ while (( $# )); do
   esac
 done
 
+if [[ -z $jobs ]]; then jobs=$(native_default_jobs); fi
 [[ $jobs =~ ^[1-9][0-9]*$ ]] || native_fail 'Use a positive number for --jobs.'
 native_require cmake ninja jq sha256sum cat flock grep mkdir rm
 native_check_cmake

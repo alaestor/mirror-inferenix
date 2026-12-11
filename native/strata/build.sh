@@ -6,14 +6,16 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
 source "$native_dir/sources.sh"
 
 usage() {
-  cat <<'HELP'
+  local default_jobs
+  default_jobs=$(native_default_jobs)
+  cat <<HELP
 Usage: native/strata/build.sh {qwen38|inkling2mini|all} [--gpu TARGET] [--jobs N]
   --gpu TARGET  AMD GPU architecture (default: auto-detect primary supported GPU)
-  --jobs N      Maximum parallel build jobs (default: 4)
+  --jobs N      Maximum parallel build jobs (default: physical cores - 1, currently $default_jobs)
 HELP
 }
 
-model='' explicit_gpu='' jobs=4
+model='' explicit_gpu='' jobs=''
 while (( $# )); do
   case $1 in
     --gpu)
@@ -50,6 +52,7 @@ case $model in
   qwen38|inkling2mini|all) ;;
   *) native_fail "Unknown model: ${model:-<unset>}. Choose qwen38, inkling2mini, or all." ;;
 esac
+if [[ -z $jobs ]]; then jobs=$(native_default_jobs); fi
 [[ $jobs =~ ^[1-9][0-9]*$ ]] || native_fail 'Use a positive number for --jobs.'
 native_require cmake ninja jq sha256sum cat flock grep mkdir rm
 native_check_cmake

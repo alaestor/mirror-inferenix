@@ -57,7 +57,7 @@ GiB; VRAM reserve is in MiB.
 ### 3. Fetch, build, and prepare
 
 `build.sh` auto-detects your GPU and always builds fresh. Use `--gpu TARGET` to
-override and `--jobs N` to change parallelism (default `4`):
+override and `--jobs N` to change parallelism (default: physical cores minus 1):
 
 ```bash
 ./native/strata/fetch-sources.sh qwen38
