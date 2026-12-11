@@ -18,7 +18,7 @@ Native scripts auto-detect AMD GPUs.
 | Launcher | Backend | Local inputs |
 | --- | --- | --- |
 | `qwen4` | [Strata `q4_lite`](pkgs/strata/) + CPU `strata-vision` | Qwen4-35B-A3B GGUF shards, prepared pack, optional `mmproj` |
-| `qwen38` | [UnbiasedStrata](pkgs/strata-unbiased/) (`strata`) | Qwen3.8 Flash-Next GGUF shards, prepared pack, optional MTP / `mmproj` |
+| `qwen38` | [Strata `flash_next`](pkgs/strata/) + CPU `strata-vision` | Qwen3.8 Flash-Next GGUF shards, prepared pack, optional MTP / `mmproj` |
 | `qwen36` | [UnbiasedStrata](pkgs/strata-unbiased/) (`strata-poly`) | Qwen3.6-35B-A3B GGUF, optional `mmproj` |
 | `inkling2mini`, `inkling2mini-maya` | [Maya `maya-ik2` PR #25](pkgs/maya/) + CPU `maya-vision` *(default)* | Unsloth Inkling 2 Mini GGUF (`UD-Q4_K_M`, `UD-Q4_K_XL`), optional `mmproj` |
 | `inkling2mini-strata` | [Niko Strata `0.1.67`](pkgs/strata/) + UnbiasedStrata frontend *(fallback)* | Inkling 2 Mini GGUF (Unsloth `UD-*` and `Swift` quants) |

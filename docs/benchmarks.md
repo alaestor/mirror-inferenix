@@ -13,6 +13,7 @@ Validated local inference measurements on `apc` and `armatus` (recorded 2026-12-
 | `apc` | Swift-Qwen4-35B-A3B | Strata `q4_lite` `v0.2.29` (HIP) | `GSQ-RCO-IQ3_S`, in-file `Q4_K` MTP (`spec=3`, `min-p=0.5`, `SPEC_COST=1`), `prefill=8192`, `ctx=163840`, `kv=int8`, `vram_reserve=6144`, CPU vision | **116.3** | **2,537.7** (6.2K) / **3,075.3** (16K) | 21.1 / 40 GiB |
 | `apc` | Qwen4-35B-A3B | Strata `q4_lite` `v0.2.26` (HIP) | `UD-IQ4_XS`, `Q8_0` MTP on, `prefill=2048`, `ctx=163840`, `kv=int8`, `vram_reserve=6144`, CPU vision | **95.1** | 1,527.8 (4.5K) | 20.8 / 41 GiB |
 | `apc` | Inkling-2-Mini | `maya-ik2` PR #25 (HIP) | `UD-Q4_K_XL`, `kv=fp8`, `ctx=163840`, DSpark off | **101.1** | 2,445.2 (4.5K) | 20.3 / ~52 GiB |
+| `apc` | Swift-1.5 Qwen3.8-Flash-Next | Strata `flash_next` `v0.2.29` (HIP) | `GSQ-RCO-IQ3_S`, `Q2_0` MTP (`spec=4`, `SPEC_COST=1`, `Q6_PACKED=0`), `ctx=163840`, `kv=k8v4` (`20480` resident), `vram_reserve=5120`, `conv_cache=512`, CPU vision | **53.3–54.7** | **821.8** (6.2K) | 21.1 / 7.8 GiB |
 | `armatus` | Swift-Qwen4-35B-A3B | Strata `q4_lite` `v0.2.29` (CUDA `sm_61`) | `GSQ-RCO-IQ3_S`, in-file `Q4_K` MTP (`spec=3`, `min-p=0.5`, `SPEC_COST=1`), `prefill=4096`, `ctx=180224`, `kv=int8`, `vram_reserve=1024`, CPU vision | **54.1–55.0** | 342.8 (4.5K) | 14.8 / 42 GiB |
 | `armatus` | Qwen4-35B-A3B | Strata `q4_lite` (CUDA `sm_61`) | `UD-Q6_K_XL`, no MTP (`--spec 4`), `ctx=180224`, `kv=int8`, `vram_reserve=1024`, CPU vision | **32.3–38.2** | 404.6–411.3 (4.5K) | 15.3 / 26–30 GiB |
 | `armatus` | Qwen3.8-Flash-Next | UnbiasedStrata `0.1.45-poly.1` (CUDA `sm_61`) | `IQ3_XXS`, Q2_0 MTP on, `ctx=180224`, `kv=q4_0`, `vram_reserve=2048` | **19.8** | 229.7 (3.7K) | 14.7 / 19 GiB |
@@ -24,7 +25,7 @@ Validated local inference measurements on `apc` and `armatus` (recorded 2026-12-
 | `apc` | Ryzen 7 5800X3D (8C/16T), 62 GiB (18 GiB swap) | RX 7900 XTX 24 GiB (`gfx1100`, ~2.3 GiB desktop VRAM), PCIe 4.0 x16 | Linux 7.3.7, ROCm 7.2.3 |
 | `armatus` | Core i7-7820HQ (4C/8T), 62 GiB (0 swap) | Quadro P5000 16 GiB (`sm_61`, ~10 MiB idle VRAM), PCIe 3.0 x16 | Linux 6.18.66, NVIDIA 580.196.07, CUDA 12.8 |
 
-- **Strata `q4_lite` + `strata-vision`:** `Niko1221/Strata` pinned at `v0.2.29` (`3f72fa28`, [pkgs/strata/q4lite-source.json](../pkgs/strata/q4lite-source.json); prior `apc` runs measured on `v0.2.26` `119f81f2`). Built with `STRATA_Q6K_EXPERTS=ON` (and `STRATA_EXPERIMENTAL_SM60=ON` on `armatus`); `strata-vision` is CPU-only.
+- **Strata `q4_lite` / `flash_next` + `strata-vision`:** `Niko1221/Strata` pinned at `v0.2.29` (`3f72fa28`, [pkgs/strata/q4lite-source.json](../pkgs/strata/q4lite-source.json); prior `apc` Qwen4 runs measured on `v0.2.26` `119f81f2`). Built with `STRATA_Q6K_EXPERTS=ON` (and `STRATA_EXPERIMENTAL_SM60=ON` on `armatus`); `strata-vision` is CPU-only.
 - **Niko Strata `0.1.67` (`strata-inkling`):** `Niko1221/Strata` @ `d46f5f26` ([pkgs/strata/source.json](../pkgs/strata/source.json)), served via UnbiasedStrata's HTTP frontend.
 - **`maya-ik2` PR #25:** `alesha-pro/maya-inkling-mini` PR #25 @ `4c55368e` + `llama.cpp` @ `3cf03257` ([pkgs/maya/sources.json](../pkgs/maya/sources.json)), HIP `gfx1100`, `STRATA_HIP_IK2_SPIKE=ON`, `STRATA_PREFILL_MMQ=ON`, with `inkling2_loop` loader backport.
 - **UnbiasedStrata `0.1.45-poly.1`:** `robertkarl/UnbiasedStrata` @ `9f751922` + `robertkarl/llama.cpp` @ `db1f382b` ([pkgs/strata-unbiased/sources.json](../pkgs/strata-unbiased/sources.json)), `STRATA_DENSE_F32=1` on `sm_61`.
@@ -91,6 +92,25 @@ Measured with `ctx=163840`, `--kv int8`, `--ple-io direct`, `--vram-reserve-mib 
 - **Why `IQ3_S` + in-file `Q4_K` MTP shines on 24 GiB:** Packing `blk.40` natively in `Q4_K` takes only 497 MiB (vs 2.0 GiB for the `Q8_0` sidecar), keeping **99.8%** of routed experts VRAM-resident alongside `~2.8 GiB` free VRAM headroom. Pairing `--spec 3 --spec-min-p 0.5` with `STRATA_SPEC_COST=1` lifts decode from `102.7 → 111.9–116.3 tok/s`.
 - **Prefill chunk (`--prefill`):** Raising `INFERENIX_PREFILL_QWEN4` from `2048` to `4096` (+64%) and `8192` (**2.0×**) lifts 6.2K prefill from `1,273.9 → 2,537.7 tok/s` and 16K prefill to `3,075.3 tok/s` with no steady-state VRAM penalty. Note upstream cautions `--prefill 8192` can differ slightly in floating-point chunking order on very long prompts.
 
+## Swift-1.5 Qwen3.8-Flash-Next on `apc` (RX 7900 XTX 24 GiB, HIP)
+
+Measured with `Swift-Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S` (83.74 GB across 2 shards), existing `Q2_0` MTP pack (no re-packing required between `0.1.45` and `v0.2.29`), `ctx=163840`, and CPU-only BF16 vision (`0 VRAM`). Every arm recalled `AMBER-7741` (6,169 tok) and identified the RGBY vision quadrants except Arm 2b (see note below).
+
+| Arm / Engine | Key Settings | Cold / Warm Decode (`tok/s`) | MTP Accept | VRAM Slots (Hit / PCIe) | 6.2K Prefill (`tok/s`) | Sysfs VRAM / RAM Avail |
+| --- | --- | ---: | --- | --- | ---: | --- |
+| Baseline (`UnbiasedStrata 0.1.45-poly.1`) | `kv=q4_0`, `spec=4`, `ple=mmap`, `res=3072`, `ram_cap=48` | 41.8 / 39.1 | 51.4% / 49.5% | 6,212 (77.5% / +2.8%) | 535.7 | 21.20 GiB / 6.6 GiB |
+| Engine only (`Strata v0.2.29` / `0.1.77`) | Matched flags (`kv=q4_0`, `spec=4`, `ple=mmap`, `res=3072`) | 45.4 / 46.0 | 50.6% / 48.8% | — (79.6→81.3% / +0.7%) | 844.6 | 23.36 GiB (over cap) / 6.9 GiB |
+| `kv=int8` 32K + `SPEC_COST=1` (over cap) | `kv=int8`, `kv_res=32768`, `SPEC_COST=1`, `ple=direct`, `res=3072`, `ram_cap=44` | 55.2 / 54.2 | 72.4% / 71.6% | 7,622 (79.2→80.3% / +0.7%) | 917.2 | 23.30 GiB / 5.3 GiB (`earlyoom` on vision) |
+| **Winner (`Strata v0.2.29`, 21.1 GiB cap)** | **`res=5120`, `kv=k8v4`, `kv_res=20480`, `Q6_PACKED=0`, `SPEC_COST=1`, `spec=4`, `ple=direct`, `conv_cache=512`, `ram_cap=44`** | **54.7 / 53.3** (**+30.9% / +36.3%**) | **68.1% / 73.4%** | **6,922** (+710) (78.1→77.2% / +0.8%) | **821.8** (**+53.4%**) | **21.10 GiB** (2.89 free) / **7.8 GiB** |
+| A/B: `STRATA_Q6_PACKED=1` (default) | Same as winner with `Q6_PACKED=1` | 50.0 / 50.2 | 69.4% / 68.3% | 6,666 (77.4→79.1% / +0.7%) | 801.5 | 21.34 GiB / 7.4 GiB |
+| A/B: `--spec 5` | Same as winner with `--spec 5` | 49.8 / 49.7 | 64.5% / 67.5% | 6,921 (78.9→79.9% / +0.7%) | 820.4 | 21.13 GiB / 7.2 GiB |
+| A/B: `STRATA_SH_STREAM=1` | Same as winner + `SH_STREAM=1` | 46.9 / 49.2 | 74.1% / 71.7% | 6,922 (78.0→79.8% / +0.7%) | 841.5 | 21.08 GiB / 7.8 GiB |
+| A/B: `VERIFY_DEVICE_HITS=1 --pcie-frac 0` | Same as winner + `VERIFY_DEVICE_HITS=1`, `pcie_frac=0` | 51.8 / 50.1 | 74.6% / 73.9% | 6,917 (78.3→78.0% / 0%) | 811.6 | 21.10 GiB / 7.8 GiB |
+| A/B: `--mtp-q4 all` | `res=5120`, `kv=k8v4`, `kv_res=20480`, `mtp-q4=all`, `SPEC_COST=1` | 45.4 / 47.8 | 63.8% / 61.8% | 6,627 (77.0→78.3% / +1.7%) | 811.7 | 21.10 GiB / 6.1 GiB |
+
+- **Why the winner gains +36.3% warm decode & +53.4% prefill inside lower VRAM and higher free RAM:** `Strata v0.2.29` brings discrete RDNA 3 (`gfx1100`) WMMA/expert defaults and rewritten AVX2 CPU expert kernels; `STRATA_SPEC_COST=1` avoids the `T=5` verify latency cliff (`47 → 58 ms`) and lifts MTP acceptance from ~49% to ~70–73%; `--kv k8v4 --kv-resident 20480` upgrades K attention from `q4_0` to exact INT8 while keeping only 20K cells (~190 MiB) in VRAM; and `STRATA_Q6_PACKED=0` avoids duplicating ~710 MiB of packed Q6_K LM/draft heads, reclaiming +256 VRAM expert slots (`+6–9%` faster decode and `-240 MiB` sysfs VRAM).
+- **Memory & `earlyoom` safety:** Pairing `--vram-reserve-mib 5120` (accounting for ROCm's ~2 GiB allocator pool) with `--conversation-cache-mib 512` and `--resident-budget-gib 44` holds real sysfs VRAM at `21.10 GiB` (100 MiB below baseline) and keeps host `MemAvailable` at `7.8–8.1 GiB` (~15%), clear of `earlyoom -m10 -s10` (which killed the unbounded `kv=int8` 32K arm at 9.85% free RAM). `--kv-grow` is CUDA VMM-only and disables itself on HIP.
+
 ## Swift-1.5 Qwen3.8-Flash-Next on `armatus` (Quadro P5000 16 GiB, CUDA 12.8)
 
 Engine: UnbiasedStrata `0.1.45-poly.1` (`STRATA_DENSE_F32=1`, `kv=q4_0`, `pleIo=direct`, `ramCapGib=46`, `vramReserveMib=2048`, BF16 `mmproj`).
@@ -154,6 +174,7 @@ All arms returned `AMBER-7741` on the 5,094-token needle prompt. All `maya-ik2` 
 ## Not Tested
 
 - `apc` GPU temperature/power telemetry for the `v0.2.29` Swift runs, and `--prefill 8192` on `armatus`.
-- Deep context fill (64K–180K actual prompt tokens) latency and needle recall.
+- `strata-flash` (`v0.2.29`) on `armatus` (Quadro P5000 16 GiB, CUDA 12.8 `sm_61`).
+- Deep context fill (64K–180K actual prompt tokens) latency and needle recall, and multi-turn `qwen38` decode past the 20K VRAM-resident KV window.
 - Broad quality comparisons between `Swift IQ3_S`, `UD-IQ4_XS`, and `UD-Q6_K_XL` beyond the Rust, 6K/16K needle, and vision probes.
-- Alternative Qwen4 KV modes (`q4_0`, `k8v4`), `--kv-grow`, `--ple-io ram`, `maya-ik2` on `gfx1201`, or Inkling-2-Mini vision.
+- Alternative Qwen4 KV modes (`q4_0`, `k8v4`), `--kv-grow`, `--ple-io ram`, `maya-ik2` on `gfx1201`, Inkling-2-Mini vision, optional lossy `STRATA_ROUTE_PRIOR`, or optional `DFlash2` block drafting on `qwen38`.

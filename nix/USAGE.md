@@ -45,8 +45,9 @@ never downloads model weights, vision projectors, or draft tensors.
 Set `INFERENIX_MODEL_NAME_<FAMILY>` (or pass `--model-name` on the CLI, or
 `--alias` on `strata`-fronted runners) to control the model `id` returned by
 `/v1/models` and matched in incoming requests. `qwen4` defaults to
-`qwen4-35b-a3b`, `inkling2mini` defaults to `inkling-2-mini`, and `qwen36` /
-`qwen38` fall back to the GGUF file stem when unset.
+`qwen4-35b-a3b`, `qwen38` defaults to `qwen3.8-flash-next`, `inkling2mini`
+defaults to `inkling-2-mini`, and `qwen36` falls back to the GGUF file stem when
+unset.
 
 Treat advertised model IDs as wire identifiers rather than UI display labels:
 prefer lowercase ASCII slugs without spaces or colons (for example,
@@ -59,7 +60,7 @@ remain unambiguous without encoding hostnames.
 | Launcher | Default ctx | Default KV | Vision (`mmproj`) | Service / memory policy |
 | --- | ---: | --- | --- | --- |
 | `qwen4` | `180224` | `int8` | CPU `strata-vision` | User service (`48G` cap, 0 swap) |
-| `qwen38` | `8192` | `q4_0` | Built-in (`--vision`) | User service (`48G` cap, 0 swap) |
+| `qwen38` | `8192` | `k8v4` (`20480` resident) | CPU `strata-vision` | User service (`48G` cap, 0 swap) |
 | `qwen36` | `32768` | `q8_0` | Built-in | Direct foreground process |
 | `inkling2mini` (`-maya`) | `163840` | `fp8` | CPU `maya-vision` | Direct foreground process |
 | `inkling2mini-strata` | `4096` | `auto` | Unsupported | Direct foreground process |
