@@ -118,6 +118,7 @@ in
         assert hipUnit.serviceConfig.MemoryMax == "48G";
         assert hipUnit.serviceConfig.MemorySwapMax == "0";
         assert hipUnit.serviceConfig.LimitMEMLOCK == "infinity";
+        assert hipUnit.serviceConfig.RuntimeDirectory == "inferenix-qwen38";
         assert hipUnit.environment.STRATA_DENSE_F32 == "1";
         assert lib.hasInfix "--env-file ${envPathCheck}" execStartCheck;
         assert customUnit.wantedBy == [ "multi-user.target" ];

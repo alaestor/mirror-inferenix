@@ -2,6 +2,13 @@
 qwen38_warn() { printf 'qwen38: warning: %s\n' "$*" >&2; }
 qwen38_fail() { printf 'qwen38: %s\n' "$*" >&2; return 2; }
 
+qwen38_is_truthy() {
+  case ${1:-} in
+    1|true|TRUE|yes|YES|on|ON) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 qwen38_check_model() {
   if [[ -z $1 || ! -f $1 || ! -r $1 || ! -s $1 ]]; then
     qwen38_fail "Set INFERENIX_MODEL_QWEN38 or pass a readable, nonempty model GGUF. Got: ${1:-<unset>}"
@@ -9,6 +16,13 @@ qwen38_check_model() {
   fi
   if [[ $1 != *.gguf ]]; then
     qwen38_warn "Model path does not end in .gguf: $1. The backend will check its format."
+  fi
+}
+
+qwen38_check_mmproj() {
+  if [[ -n $1 && ( ! -f $1 || ! -r $1 || ! -s $1 ) ]]; then
+    qwen38_fail "Vision projector (mmproj) is not a readable, nonempty file: $1"
+    return
   fi
 }
 

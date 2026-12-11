@@ -9,8 +9,7 @@
     }:
     let
       rocm = pkgs.rocmPackages;
-      strata = config.packages.strata-unbiased;
-      inherit (strata) llamaSource;
+      strata = config.packages.strata-flash;
       packSource = strata.src;
       qwen38 = import ./launcher.nix { inherit pkgs strata; };
       inherit (qwen38) python;
@@ -36,17 +35,17 @@
       apps.qwen38 = {
         type = "app";
         program = "${qwen38Launcher}/bin/strata-qwen38";
-        meta.description = "Serve Qwen3.8 from local weights and prepared packs";
+        meta.description = "Serve Qwen3.8 via Strata flash_next from local weights and prepared packs";
       };
       legacyPackages.qwen38 = serveQwen38;
       checks.pack-validation =
         pkgs.runCommand "strata-pack-validation-tests"
           {
             nativeBuildInputs = [ python ];
-            STRATA_GGUF_PY = "${llamaSource}/gguf-py";
+            PYTHONPATH = "${packSource}/terminal";
           }
           ''
-            python -m unittest discover -s ${packSource}/tools -p test_iq_pack.py
+            python -m unittest discover -s ${packSource}/terminal/tools -p test_iq_pack.py
             touch "$out"
           '';
       checks.qwen38-runner =
@@ -74,7 +73,7 @@
           rocm.hipblas
           rocm.rocblas
         ];
-        STRATA_GGUF_PY = "${llamaSource}/gguf-py";
+        STRATA_GGUF_PY = "${packSource}/engine/third_party/strata-gguf-py";
       };
     };
 }

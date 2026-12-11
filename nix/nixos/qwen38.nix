@@ -6,8 +6,9 @@
 }:
 let
   cfg = config.services.inferenix.qwen38;
-  strata = pkgs.callPackage ../../pkgs/strata-unbiased (
+  strata = pkgs.callPackage ../../pkgs/strata/q4lite.nix (
     {
+      geometry = "flash_next";
       inherit (cfg) backend gpuArch experimentalSm60;
     }
     // lib.optionalAttrs (cfg.backend == "cuda") {
@@ -27,7 +28,7 @@ let
 in
 {
   options.services.inferenix.qwen38 = {
-    enable = lib.mkEnableOption "Qwen3.8 inference service (UnbiasedStrata)";
+    enable = lib.mkEnableOption "Qwen3.8 inference service (Niko1221 Strata flash_next)";
 
     autoStart = lib.mkOption {
       type = lib.types.bool;
@@ -198,6 +199,8 @@ in
         User = cfg.user;
         Group = cfg.group;
         SupplementaryGroups = cfg.supplementaryGroups;
+        RuntimeDirectory = cfg.unitName;
+        RuntimeDirectoryMode = "0700";
         ExecStart = lib.escapeShellArgs (
           [
             (lib.getExe cfg.package)

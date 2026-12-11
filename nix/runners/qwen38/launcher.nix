@@ -1,34 +1,44 @@
 { pkgs, strata }:
 let
-  inherit (strata) llamaSource;
-  packSource = strata.src;
+  strataSrc = strata.src;
+  vision = strata.vision;
   launcherCommon = ../launcher-common.sh;
   serviceCommon = ../service-launcher.sh;
   python = pkgs.python3.withPackages (ps: [
     ps.numpy
+    ps.jinja2
     ps.regex
     ps.pyyaml
     ps.tqdm
+    ps.requests
+    ps.pillow
+    ps.psutil
+    ps.zstandard
   ]);
-  # Keep the two full source trees out of the image's runtime closure.
-  packAssets = pkgs.runCommand "qwen38-pack-assets" { } ''
-    mkdir -p "$out"/{tools,data,gguf-py}
-    cp ${packSource}/tools/{_paths,gguf_reader,iq_pack,mtp_pack,mtp_rt,strata_tokenizer}.py "$out/tools/"
-    cp ${packSource}/data/{expert-profile,draft_vocab}.bin "$out/data/"
-    cp ${packSource}/LICENSE "$out/LICENSE.strata"
-    cp -r ${llamaSource}/gguf-py/{gguf,LICENSE} "$out/gguf-py/"
+  # Keep the C++/HIP/CUDA engine source tree out of the runtime closure.
+  runtimeAssets = pkgs.runCommand "qwen38-strata-assets" { } ''
+    mkdir -p "$out/terminal" "$out/engine/third_party"
+    cp -r ${strataSrc}/terminal/{serve,tools,strata_control,data} "$out/terminal/"
+    cp -r ${strataSrc}/engine/third_party/strata-gguf-py "$out/engine/third_party/strata-gguf-py"
+    cp ${strataSrc}/LICENSE "$out/LICENSE.strata"
   '';
+  strataPython = pkgs.writeShellApplication {
+    name = "strata-qwen38-python";
+    text = ''
+      export PYTHONPATH=${runtimeAssets}/terminal''${PYTHONPATH:+:$PYTHONPATH}
+      exec ${python}/bin/python3 "$@"
+    '';
+  };
   prepare = pkgs.writeShellApplication {
     name = "strata-prepare-qwen38";
     extraShellCheckFlags = [ "-x" ];
     runtimeInputs = [
-      python
       pkgs.coreutils
     ];
     text = ''
-      export STRATA_GGUF_PY=${packAssets}/gguf-py
-      qwen38_pack_tools=${packAssets}/tools
-      qwen38_pack_data=${packAssets}/data
+      qwen38_python=${strataPython}/bin/strata-qwen38-python
+      qwen38_pack_tools=${runtimeAssets}/terminal/tools
+      qwen38_pack_data=${runtimeAssets}/terminal/data
       source ${launcherCommon}
       source ${./qwen38-inputs.sh}
       ${builtins.readFile ./qwen38-prepare.sh}
@@ -71,11 +81,19 @@ let
               ''
           }
         }
-        qwen38_frontend=${strata}/bin/unbiased-strata
+        qwen38_engine=${strata}/bin/strata
+        qwen38_vision=${vision}/bin/strata-vision
+        qwen38_python=${strataPython}/bin/strata-qwen38-python
         ${builtins.readFile ./qwen38-serve.sh}
       '';
     };
 in
 {
-  inherit prepare mkServe python;
+  inherit
+    prepare
+    mkServe
+    python
+    strataPython
+    runtimeAssets
+    ;
 }

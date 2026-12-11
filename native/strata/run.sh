@@ -124,8 +124,8 @@ qwen38_run() {
 qwen38_serve() {
   # shellcheck source=nix/runners/qwen38/qwen38-inputs.sh
   source "$runners/qwen38/qwen38-inputs.sh"
-  # shellcheck source=nix/runners/qwen38/qwen38-serve.sh
-  source "$runners/qwen38/qwen38-serve.sh"
+  # shellcheck source=nix/runners/qwen38/qwen38-unbiased-serve.sh
+  source "$runners/qwen38/qwen38-unbiased-serve.sh"
 }
 
 if [[ ${1:-} == --help || ${1:-} == -h ]]; then qwen38_serve "$@"; exit 0; fi

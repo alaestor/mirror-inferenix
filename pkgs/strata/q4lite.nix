@@ -8,6 +8,7 @@
   cudaPackages ? null,
   autoAddDriverRunpath ? null,
   backend ? "hip",
+  geometry ? "q4_lite",
   gpuArch ? if backend == "cuda" then "89" else "gfx1100",
   experimentalSm60 ? false,
 }:
@@ -15,9 +16,15 @@ assert lib.assertOneOf "backend" backend [
   "hip"
   "cuda"
 ];
+assert lib.assertOneOf "geometry" geometry [
+  "q4_lite"
+  "flash_next"
+];
 let
   useHip = backend == "hip";
   useCuda = backend == "cuda";
+  isQ4Lite = geometry == "q4_lite";
+  geometrySlug = if isQ4Lite then "q4lite" else "flash";
   rocm = rocmPackages;
   effectiveStdenv = if useCuda then cudaPackages.backendStdenv else stdenv;
   pin = builtins.fromJSON (builtins.readFile ./q4lite-source.json);
@@ -70,7 +77,7 @@ let
   };
 in
 effectiveStdenv.mkDerivation {
-  pname = if useCuda then "strata-q4lite-cuda" else "strata-q4lite-hip";
+  pname = "strata-${geometrySlug}-${if useCuda then "cuda" else "hip"}";
   inherit (pin) version;
   inherit src;
   sourceRoot = "source/engine";
@@ -104,7 +111,7 @@ effectiveStdenv.mkDerivation {
     "-DSTRATA_NATIVE_EXPERTS=ON"
     "-DSTRATA_BUILD_TESTS=OFF"
     "-DSTRATA_PORTABLE=ON"
-    "-DSTRATA_GEOMETRY=q4_lite"
+    "-DSTRATA_GEOMETRY=${geometry}"
     "-DSTRATA_Q6K_EXPERTS=ON"
   ]
   ++ lib.optionals useHip [
@@ -134,7 +141,7 @@ effectiveStdenv.mkDerivation {
         install -Dm755 "$so" "$out/bin/$so"
       fi
     done
-    install -Dm644 ${src}/LICENSE "$out/share/licenses/strata-q4lite/LICENSE"
+    install -Dm644 ${src}/LICENSE "$out/share/licenses/strata-${geometrySlug}/LICENSE"
     runHook postInstall
   '';
 
@@ -143,9 +150,9 @@ effectiveStdenv.mkDerivation {
   };
 
   meta = {
-    description = "Niko1221's Strata q4_lite (Qwen4-35B-A3B) ${
-      if useCuda then "CUDA" else "HIP"
-    } engine";
+    description = "Niko1221's Strata ${
+      if isQ4Lite then "q4_lite (Qwen4-35B-A3B)" else "flash_next (Qwen3.8-Flash-Next)"
+    } ${if useCuda then "CUDA" else "HIP"} engine";
     license = lib.licenses.mit;
     platforms = [ "x86_64-linux" ];
     mainProgram = "strata";

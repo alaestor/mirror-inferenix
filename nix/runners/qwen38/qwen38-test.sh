@@ -8,10 +8,11 @@ packaged_prepare=$5
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 cd "$work"
-mkdir 'config data' tools data raw
+mkdir 'config data' tools data raw runtime
 export INFERENIX_ENV_FILE="$PWD/config data/empty"
 touch "$INFERENIX_ENV_FILE"
 printf 'weight data' > 'model shard.gguf'
+printf 'vision data' > 'vision data.gguf'
 printf 'manifest without pinned hash' > raw/mtp-manifest.json
 printf 'profile' > data/expert-profile.bin
 printf 'vocab' > data/draft_vocab.bin
@@ -27,11 +28,12 @@ run_prepare() (
     case $tool in
       tools/iq_pack.py)
         [[ $in == 'model shard.gguf' ]]
-        mkdir "$out"
+        mkdir -p "$out/tokenizer"
         printf data > "$out/dense.bin"
         if [[ ${FAIL_PACK:-} ]]; then return 42; fi
         printf data > "$out/index.txt"
         printf data > "$out/native_experts.txt"
+        printf data > "$out/tokenizer/vocab.json"
         if [[ ${RACE_PACK:-} ]]; then
           local staging=${out%/*}
           mkdir "${staging%/*}/pack"
@@ -56,9 +58,12 @@ run_prepare() (
   source "$prepare"
 )
 run_serve() (
+  export RUNTIME_DIRECTORY="$work/runtime"
   source "$common"
   source "$inputs"
-  qwen38_frontend=mock-frontend
+  qwen38_engine=/fake/strata
+  qwen38_vision=/fake/strata-vision
+  qwen38_python=/fake/python
   qwen38_run() { printf '%s\n' "$@"; }
   set -- "$@"
   source "$serve"
@@ -122,41 +127,97 @@ expect_failure run_serve 'model shard.gguf' 'prepared data/pack'
 grep -F 'is the pack/ directory itself' stderr
 grep -F '(prepared data)' stderr
 
+cfg="$work/runtime/inferenix-qwen38-8080.json"
+
 # An existing but incomplete pack directory still warns and proceeds so newer pack layouts are not blocked.
 mkdir -p incomplete/pack
 run_serve 'model shard.gguf' incomplete > stdout 2> stderr
-grep -Fx -- '--spec' stdout
-grep -Fx '4' stdout
-if grep -Fxq -- '--mtp' stdout; then exit 1; fi
+grep -Fx '/fake/python' stdout
+grep -Fx -- '--offline' stdout
+jq -e '.args | index("--spec") as $i | $i != null and .[$i + 1] == "4"' "$cfg" >/dev/null
+jq -e '.args | index("--mtp") == null' "$cfg" >/dev/null
 grep -F 'Serving without MTP' stderr
-run_serve 'model shard.gguf' incomplete --mmproj 'vision data.gguf' -- --spec 2 > stdout 2> stderr
-grep -Fx 'mock-frontend' stdout
-grep -Fx 'model shard.gguf' stdout
-grep -Fx 'incomplete/pack' stdout
-grep -Fx 'vision data.gguf' stdout
-grep -Fx -- '--vision' stdout
-if grep -Fxq -- '--mtp' stdout; then exit 1; fi
+
+# CPU vision + extra engine args after --.
+run_serve 'model shard.gguf' incomplete --mmproj 'vision data.gguf' --image-max-tokens 512 -- --spec 2 > stdout 2> stderr
+[[ $(jq -r '.exe' "$cfg") == /fake/strata ]]
+[[ $(jq -r '.vision.exe' "$cfg") == /fake/strata-vision ]]
+[[ $(jq -r '.vision.gpu' "$cfg") == false ]]
+[[ $(jq -r '.vision.mmproj' "$cfg") == 'vision data.gguf' ]]
+[[ $(jq -r '.vision.model' "$cfg") == 'model shard.gguf' ]]
+[[ $(jq -r '.vision.max_tokens' "$cfg") == 512 ]]
+jq -e '.args | index("model shard.gguf") != null' "$cfg" >/dev/null
+jq -e '.args | index("incomplete/pack") != null' "$cfg" >/dev/null
+jq -e '.args | index("--vision") != null' "$cfg" >/dev/null
+jq -e '.args[-2:] == ["--spec", "2"]' "$cfg" >/dev/null
+jq -e '.args | index("--mtp") == null' "$cfg" >/dev/null
 grep -F 'Trying the supplied pack anyway' stderr
 grep -F 'Serving without MTP' stderr
+
+# Negative test: unreadable mmproj fails clearly.
+expect_failure run_serve 'model shard.gguf' 'prepared data' --mmproj nonexistent.gguf
+grep -F 'Vision projector (mmproj) is not a readable, nonempty file' stderr
+
+# Default Arm 3b validated settings on a complete pack with MTP.
 run_serve 'model shard.gguf' 'prepared data' > stdout 2> stderr
-grep -Fx 'prepared data/mtp' stdout
-grep -Fx 'mmap' stdout
+[[ $(jq -r '.model_name' "$cfg") == qwen3.8-flash-next ]]
+jq -e '.args | index("prepared data/mtp") != null' "$cfg" >/dev/null
+jq -e '.args | index("--kv") as $i | $i != null and .[$i + 1] == "k8v4"' "$cfg" >/dev/null
+jq -e '.args | index("--kv-resident") as $i | $i != null and .[$i + 1] == "20480"' "$cfg" >/dev/null
+jq -e '.args | index("--ple-io") as $i | $i != null and .[$i + 1] == "direct"' "$cfg" >/dev/null
+jq -e '.args | index("--vram-reserve-mib") as $i | $i != null and .[$i + 1] == "5120"' "$cfg" >/dev/null
+jq -e '.args | index("--conversation-cache-mib") as $i | $i != null and .[$i + 1] == "512"' "$cfg" >/dev/null
+jq -e '.env == { STRATA_NO_ARENA_THP: "1", STRATA_Q6_PACKED: "0", STRATA_SPEC_COST: "1" }' "$cfg" >/dev/null
+jq -e 'has("vision") | not' "$cfg" >/dev/null
+jq -e 'has("allowed_hosts") | not' "$cfg" >/dev/null
 [[ ! -s stderr ]]
 
-# Optional PLE I/O mode resolves through INFERENIX_PLE_IO_QWEN38 and keeps mmap as default.
-INFERENIX_PLE_IO_QWEN38=direct run_serve 'model shard.gguf' 'prepared data' > stdout 2> stderr
-grep -Fx 'direct' stdout
+# Tuning overrides: PLE I/O, KV streaming off (=0), Q6_PACKED=1, SPEC_COST=0, USE_MTP=0, conversation cache off.
+INFERENIX_PLE_IO_QWEN38=mmap \
+INFERENIX_KV_QWEN38=int8 \
+INFERENIX_KV_RESIDENT_QWEN38=0 \
+INFERENIX_CONVERSATION_CACHE_MIB_QWEN38=0 \
+INFERENIX_Q6_PACKED_QWEN38=1 \
+INFERENIX_SPEC_COST_QWEN38=0 \
+INFERENIX_USE_MTP_QWEN38=0 \
+INFERENIX_SPEC_MIN_P_QWEN38=0.5 \
+  run_serve 'model shard.gguf' 'prepared data' > stdout 2> stderr
+jq -e '.args | index("--ple-io") as $i | $i != null and .[$i + 1] == "mmap"' "$cfg" >/dev/null
+jq -e '.args | index("--kv") as $i | $i != null and .[$i + 1] == "int8"' "$cfg" >/dev/null
+jq -e '.args | index("--kv-resident") == null' "$cfg" >/dev/null
+jq -e '.args | index("--conversation-cache-mib") == null' "$cfg" >/dev/null
+jq -e '.args | index("--mtp") == null' "$cfg" >/dev/null
+jq -e '.args | index("--spec-min-p") == null' "$cfg" >/dev/null
+jq -e '.env == { STRATA_NO_ARENA_THP: "1", STRATA_Q6_PACKED: "1" }' "$cfg" >/dev/null
 [[ ! -s stderr ]]
 
-# Optional model name resolves through INFERENIX_MODEL_NAME_QWEN38 and yields to CLI override.
-INFERENIX_MODEL_NAME_QWEN38=qwen3.8-fn-iq3xxs run_serve 'model shard.gguf' 'prepared data' > stdout 2> stderr
-grep -Fx -- '--alias' stdout
-grep -Fx 'qwen3.8-fn-iq3xxs' stdout
+# SPEC_MIN_P passes through when MTP is enabled.
+INFERENIX_SPEC_MIN_P_QWEN38=0.5 run_serve 'model shard.gguf' 'prepared data' > stdout 2> stderr
+jq -e '.args | index("--spec-min-p") as $i | $i != null and .[$i + 1] == "0.5"' "$cfg" >/dev/null
 [[ ! -s stderr ]]
-INFERENIX_MODEL_NAME_QWEN38=qwen3.8-fn-iq3xxs run_serve 'model shard.gguf' 'prepared data' --model-name qwen3.8-cli > stdout 2> stderr
-grep -Fx 'qwen3.8-cli' stdout
-if grep -Fxq 'qwen3.8-fn-iq3xxs' stdout; then exit 1; fi
+
+# Optional model name resolves through INFERENIX_MODEL_NAME_QWEN38 and yields to CLI overrides.
+INFERENIX_MODEL_NAME_QWEN38=qwen3.8-fn-iq3s run_serve 'model shard.gguf' 'prepared data' > stdout 2> stderr
+[[ $(jq -r '.model_name' "$cfg") == qwen3.8-fn-iq3s ]]
 [[ ! -s stderr ]]
+INFERENIX_MODEL_NAME_QWEN38=qwen3.8-fn-iq3s run_serve 'model shard.gguf' 'prepared data' --model-name qwen3.8-cli > stdout 2> stderr
+[[ $(jq -r '.model_name' "$cfg") == qwen3.8-cli ]]
+[[ ! -s stderr ]]
+INFERENIX_MODEL_NAME_QWEN38=qwen3.8-fn-iq3s run_serve 'model shard.gguf' 'prepared data' --alias=qwen3.8-alias > stdout 2> stderr
+[[ $(jq -r '.model_name' "$cfg") == qwen3.8-alias ]]
+[[ ! -s stderr ]]
+expect_failure run_serve 'model shard.gguf' 'prepared data' --model-name
+
+# Allowed hosts split on commas and yield to family override and CLI --allowed-hosts.
+INFERENIX_ALLOWED_HOSTS=' apc.tailnet.0x04.cc , , armatus.tailnet.0x04.cc ' \
+  run_serve 'model shard.gguf' 'prepared data' > stdout 2> stderr
+jq -e '.allowed_hosts == ["apc.tailnet.0x04.cc", "armatus.tailnet.0x04.cc"]' "$cfg" >/dev/null
+INFERENIX_ALLOWED_HOSTS=apc.tailnet.0x04.cc INFERENIX_ALLOWED_HOSTS_QWEN38=q38.tailnet.0x04.cc \
+  run_serve 'model shard.gguf' 'prepared data' > stdout 2> stderr
+jq -e '.allowed_hosts == ["q38.tailnet.0x04.cc"]' "$cfg" >/dev/null
+run_serve 'model shard.gguf' 'prepared data' --allowed-hosts=cli.example.com > stdout 2> stderr
+jq -e '.allowed_hosts == ["cli.example.com"]' "$cfg" >/dev/null
+expect_failure run_serve 'model shard.gguf' 'prepared data' --allowed-hosts
 
 # Optional provenance is advisory, including for a renamed or replaced model.
 printf '{"source_shards":[{"name":"model shard.gguf","size":1}]}' > 'prepared data/pack/conversions.json'
@@ -165,4 +226,4 @@ grep -F 'Shard size differs from the pack record' stderr
 printf '{"source_shards":[{"name":"some other model.gguf","size":1}]}' > 'prepared data/pack/conversions.json'
 run_serve 'model shard.gguf' 'prepared data' > stdout 2> stderr
 grep -F 'Pack was prepared for some other model.gguf' stderr
-grep -Fx 'mock-frontend' stdout
+grep -Fx '/fake/python' stdout
