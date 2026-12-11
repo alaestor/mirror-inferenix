@@ -67,12 +67,6 @@ native_rocm_cmake_env
 
 build_one() {
   local target_model=$1
-  local build="$work/build/$gpu/$target_model"
-  mkdir -p -- "$build"
-  exec 9>"$build/build.lock"
-  flock -n 9 || native_fail "Another build for $target_model on $gpu is running."
-  printf 'Building %s for %s with up to %s parallel jobs\n' "$target_model" "$gpu" "$jobs"
-
   local hip_flags=() hip_cxx
   if [[ $target_model == inkling2mini ]]; then
     if [[ -n ${INFERENIX_NATIVE_HIPCC:-} ]]; then
@@ -87,6 +81,15 @@ build_one() {
   elif [[ -n $rocm_root ]]; then
     hip_flags+=("-DCMAKE_HIP_COMPILER_ROCM_ROOT=$rocm_root")
   fi
+
+  local build="$work/build/$gpu/$target_model"
+  mkdir -p -- "$work/build/$gpu"
+  exec 9>"$work/build/$gpu/$target_model.lock"
+  flock -n 9 || native_fail "Another build for $target_model on $gpu is running."
+  # Start from a clean build directory so stale CMake caches or objects never linger.
+  rm -rf -- "$build"
+  mkdir -p -- "$build"
+  printf 'Building %s for %s with up to %s parallel jobs\n' "$target_model" "$gpu" "$jobs"
 
   local log="$build/dependencies.log"
   if ! {

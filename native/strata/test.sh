@@ -173,8 +173,11 @@ grep -Fq -- '--parallel 2 --target unbiased-strata strata strata-device native_e
 [[ -e $build/ready ]]
 
 # A failed probe is advisory. The real build may work with this toolchain.
+# Rebuilding also cleans stale files from the build directory first.
+touch "$build/stale-artifact"
 export PROBE_FAIL=1
 run 0 native/strata/build.sh qwen38 --gpu gfx1201
+[[ ! -e $build/stale-artifact ]]
 says 'Trying the build anyway.'
 says 'missing hipBLAS development package'
 silent_about 'Raw CMake diagnostic'

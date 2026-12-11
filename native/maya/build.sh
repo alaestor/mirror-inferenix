@@ -56,9 +56,12 @@ fi
 native_rocm_cmake_env
 
 build="$work/build/$gpu/maya"
-mkdir -p -- "$build"
-exec 9>"$build/build.lock"
+mkdir -p -- "$work/build/$gpu"
+exec 9>"$work/build/$gpu/maya.lock"
 flock -n 9 || native_fail "Another Maya build on $gpu is running."
+# Start from a clean build directory so stale CMake caches or objects never linger.
+rm -rf -- "$build"
+mkdir -p -- "$build"
 printf 'Building maya-ik2 for %s with up to %s parallel jobs\n' "$gpu" "$jobs"
 
 hip_flags=()

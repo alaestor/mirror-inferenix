@@ -161,9 +161,11 @@ grep -Fq -- '--parallel 2 --target maya-vision' "$CALLS"
 [[ -e $build/ready ]]
 grep -Fxq "$maya_src" "$build/ready"
 
-# A failed probe is advisory.
+# A failed probe is advisory, and rebuilding cleans stale files from the build directory first.
+touch "$build/stale-artifact"
 export PROBE_FAIL=1
 run 0 native/maya/build.sh --gpu gfx1100
+[[ ! -e $build/stale-artifact ]]
 says 'Trying the build anyway.'
 says 'missing hipBLAS development package'
 silent_about 'Raw CMake diagnostic'
