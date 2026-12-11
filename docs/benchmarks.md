@@ -16,7 +16,7 @@ Validated local inference measurements on `apc` and `armatus` (recorded 2026-12-
 | `apc` | Swift-1.5 Qwen3.8-Flash-Next | Strata `flash_next` `v0.2.29` (HIP) | `GSQ-RCO-IQ3_S`, `Q2_0` MTP (`spec=4`, `SPEC_COST=1`, `Q6_PACKED=0`), `ctx=163840`, `kv=k8v4` (`20480` resident), `vram_reserve=5120`, `conv_cache=512`, CPU vision | **53.3–54.7** | **821.8** (6.2K) | 21.1 / 7.8 GiB |
 | `armatus` | Swift-Qwen4-35B-A3B | Strata `q4_lite` `v0.2.29` (CUDA `sm_61`) | `GSQ-RCO-IQ3_S`, in-file `Q4_K` MTP (`spec=3`, `min-p=0.5`, `SPEC_COST=1`), `prefill=4096`, `ctx=180224`, `kv=int8`, `vram_reserve=1024`, CPU vision | **54.1–55.0** | 342.8 (4.5K) | 14.8 / 42 GiB |
 | `armatus` | Qwen4-35B-A3B | Strata `q4_lite` (CUDA `sm_61`) | `UD-Q6_K_XL`, no MTP (`--spec 4`), `ctx=180224`, `kv=int8`, `vram_reserve=1024`, CPU vision | **32.3–38.2** | 404.6–411.3 (4.5K) | 15.3 / 26–30 GiB |
-| `armatus` | Qwen3.8-Flash-Next | UnbiasedStrata `0.1.45-poly.1` (CUDA `sm_61`) | `IQ3_XXS`, Q2_0 MTP on, `ctx=180224`, `kv=q4_0`, `vram_reserve=2048` | **19.8** | 229.7 (3.7K) | 14.7 / 19 GiB |
+| `armatus` | Swift-1.5 Qwen3.8-Flash-Next | Strata `flash_next` `v0.2.29` (CUDA `sm_61`) | `GSQ-RCO-IQ3_S`, `Q2_0` MTP (`spec=4`, `SPEC_COST=1`, `Q6_PACKED=0`, `ADAPT_MID=0`, `DENSE_F32=1`), `ctx=180224`, `kv=k8v4` (`20480` resident), `vram_reserve=1024`, `conv_cache=512`, CPU vision | **20.5–20.8** | 233.1 (6.2K) | 15.1–15.5 / 11.0 GiB |
 
 ## Hosts & Engine Pins
 
@@ -113,7 +113,26 @@ Measured with `Swift-Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S` (83.74 GB across 2 shards
 
 ## Swift-1.5 Qwen3.8-Flash-Next on `armatus` (Quadro P5000 16 GiB, CUDA 12.8)
 
-Engine: UnbiasedStrata `0.1.45-poly.1` (`STRATA_DENSE_F32=1`, `kv=q4_0`, `pleIo=direct`, `ramCapGib=46`, `vramReserveMib=2048`, BF16 `mmproj`).
+### Strata `flash_next` `v0.2.29` (`IQ3_S` + `Q2_0` MTP, `ctx=180224`)
+
+Measured on `Swift-Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S` + existing `Q2_0` MTP pack with `STRATA_DENSE_F32=1`, `--ple-io direct`, `--resident-budget-gib 44`, `--conversation-cache-mib 512`, and CPU `strata-vision` (`4` threads, `0 VRAM`). Every arm recalled `AMBER-7741` (6,169 tok) and passed RGBY vision (`3.96–4.38 s`, matching GPU vision's `4.34 s`); GPU thermals stayed at `47–60 °C` (`35–42 W`).
+
+| Arm / Engine | Key Settings | Cold / Warm Decode (`tok/s`) | MTP Accept | VRAM Slots (Hit / PCIe) | 6.2K Prefill (`tok/s`) | VRAM / RAM Avail |
+| --- | --- | ---: | --- | --- | ---: | --- |
+| Baseline (`UnbiasedStrata 0.1.45-poly.1`) | `kv=q4_0`, `res=2048`, `ram_cap=46`, GPU vision, `ROUTE_TAIL_SKIP=7` (default, lossy) | 19.7 / 19.9 | 48.6% / 50.4% | 3,629 (77.8→77.4% / +8.2%) | **249.2** | 14.3–14.7 GiB / 11.9 GiB |
+| `Strata v0.2.29` (`kv_res=20480`, default adapt) | `kv=k8v4`, `kv_res=20480`, `res=1024`, `Q6=0`, `SPEC_COST=1`, `spec=4` | 17.9 / 19.0 | 72.5% / 73.6% | **4,531** (82.9→84.2% / +13.4%) | 233.9 | 15.1–15.5 GiB / 10.7 GiB |
+| `Strata v0.2.29` (full VRAM `k8v4`, `SPEC_COST=1`) | `kv=k8v4` (`--kv-grow` declined), `res=1024`, `Q6=0`, `SPEC_COST=1`, `spec=4` | 19.5 / 19.6 | 77.4% / 82.6% | 3,674 (74.2→75.1% / +20.4%) | 234.3 | 15.1–15.5 GiB / 11.3 GiB |
+| `Strata v0.2.29` (full VRAM `k8v4`, `SPEC_COST=0`) | Same as above with `STRATA_SPEC_COST=0` | 16.9 / 17.4 | 50.1% / 52.0% | 3,674 (75.2→76.7% / +18.7%) | 234.7 | 15.1–15.5 GiB / 11.4 GiB |
+| **Winner (`Strata v0.2.29`, exact)** | **`kv=k8v4`, `kv_res=20480`, `res=1024`, `Q6=0`, `SPEC_COST=1`, `ADAPT_MID=0`, `spec=4`** | **20.5 / 20.8** | **82.5% / 81.0%** | **4,531** (+902) (76.2→78.5% / +17.9%) | 233.1 | 15.1–15.5 GiB / 11.0 GiB |
+| A/B: `--spec 3 --spec-min-p 0.5` | Same as winner with `spec=3`, `spec-min-p=0.5` | 20.1 / 19.5 | 81.7% / 78.1% | 4,531 (79.8→80.5% / +18.0%) | 232.9 | 15.1–15.5 GiB / 11.0 GiB |
+
+- **Exactness vs `UnbiasedStrata 0.1.45-poly.1`:** `UnbiasedStrata` silently enabled `STRATA_ROUTE_TAIL_SKIP=7` on CUDA (skipping `176,808` missed experts across the 4 probes—upstream `docs/NVFP4.md` measures `KLD 0.118`, larger than dropping a full quant tier, which is why Strata disabled it by default in `0.1.63+`). The `v0.2.29` winner beats `UnbiasedStrata` (`20.5–20.8` vs `19.7–19.9 tok/s`) while computing **100% of routed experts**, upgrading KV from `q4_0` to `k8v4`, adding `+902` VRAM expert slots, and moving vision to CPU (`0 VRAM`, `4.38 s` vs `4.34 s` GPU).
+- **Two key Pascal + PCIe 3.0 x16 levers:**
+  - `STRATA_SPEC_COST=1` lifts decode **+12.6% to +15.4%** (`16.9/17.4 → 19.5/19.6 tok/s`) by cutting wasted routed experts on rejected drafts (`756 → 533` routed/tok).
+  - `STRATA_ADAPT_MID=0` lifts the `4,531`-slot (`18.4%` coverage) arm **+9.5% to +14.5%** (`17.9/19.0 → 20.5/20.8 tok/s`): Strata's `#4870` mid-coverage heuristic (`every 2, 192 swaps` above 15% coverage) is off on HIP but on for CUDA, and tripled VRAM↔RAM swap churn (`26.7k` vs `12.8k`) over PCIe 3.0 x16.
+- **`--kv-grow`:** Mutually exclusive with `--resident-experts` in `v0.2.29` (`generate.cpp`), so it falls back to full VRAM KV.
+
+### Prior UnbiasedStrata `0.1.45-poly.1` Quant Comparison (`STRATA_DENSE_F32=1`, `kv=q4_0`)
 
 - **Initial validation (`ctx=32768`, `IQ3_XXS` + Q2_0 MTP):** 51.8 s cold load, 14.7 GiB VRAM, 41 GiB RAM (0 SSD spills); 74-tok prompt → **25.5 tok/s** decode (71% MTP); 3,718-tok prompt → **229.7 tok/s** prefill, **20.7 tok/s** decode.
 
@@ -174,7 +193,7 @@ All arms returned `AMBER-7741` on the 5,094-token needle prompt. All `maya-ik2` 
 ## Not Tested
 
 - `apc` GPU temperature/power telemetry for the `v0.2.29` Swift runs, and `--prefill 8192` on `armatus`.
-- `strata-flash` (`v0.2.29`) on `armatus` (Quadro P5000 16 GiB, CUDA 12.8 `sm_61`).
+- `STRATA_DENSE_F32=0`, `STRATA_Q6_PACKED=1`, and optional lossy `STRATA_ROUTE_TAIL_SKIP=7` for `strata-flash` `v0.2.29` on `armatus`.
 - Deep context fill (64K–180K actual prompt tokens) latency and needle recall, and multi-turn `qwen38` decode past the 20K VRAM-resident KV window.
 - Broad quality comparisons between `Swift IQ3_S`, `UD-IQ4_XS`, and `UD-Q6_K_XL` beyond the Rust, 6K/16K needle, and vision probes.
 - Alternative Qwen4 KV modes (`q4_0`, `k8v4`), `--kv-grow`, `--ple-io ram`, `maya-ik2` on `gfx1201`, Inkling-2-Mini vision, optional lossy `STRATA_ROUTE_PRIOR`, or optional `DFlash2` block drafting on `qwen38`.

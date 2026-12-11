@@ -23,7 +23,7 @@ checksums, see [`docs/benchmarks.md`](benchmarks.md).
 | Qwen4-35B-A3B | `UD-Q6_K_XL` | `qwen4` | `armatus` (Quadro P5000 16 GiB, CUDA) | **32.3–38.2 tok/s** | 405–411 (4.5K) | [Qwen4 on `armatus`](benchmarks.md#qwen4-35b-a3b-on-armatus-quadro-p5000-16-gib-cuda-128) |
 | Inkling-2-Mini | `UD-Q4_K_M` / `UD-Q4_K_XL` | `inkling2mini` (`maya-ik2`) | `apc` (RX 7900 XTX 24 GiB, HIP) | **101.1–105.6 tok/s** | **2,445** (`fp8`) / **4,179** (`fp16`) | [Inkling-2-Mini on `apc`](benchmarks.md#inkling-2-mini-on-apc-rx-7900-xtx-24-gib-hip) |
 | Swift-1.5 Qwen3.8-Flash-Next | `GSQ-RCO-IQ3_S` | `qwen38` (`strata-flash`) | `apc` (RX 7900 XTX 24 GiB, HIP) | **53.3–54.7 tok/s** | **822** (6.2K) | [Qwen3.8 on `apc`](benchmarks.md#swift-15-qwen38-flash-next-on-apc-rx-7900-xtx-24-gib-hip) |
-| Swift-1.5 Qwen3.8-Flash-Next | `GSQ-RCO-IQ3_XXS` | `qwen38` | `armatus` (Quadro P5000 16 GiB, CUDA) | **19.8 tok/s** | 230 (3.7K) | [Qwen3.8 on `armatus`](benchmarks.md#swift-15-qwen38-flash-next-on-armatus-quadro-p5000-16-gib-cuda-128) |
+| Swift-1.5 Qwen3.8-Flash-Next | `GSQ-RCO-IQ3_S` | `qwen38` (`strata-flash`) | `armatus` (Quadro P5000 16 GiB, CUDA) | **20.5–20.8 tok/s** | 233 (6.2K) | [Qwen3.8 on `armatus`](benchmarks.md#swift-15-qwen38-flash-next-on-armatus-quadro-p5000-16-gib-cuda-128) |
 
 ## Model Sources & Companion Files
 
@@ -50,7 +50,7 @@ drops to 80.7%.
 
 | Variant | Repository | Tested Quants / Files | Companion Inputs | Notes |
 | --- | --- | --- | --- | --- |
-| **Swift-1.5 GSQ-RCO** | [ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF](https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF) | `IQ3_XXS` (2 shards), `IQ3_S` (2 shards), `mmproj-Swift-Qwen3.8-Flash-Next-BF16.gguf` | Optional `Q2_0` MTP draft pack from [robertkarl/UnbiasedStrataPacks](https://huggingface.co/robertkarl/UnbiasedStrataPacks) | Keep both shards in the same directory. On 24 GiB (`apc`), `IQ3_S` + `Q2_0` MTP via Strata `flash_next` `v0.2.29` (`k8v4`, `KV_RESIDENT=20480`, `Q6_PACKED=0`, `SPEC_COST=1`, `SPEC=4`, `VRAM_RESERVE_MIB=5120`, CPU vision) hits **53.3–54.7 tok/s** within `21.1 GiB` VRAM. On 16 GiB (`armatus`), `IQ3_XXS` + `Q2_0` MTP is the best fit. |
+| **Swift-1.5 GSQ-RCO** | [ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF](https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF) | `IQ3_XXS` (2 shards), `IQ3_S` (2 shards), `mmproj-Swift-Qwen3.8-Flash-Next-BF16.gguf` | Optional `Q2_0` MTP draft pack from [robertkarl/UnbiasedStrataPacks](https://huggingface.co/robertkarl/UnbiasedStrataPacks) | Keep both shards in the same directory. On 24 GiB (`apc`), `IQ3_S` + `Q2_0` MTP via Strata `flash_next` `v0.2.29` (`k8v4`, `KV_RESIDENT=20480`, `Q6_PACKED=0`, `SPEC_COST=1`, `SPEC=4`, `VRAM_RESERVE_MIB=5120`, CPU vision) hits **53.3–54.7 tok/s** within `21.1 GiB` VRAM. On 16 GiB (`armatus`), the same `IQ3_S` stack with `VRAM_RESERVE_MIB=1024`, `STRATA_DENSE_F32=1`, and `STRATA_ADAPT_MID=0` hits **20.5–20.8 tok/s** exact (0 skipped experts). |
 
 ### Qwen3.6-35B-A3B (`qwen36`)
 
