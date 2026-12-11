@@ -110,16 +110,29 @@ printf 'packed MTP GGUF' > 'packed draft.gguf'
 run_prepare 'model shard.gguf' nodraft 'packed draft.gguf' > stdout
 [[ $(cat nodraft/pack/dense.bin) == existing && -s nodraft/mtp/experts.bin ]]
 
-# The backend gets usable arguments even when optional inputs are missing.
-run_serve 'model shard.gguf' missing > stdout 2> stderr
+# Missing pack directory fails fast with the prepare command instead of passing an absent --pack to the engine.
+expect_failure run_serve 'model shard.gguf' missing
+grep -F 'Missing prepared pack directory: missing/pack' stderr
+grep -F 'nix run .#prepare-qwen38' stderr
+qwen38_prepare_cmd=./native/strata/prepare-qwen38.sh expect_failure run_serve 'model shard.gguf' missing
+grep -F './native/strata/prepare-qwen38.sh' stderr
+
+# Pointing PREPARED_DIR at pack/ itself fails with a parent-directory hint.
+expect_failure run_serve 'model shard.gguf' 'prepared data/pack'
+grep -F 'is the pack/ directory itself' stderr
+grep -F '(prepared data)' stderr
+
+# An existing but incomplete pack directory still warns and proceeds so newer pack layouts are not blocked.
+mkdir -p incomplete/pack
+run_serve 'model shard.gguf' incomplete > stdout 2> stderr
 grep -Fx -- '--spec' stdout
 grep -Fx '4' stdout
 if grep -Fxq -- '--mtp' stdout; then exit 1; fi
 grep -F 'Serving without MTP' stderr
-run_serve 'model shard.gguf' missing --mmproj 'vision data.gguf' -- --spec 2 > stdout 2> stderr
+run_serve 'model shard.gguf' incomplete --mmproj 'vision data.gguf' -- --spec 2 > stdout 2> stderr
 grep -Fx 'mock-frontend' stdout
 grep -Fx 'model shard.gguf' stdout
-grep -Fx 'missing/pack' stdout
+grep -Fx 'incomplete/pack' stdout
 grep -Fx 'vision data.gguf' stdout
 grep -Fx -- '--vision' stdout
 if grep -Fxq -- '--mtp' stdout; then exit 1; fi

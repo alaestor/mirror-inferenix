@@ -48,14 +48,14 @@ root. Full paths work too, so you don't have to move any downloads.
 ```bash
 INFERENIX_MODEL_INKLING2MINI="models/inkling-2-mini.gguf"
 INFERENIX_MODEL_QWEN38="models/qwen38-00001-of-00002.gguf"
-INFERENIX_PREPARED_DIR_QWEN38="qwen38-packs"
+INFERENIX_PREPARED_DIR_QWEN38="$HOME/.local/share/unbiased-strata/qwen38"
 ```
 
 Inkling needs one GGUF. Qwen needs both shards in the same directory with
-their original filenames. Point at the first shard and set
-`INFERENIX_PREPARED_DIR_QWEN38` to the directory that contains `pack/`,
-rather than to `pack/` itself. Use a different pack directory for each
-set of weights.
+their original filenames. Point at the first shard; `INFERENIX_PREPARED_DIR_QWEN38`
+defaults to `${XDG_DATA_HOME:-$HOME/.local/share}/unbiased-strata/qwen38` and
+should point to the directory that contains `pack/`, rather than to `pack/`
+itself. Use a different pack directory for each set of weights.
 
 For a separate config, use `--env-file PATH` on prepare or serve, or set
 `INFERENIX_ENV_FILE`. The flag wins over the variable, and either replaces

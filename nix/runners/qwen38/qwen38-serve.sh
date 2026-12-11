@@ -19,6 +19,18 @@ strata_configure_args "$@"
 
 pack=$STRATA_PREPARED_DIR/pack
 mtp=$STRATA_PREPARED_DIR/mtp
+if [[ ! -d $pack ]]; then
+  if [[ -f $STRATA_PREPARED_DIR/dense.bin || -f $STRATA_PREPARED_DIR/native_experts.txt ]]; then
+    if [[ $STRATA_PREPARED_DIR == */pack ]]; then
+      qwen38_fail "$STRATA_PREPARED_DIR is the pack/ directory itself. Set INFERENIX_PREPARED_DIR_QWEN38 to its parent directory (${STRATA_PREPARED_DIR%/pack})." || return
+    elif [[ $STRATA_PREPARED_DIR == pack ]]; then
+      qwen38_fail "$STRATA_PREPARED_DIR is the pack/ directory itself. Set INFERENIX_PREPARED_DIR_QWEN38 to its parent directory (.)." || return
+    else
+      qwen38_fail "$STRATA_PREPARED_DIR looks like a pack/ directory itself. Set INFERENIX_PREPARED_DIR_QWEN38 to a parent directory containing pack/." || return
+    fi
+  fi
+  qwen38_fail "Missing prepared pack directory: $pack. Run ${qwen38_prepare_cmd:-nix run .#prepare-qwen38} first (or check INFERENIX_PREPARED_DIR_QWEN38)." || return
+fi
 qwen38_check_pack pack "$pack" ||
   qwen38_warn 'Trying the supplied pack anyway. If the backend fails, check the model and pack or run prepare into a fresh directory.'
 qwen38_warn_provenance "$pack" "$STRATA_MODEL"

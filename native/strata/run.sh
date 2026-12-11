@@ -99,6 +99,8 @@ fi
 
 qwen38_frontend=
 qwen38_engine=
+# shellcheck disable=SC2034
+qwen38_prepare_cmd=./native/strata/prepare-qwen38.sh
 qwen38_preflight() {
   resolve_model_gpu QWEN38
   qwen38_frontend="$build/strata/unbiased-strata"

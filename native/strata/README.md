@@ -49,6 +49,14 @@ With `.env` configured, omit `--model`:
 ./native/strata/run.sh inkling2mini
 ```
 
+For Qwen3.8, set `INFERENIX_MODEL_QWEN38` and `INFERENIX_PREPARED_DIR_QWEN38` in
+`.env`, prepare the pack once, then serve:
+
+```bash
+./native/strata/prepare-qwen38.sh
+./native/strata/run.sh qwen38
+```
+
 The server listens on `127.0.0.1:8080` by default. The scripts don't install
 dependencies or download model weights.
 
