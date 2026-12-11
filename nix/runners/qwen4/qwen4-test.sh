@@ -17,7 +17,7 @@ printf 'trunk' > "$tmp/prepared/trunk40.gguf"
 for f in dense.bin index.txt native_experts.txt expert-profile.bin tokenizer/vocab.json; do
   printf 'ok' > "$tmp/prepared/pack/$f"
 done
-for f in dense.bin dense.txt experts.bin; do
+for f in dense.bin dense.txt experts.bin experts.txt; do
   printf 'ok' > "$tmp/prepared/mtp/$f"
 done
 
@@ -67,7 +67,9 @@ jq -e '.args | index("--vision") != null' "$cfg" >/dev/null
 jq -e '.args | index("--mtp") == null' "$cfg" >/dev/null
 jq -e --arg ple "$tmp/models/Qwen4-35B-A3B-UD-Q6_K_XL-00002-of-00002.gguf" '.args | index($ple) != null' "$cfg" >/dev/null
 jq -e '.args | index("--spec") != null' "$cfg" >/dev/null
+jq -e '.args | index("--spec-min-p") == null' "$cfg" >/dev/null
 jq -e '.args | index("int8") != null' "$cfg" >/dev/null
+jq -e '.env == { STRATA_NO_ARENA_THP: "1" }' "$cfg" >/dev/null
 jq -e 'has("allowed_hosts") | not' "$cfg" >/dev/null
 
 # Shared INFERENIX_ALLOWED_HOSTS splits on commas and trims whitespace
@@ -135,11 +137,39 @@ preserved=$(
 )
 [[ $preserved == external.tailnet.0x04.cc ]]
 
-# Enabling USE_MTP includes --mtp
+# Enabling USE_MTP includes --mtp, optional --spec-min-p, and optional STRATA_SPEC_COST
 cp "$tmp/base.env" "$tmp/mtp.env"
-echo 'INFERENIX_USE_MTP_QWEN4=1' >> "$tmp/mtp.env"
+cat >> "$tmp/mtp.env" <<'EOF'
+INFERENIX_USE_MTP_QWEN4=1
+INFERENIX_SPEC_MIN_P_QWEN4=0.5
+INFERENIX_SPEC_COST_QWEN4=1
+EOF
 run_serve "$tmp/mtp.env" >/dev/null
 jq -e --arg mtp "$tmp/prepared/mtp" '.args | index("--mtp") != null and index($mtp) != null' "$cfg" >/dev/null
+jq -e '.args | index("--spec-min-p") as $i | $i != null and .[$i + 1] == "0.5"' "$cfg" >/dev/null
+jq -e '.env == { STRATA_NO_ARENA_THP: "1", STRATA_SPEC_COST: "1" }' "$cfg" >/dev/null
+
+# With USE_MTP=0, --spec-min-p is omitted; SPEC_COST=0 leaves STRATA_SPEC_COST unset
+cp "$tmp/base.env" "$tmp/nomtp-spec.env"
+cat >> "$tmp/nomtp-spec.env" <<'EOF'
+INFERENIX_USE_MTP_QWEN4=0
+INFERENIX_SPEC_MIN_P_QWEN4=0.5
+INFERENIX_SPEC_COST_QWEN4=0
+EOF
+run_serve "$tmp/nomtp-spec.env" >/dev/null
+jq -e '.args | index("--mtp") == null' "$cfg" >/dev/null
+jq -e '.args | index("--spec-min-p") == null' "$cfg" >/dev/null
+jq -e '.env == { STRATA_NO_ARENA_THP: "1" }' "$cfg" >/dev/null
+
+# Negative test: qwen4_check_pack mtp rejects a pack missing experts.txt
+mkdir -p "$tmp/bad-mtp"
+for f in dense.bin dense.txt experts.bin; do
+  printf 'ok' > "$tmp/bad-mtp/$f"
+done
+if bash -c 'set -euo pipefail; source "$1"; qwen4_check_pack mtp "$2"' _ "$qwen4_inputs" "$tmp/bad-mtp" 2>/dev/null; then
+  echo 'qwen4_check_pack mtp should have failed when experts.txt is missing' >&2
+  exit 1
+fi
 
 # Omitting mmproj drops vision section and --vision
 grep -v '^INFERENIX_MMPROJ_QWEN4=' "$tmp/base.env" > "$tmp/novision.env"
@@ -147,9 +177,16 @@ run_serve "$tmp/novision.env" >/dev/null
 jq -e 'has("vision") | not' "$cfg" >/dev/null
 jq -e '.args | index("--vision") == null' "$cfg" >/dev/null
 
-# Negative test: missing shard 2 fails clearly
+# Explicit INFERENIX_PLE_MODEL_QWEN4 works for standalone n-gram tables (e.g. Swift/ISTA GSQ-RCO)
 printf 'solo' > "$tmp/models/custom.gguf"
+printf 'ngram' > "$tmp/models/Qwen4-35B-A3B-ngram-BF16.gguf"
 sed "s|Qwen4-35B-A3B-UD-Q6_K_XL-00001-of-00002.gguf|custom.gguf|" "$tmp/novision.env" > "$tmp/nople.env"
+cp "$tmp/nople.env" "$tmp/explicit-ple.env"
+echo "INFERENIX_PLE_MODEL_QWEN4=$tmp/models/Qwen4-35B-A3B-ngram-BF16.gguf" >> "$tmp/explicit-ple.env"
+run_serve "$tmp/explicit-ple.env" >/dev/null
+jq -e --arg ple "$tmp/models/Qwen4-35B-A3B-ngram-BF16.gguf" '.args | index("--ple-gguf") as $i | $i != null and .[$i + 1] == $ple' "$cfg" >/dev/null
+
+# Negative test: missing shard 2 fails clearly
 if run_serve "$tmp/nople.env" 2>/dev/null; then
   echo 'serve should have failed when PLE shard 2 could not be derived' >&2
   exit 1
@@ -169,6 +206,11 @@ fi
 set -euo pipefail
 script=$1
 shift
+if [[ -n ${FAKE_PYTHON_LOG:-} ]]; then
+  printf '%s' "$(basename "$script")" >> "$FAKE_PYTHON_LOG"
+  for a in "$@"; do printf ' %s' "$a" >> "$FAKE_PYTHON_LOG"; done
+  printf '\n' >> "$FAKE_PYTHON_LOG"
+fi
 out=""
 while (( $# )); do
   if [[ $1 == --out ]]; then out=$2; shift 2; else shift; fi
@@ -187,31 +229,63 @@ case $(basename "$script") in
   make_profile.py)
     printf 'ok' > "$out"
     ;;
-  mtp_qwen4_rt.py)
+  qwen4_mtp_rt.py)
     mkdir -p "$out"
     printf 'ok' > "$out/dense.bin"
     printf 'ok' > "$out/dense.txt"
     printf 'ok' > "$out/experts.bin"
+    printf 'ok' > "$out/experts.txt"
     ;;
 esac
 EOF
 } > "$tmp/fake-python"
 chmod +x "$tmp/fake-python"
 
+mkdir -p "$tmp/data"
+printf 'vocab' > "$tmp/data/draft_vocab.bin"
+
+run_prepare() {
+  local log=$1
+  shift
+  FAKE_PYTHON_LOG=$log bash -c '
+    set -euo pipefail
+    source "$1"
+    source "$2"
+    prep_script=$3
+    qwen4_python=$4
+    qwen4_tools=/fake/tools
+    qwen4_data=$5
+    shift 5
+    source "$prep_script"
+  ' _ "$launcher_common" "$qwen4_inputs" "$qwen4_prepare" "$tmp/fake-python" "$tmp/data" "$@"
+}
+
 mkdir -p "$tmp/prep-out"
-bash -c '
-  set -euo pipefail
-  source "$1"
-  source "$2"
-  prep_script=$3
-  qwen4_python=$4
-  qwen4_tools=/fake/tools
-  shift 4
-  source "$prep_script"
-' _ "$launcher_common" "$qwen4_inputs" "$qwen4_prepare" "$tmp/fake-python" \
+run_prepare "$tmp/prep-nomtp.log" \
   "$tmp/models/Qwen4-35B-A3B-UD-Q6_K_XL-00001-of-00002.gguf" "$tmp/prep-out" >/dev/null
 [[ -s $tmp/prep-out/trunk40.gguf ]]
 [[ -s $tmp/prep-out/pack/expert-profile.bin ]]
 [[ ! -e $tmp/prep-out/mtp ]]
+
+# Prepare with in-file GGUF MTP (shard 1 itself) uses --gguf --experts native and copies draft_vocab.bin
+mkdir -p "$tmp/prep-gguf-mtp"
+run_prepare "$tmp/prep-gguf-mtp.log" \
+  "$tmp/models/Qwen4-35B-A3B-UD-Q6_K_XL-00001-of-00002.gguf" \
+  "$tmp/prep-gguf-mtp" \
+  "$tmp/models/Qwen4-35B-A3B-UD-Q6_K_XL-00001-of-00002.gguf" >/dev/null
+[[ -s $tmp/prep-gguf-mtp/mtp/experts.txt ]]
+[[ -s $tmp/prep-gguf-mtp/mtp/draft_vocab.bin ]]
+grep -Eq "^qwen4_mtp_rt\\.py --gguf $tmp/models/Qwen4-35B-A3B-UD-Q6_K_XL-00001-of-00002\\.gguf --out .+ --experts native$" "$tmp/prep-gguf-mtp.log"
+
+# Prepare with safetensors MTP uses --safetensors --experts q8_0 and copies draft_vocab.bin
+printf 'sf' > "$tmp/models/mtp-head.safetensors"
+mkdir -p "$tmp/prep-sf-mtp"
+run_prepare "$tmp/prep-sf-mtp.log" \
+  "$tmp/models/Qwen4-35B-A3B-UD-Q6_K_XL-00001-of-00002.gguf" \
+  "$tmp/prep-sf-mtp" \
+  "$tmp/models/mtp-head.safetensors" >/dev/null
+[[ -s $tmp/prep-sf-mtp/mtp/experts.txt ]]
+[[ -s $tmp/prep-sf-mtp/mtp/draft_vocab.bin ]]
+grep -Eq "^qwen4_mtp_rt\\.py --safetensors $tmp/models/mtp-head\\.safetensors --out .+ --experts q8_0$" "$tmp/prep-sf-mtp.log"
 
 echo 'qwen4-test: all checks passed'

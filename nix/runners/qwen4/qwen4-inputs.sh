@@ -51,7 +51,7 @@ qwen4_check_pack() {
   local -a files
   case $kind in
     pack) files=(dense.bin index.txt native_experts.txt expert-profile.bin tokenizer/vocab.json) ;;
-    mtp) files=(dense.bin dense.txt experts.bin) ;;
+    mtp) files=(dense.bin dense.txt experts.bin experts.txt) ;;
     *) return 2 ;;
   esac
   if [[ ! -d $path ]]; then

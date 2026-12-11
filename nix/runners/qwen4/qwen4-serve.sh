@@ -102,6 +102,9 @@ if qwen4_is_truthy "$STRATA_QWEN4_USE_MTP"; then
     qwen4_check_pack mtp "$mtp" ||
       qwen4_warn 'Trying the supplied draft pack anyway.'
     engine_args+=(--mtp "$mtp")
+    if [[ -n ${STRATA_QWEN4_SPEC_MIN_P:-} ]]; then
+      engine_args+=(--spec-min-p "$STRATA_QWEN4_SPEC_MIN_P")
+    fi
   else
     qwen4_warn "INFERENIX_USE_MTP_QWEN4 is enabled, but no draft pack exists at $mtp. Serving without MTP."
   fi
@@ -138,6 +141,13 @@ args_json=$(printf '%s\0' "${engine_args[@]}" | jq -Rs 'split("\u0000")[:-1]')
 allowed_hosts_json=$(jq -cn --arg raw "${STRATA_QWEN4_ALLOWED_HOSTS:-}" \
   '$raw | split(",") | map(gsub("^\\s+|\\s+$"; "")) | map(select(length > 0))')
 
+spec_cost=0
+if qwen4_is_truthy "${STRATA_QWEN4_SPEC_COST:-}"; then
+  spec_cost=1
+fi
+env_json=$(jq -cn --argjson spec_cost "$spec_cost" \
+  '{ STRATA_NO_ARENA_THP: "1" } + (if $spec_cost == 1 then { STRATA_SPEC_COST: "1" } else {} end)')
+
 runtime_dir=${RUNTIME_DIRECTORY:-${XDG_RUNTIME_DIR:-/tmp}}
 mkdir -p -- "$runtime_dir"
 cfg_file=$runtime_dir/inferenix-qwen4-${STRATA_PORT:-8080}.json
@@ -146,6 +156,7 @@ jq -n \
   --arg exe "$qwen4_engine" \
   --arg model_name "$STRATA_QWEN4_MODEL_NAME" \
   --argjson args "$args_json" \
+  --argjson env "$env_json" \
   --argjson vision "$vision_json" \
   --argjson sampling "$sampling_json" \
   --argjson allowed_hosts "$allowed_hosts_json" \
@@ -153,7 +164,7 @@ jq -n \
     exe: $exe,
     model_name: $model_name,
     args: $args,
-    env: { STRATA_NO_ARENA_THP: "1" }
+    env: $env
   }
   + (if $vision != null then { vision: $vision } else {} end)
   + (if ($sampling | length) > 0 then { sampling: $sampling } else {} end)

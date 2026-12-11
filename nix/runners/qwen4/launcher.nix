@@ -38,6 +38,7 @@ let
     text = ''
       qwen4_python=${strataPython}/bin/strata-qwen4-python
       qwen4_tools=${runtimeAssets}/terminal/tools
+      qwen4_data=${runtimeAssets}/terminal/data
       source ${launcherCommon}
       source ${./qwen4-inputs.sh}
       ${builtins.readFile ./qwen4-prepare.sh}

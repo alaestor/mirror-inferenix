@@ -81,12 +81,17 @@ nix run .#prepare-qwen4
 nix run .#prepare-qwen38
 ```
 
-- **Optional MTP draft pack:** Set `INFERENIX_MTP_SOURCE_QWEN38` (or
-  `INFERENIX_MTP_SOURCE_QWEN4`) to a packed MTP GGUF or raw draft tensors with
-  their manifest, then run prepare again. For `qwen4`, MTP is off by default;
-  enable it at runtime with `INFERENIX_USE_MTP_QWEN4=1`.
-- **Shard 2 override (`qwen4`):** Auto-derived from `*-00001-of-00002.gguf` or
-  set explicitly with `INFERENIX_PLE_MODEL_QWEN4`.
+- **Optional MTP draft pack:**
+  - `qwen38`: Set `INFERENIX_MTP_SOURCE_QWEN38` to a packed Q2_0 MTP GGUF or raw
+    draft tensors with their manifest, then run prepare again.
+  - `qwen4`: Set `INFERENIX_MTP_SOURCE_QWEN4` to shard 1 itself (when it embeds
+    `blk.40`, as in GSQ-RCO GGUFs), a standalone MTP GGUF sidecar, or a
+    `.safetensors` MTP checkpoint, then run prepare again. MTP is off by default;
+    enable it at runtime with `INFERENIX_USE_MTP_QWEN4=1` (optional tuning:
+    `INFERENIX_SPEC_MIN_P_QWEN4` and `INFERENIX_SPEC_COST_QWEN4`).
+- **Shard 2 / n-gram override (`qwen4`):** Auto-derived from
+  `*-00001-of-00002.gguf` or set explicitly with `INFERENIX_PLE_MODEL_QWEN4`
+  (accepts standalone `ngram` BF16 or Q8_0 GGUF tables).
 
 ### Manage the user service
 

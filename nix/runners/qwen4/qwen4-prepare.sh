@@ -2,7 +2,7 @@
 strata_parse_env_args "$@"
 set -- "${strata_launch_args[@]}"
 if [[ ${1:-} == --help || ${1:-} == -h ]]; then
-  echo 'Usage: prepare [--env-file PATH] [MODEL.gguf OUTPUT_DIR [MTP_GGUF]]'
+  echo 'Usage: prepare [--env-file PATH] [MODEL.gguf OUTPUT_DIR [MTP_SOURCE]]'
   exit 0
 fi
 load_qwen4_env
@@ -13,7 +13,7 @@ case $# in
     STRATA_PREPARED_DIR=$2
     if (( $# == 3 )); then STRATA_QWEN4_MTP_SOURCE=$3; fi
     ;;
-  *) qwen4_fail 'Usage: prepare [--env-file PATH] [MODEL.gguf OUTPUT_DIR [MTP_GGUF]]' ;;
+  *) qwen4_fail 'Usage: prepare [--env-file PATH] [MODEL.gguf OUTPUT_DIR [MTP_SOURCE]]' ;;
 esac
 qwen4_check_model "$STRATA_MODEL"
 if [[ -z $STRATA_PREPARED_DIR ]]; then qwen4_fail 'Output directory must not be empty.'; fi
@@ -44,7 +44,7 @@ if [[ $want_mtp == true ]]; then
   if [[ -z $draft ]]; then
     want_mtp=false
   elif [[ ! -f $draft || ! -r $draft || ! -s $draft ]]; then
-    qwen4_fail "MTP sidecar GGUF is not a readable, nonempty file: $draft"
+    qwen4_fail "MTP source is not a readable, nonempty file: $draft"
   fi
 fi
 
@@ -86,9 +86,20 @@ if [[ $want_pack == true ]]; then
 fi
 
 if [[ $want_mtp == true ]]; then
-  "$qwen4_python" "$qwen4_tools/mtp_qwen4_rt.py" \
-    --gguf "$draft" \
-    --out "$work/mtp"
+  if [[ $draft == *.safetensors ]]; then
+    "$qwen4_python" "$qwen4_tools/qwen4_mtp_rt.py" \
+      --safetensors "$draft" \
+      --out "$work/mtp" \
+      --experts q8_0
+  else
+    "$qwen4_python" "$qwen4_tools/qwen4_mtp_rt.py" \
+      --gguf "$draft" \
+      --out "$work/mtp" \
+      --experts native
+  fi
+  if [[ -n ${qwen4_data:-} && -f $qwen4_data/draft_vocab.bin ]]; then
+    cp -- "$qwen4_data/draft_vocab.bin" "$work/mtp/draft_vocab.bin"
+  fi
   qwen4_check_pack mtp "$work/mtp"
   publish_entry "$work/mtp" "$out/mtp"
   echo "Prepared $out/mtp"
