@@ -1,48 +1,43 @@
 # Nix integration
 
-Backend recipes live in `pkgs/<platform>/default.nix`. Add an owner suffix only for a
-fork, as in `pkgs/strata-unbiased/`. Keep source pins, build flags, and source
-patches in the backend recipe. If a source patch is needed for just one
-runner, give the backend a package override so other runners stay on the
-unmodified build.
+Layout conventions and security boundaries for InfereNix's Nix packages,
+runners, and NixOS modules. For day-to-day launcher configuration and NixOS
+deployment, see [nix/USAGE.md](USAGE.md).
 
-A runner is named for the model family, such as `qwen38` or `inkling2mini`. Put its
-module and scripts in `runners/<family>/` and list the directory in
-[`runners/default.nix`](runners/default.nix). Keep shared helpers in `runners/`.
-Each runner selects its backend and owns tuning, preparation, and service policy.
+## Layout & conventions
 
-Use `INFERENIX_<SETTING>` for shared values and
-`INFERENIX_<SETTING>_<FAMILY>` for overrides. The suffix is the uppercase
-runner family, regardless of which backend it uses. Source one trusted
-config file, then resolve the settings the runner actually supports. A
-shared name does not require every backend to implement that option.
+- **Backend recipes:** Live in `pkgs/<platform>/default.nix` (owner suffix only
+  for forks, e.g. `pkgs/strata-unbiased/`). Keep source pins, build flags, and
+  ordered patches in the recipe; use a package override if only one runner
+  needs a build flag or patch.
+- **Runners:** Named for the model family (`qwen4`, `qwen38`, `qwen36`,
+  `inkling2mini`). Each lives under `runners/<family>/`, is imported in
+  [`runners/default.nix`](runners/default.nix), and owns backend selection,
+  tuning, pack preparation, and service policy. Keep shared shell helpers in
+  `runners/`.
+- **Settings:** Use `INFERENIX_<SETTING>` for shared values and
+  `INFERENIX_<SETTING>_<FAMILY>` for family overrides (named after the runner
+  family, regardless of backend). Source one trusted config file; a shared name
+  does not require every backend to support that option.
+- **NixOS modules:** Live in `nixos/` for boot-time or supervised service
+  management. Keep host paths and secrets out of engine derivations.
 
-Add a NixOS module here when a deployment needs boot-time service management.
-Keep host paths and secrets out of engine derivations.
+## Build & runtime trust
 
-## Build and runtime trust
-
-On Linux, build with `sandbox = true` and `sandbox-fallback = false`. Nix
-isolates ordinary build jobs from the network. Fetchers are a separate
-step: fixed-output derivations can use the network, and Nix checks their
-output hash. A hash pins the bytes. It does not make the fetched code safe.
-
-Build backend binaries from pinned sources. Do not run upstream installers
-or updaters, package their download-and-execute flows, or add unsigned
-binary caches. For Inkling, the Maya package builds only `maya-ik2` and CPU
-`maya-vision` served via Maya's Python HTTP server (`MAYA_UPDATE_CHECK=0`),
-while the Strata package builds only Niko's standalone Inkling HIP target
-served via the UnbiasedStrata HTTP frontend (not upstream Strata's
-application). New source pins need a review of the build targets and the
-executable path the runner actually uses.
-
-Users supply model weights, projectors, and draft tensors as host or Nix
-store paths. Keep model acquisition outside this flake.
-
-The Nix build sandbox does not apply to a running server, and a runtime
-offline flag is not an egress sandbox. Build the launcher first and run
-the built executable directly if you want to keep Nix acquisition and
-launch separate. Use a service sandbox with outbound networking blocked
-if you need enforced runtime isolation. Bind to loopback unless you mean
-to expose the API. The runner sources `.env` as Bash; use only config
-files you trust.
+- **Sandboxed builds:** On Linux, keep `sandbox = true` and
+  `sandbox-fallback = false`. Ordinary build jobs have no network access;
+  fixed-output fetchers do, and their hashes verify bytes—not trustworthiness.
+- **Pinned sources only:** Build backend binaries directly from reviewed,
+  pinned sources. Never invoke upstream installers, updaters, or
+  download-and-execute paths, and never add unsigned binary caches:
+  - **Maya:** builds `maya-ik2` + CPU `maya-vision`, served via Maya's Python
+    HTTP server with `MAYA_UPDATE_CHECK=0`.
+  - **Strata:** builds standalone engine targets (`strata-inkling`,
+    `strata-q4lite` + CPU `strata-vision`), not upstream Strata's full app.
+- **Local model inputs:** Users supply weights, vision projectors, and draft
+  tensors via host or Nix-store paths; model acquisition stays outside this
+  flake.
+- **Runtime isolation:** The Nix build sandbox does not apply to a running
+  server, and offline flags do not block egress. Bind to loopback by default,
+  use a runtime service sandbox if egress isolation is required, and only
+  source `.env` files you trust (they execute as Bash).

@@ -1,26 +1,37 @@
-# Niko Strata 0.1.67
+# Niko Strata
 
-[`default.nix`](default.nix) builds the standalone Inkling engine from
-[Niko1221/Strata](https://github.com/Niko1221/Strata) at the checked revision
-and ordered patch list in [`source.json`](source.json) (currently
-`0001-single-pass-cross-pass-guard.patch` so single-pass `loop.count = 1`
-GGUFs do not crash in `HipBackend::init` / `CpuBackend::init`). The Inkling
-vocabulary compatibility patch belongs to the separately built UnbiasedStrata
-frontend.
+Standalone HIP/CUDA engine recipes built from [Niko1221/Strata](https://github.com/Niko1221/Strata).
 
-Set `INFERENIX_MODEL_INKLING2MINI` to a local Inkling 2 Mini GGUF and run
-`nix run .#inkling2mini-strata`. The context defaults to 4,096 tokens. Build just the
-engine with `nix build .#strata`.
+## Inkling 2 Mini (`default.nix` — Strata `0.1.67`)
 
-Inkling on HIP supports `auto`, `fp16`, and `fp8` for the KV cache. It
-does not support Qwen's `q4_0`. Set `INFERENIX_KV_INKLING2MINI` to
-override `INFERENIX_KV`, or leave both unset to let the engine choose.
-If you use a shared `INFERENIX_KV=q4_0` for Qwen, set the Inkling override
-to `auto` to keep its default. A CLI override takes precedence, for example
-`nix run .#inkling2mini-strata -- -- --kv fp8`.
+Builds `strata-inkling` from [`source.json`](source.json) with
+[`0001-single-pass-cross-pass-guard.patch`](patches/0001-single-pass-cross-pass-guard.patch)
+(prevents crashes on single-pass `loop.count = 1` GGUFs). Served through the
+UnbiasedStrata CPU HTTP frontend as the compatibility fallback for quants
+unsupported by [Maya](../maya/README.md).
 
-Leave `INFERENIX_DRAFT_INKLING2MINI` empty unless your workload benefits from DSpark.
-On the RX 7900 XTX, stock UD-Q4_K_M decoded at 77.0 tok/s without draft
-and 74.3 tok/s with the safetensors head. Benchmark your workload and
-check the startup logs to confirm drafting is enabled. For a no-draft
-comparison, run `nix run .#inkling2mini-strata -- -- --draft off`.
+```sh
+nix run .#inkling2mini-strata        # engine only: nix build .#strata
+```
+
+- **Defaults:** `4096` ctx, `auto` KV (`auto`, `fp16`, or `fp8` on HIP; `q4_0`
+  unsupported—override `INFERENIX_KV_INKLING2MINI=auto` if you share
+  `INFERENIX_KV=q4_0` for Qwen).
+- **DSpark drafter:** Leave `INFERENIX_DRAFT_INKLING2MINI` unset unless
+  benchmarked on your workload (on RX 7900 XTX, `UD-Q4_K_M` decoded at
+  `77.0 tok/s` off vs `74.3 tok/s` with the safetensors head). Compare via
+  `nix run .#inkling2mini-strata -- -- --draft off`.
+
+## Qwen4-35B-A3B (`q4lite.nix` — Strata `v0.2.29`)
+
+Builds `strata-q4lite` (HIP or CUDA, including Pascal `sm_61` with
+`experimentalSm60 = true`) and CPU-only `strata-vision` from
+[`q4lite-source.json`](q4lite-source.json).
+
+```sh
+nix run .#prepare-qwen4
+nix run .#qwen4                      # packages: .#strata-q4lite, .#strata-vision
+```
+
+See [nix/USAGE.md](../../nix/USAGE.md) for `qwen4` service controls, pack
+options, and NixOS CUDA configuration.

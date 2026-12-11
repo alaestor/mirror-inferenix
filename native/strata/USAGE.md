@@ -4,140 +4,96 @@ include_toc: true
 
 # Native Strata usage
 
-Run these commands from the inferenix checkout root, beside `flake.nix`,
-as your regular user. For quick start and dependencies, see
-[native/strata/README.md](README.md) (or [`native/maya/`](../maya/README.md)
-for the default Maya Inkling backend). GPU auto-detection below applies to both
-native backends.
+Advanced options, overrides, and model reference for `native/strata/`. For
+step-by-step setup, see [native/strata/README.md](README.md) (or
+[`native/maya/`](../maya/README.md) for the default Maya Inkling backend).
 
-## Choose a GPU target
+## Dependencies
 
-When `--gpu` is omitted, `build.sh` and `run.sh` automatically detect your
-primary supported AMD GPU from the Linux KFD topology (falling back to
-`rocminfo`, `rocm_agent_enumerator`, or `amdgpu-arch`). On hybrid systems with
-an integrated GPU and a discrete Radeon, the discrete GPU is chosen
-automatically and selected for the runtime if it is not device `0`.
+All scripts run from the `inferenix` checkout root and never install system
+packages or download model weights.
 
-The scripts also honor `HIP_VISIBLE_DEVICES`, `ROCR_VISIBLE_DEVICES`,
-`GPU_DEVICE_ORDINAL`, and `HSA_OVERRIDE_GFX_VERSION`. If no supported AMD GPU
-is detected, the scripts stop early with an error instead of silently building
-for the wrong target.
+- **Shared:** x86-64 Linux (glibc, AVX2 CPU, working `amdgpu` driver), Bash,
+  Git >= 2.29, GNU coreutils, `grep`, `util-linux`, `jq`, `tar`, `patch`,
+  CMake >= 3.24, Ninja, C/C++20 toolchain, and ROCm HIP (`hipcc`,
+  `rocm-hip-devel`, `hipblas-devel`, `rocblas-devel`, `hipblaslt-devel`).
+- **Qwen3.8 Flash-Next only:** Python 3 (`venv`/`pip`, with `numpy`, `regex`,
+  `pyyaml`, `tqdm` for pack preparation) and a systemd user manager.
 
-To override auto-detection (for example, to cross-build or pick a specific
-card), pass `--gpu TARGET` or set `INFERENIX_GPU` (and in `.env` for `run.sh`,
-`INFERENIX_GPU_<FAMILY>`). For example, the RX 9070 and 9070 XT use `gfx1201`,
-and the RX 7900 XT and 7900 XTX use `gfx1100`. If you're unsure, run
-`rocminfo | grep gfx` and look for the entry for your Radeon. See
-[AMD's ROCm installation guide](https://rocm.docs.amd.com/en/latest/install/rocm.html)
-for setup instructions for your GPU and distro.
+## Build options & workspace
 
-## Choose build parallelism
+- **Targets:** Pass `qwen38`, `inkling2mini`, or `all` to `fetch-sources.sh`
+  and `build.sh`.
+- **GPU override:** Auto-detected by default (`gfx1100`, `gfx1201`); override
+  with `--gpu TARGET` or `INFERENIX_GPU` (see [GPU targets](../README.md#gpu-targets)).
+- **Parallelism:** Builds default to 4 parallel jobs. Override with `--jobs N`
+  (e.g. `./native/strata/build.sh qwen38 --jobs 8`, or `--jobs 2` to keep the
+  desktop responsive). Compilation-only; does not affect serving.
+- **Clean rebuilds:** `fetch-sources.sh` verifies pinned Git commits and
+  exports patched trees under `native/strata/.work/sources/`. `build.sh` cleans
+  its build directory and compiles offline under `native/strata/.work/build/`.
+  Rerun fetch + build after updating the checkout.
 
-Both models build with four parallel jobs by default. Use `--jobs N` to
-change that limit. For example, to build Qwen3.8 Flash-Next with eight jobs
-after fetching its sources:
+## Config files & profiles
 
-```bash
-./native/strata/build.sh qwen38 --jobs 8
-```
+Copy [`.env.template`](../../.env.template) to `.env`. Relative paths resolve
+from the checkout root; absolute paths work anywhere without moving downloads.
 
-Try `--jobs 2` if compilation slows down your desktop. This option only
-affects compilation, not serving.
+- **Separate profiles:** Pass `--env-file PATH` (to prepare or serve) or set
+  `INFERENIX_ENV_FILE`. The flag wins over the variable, and either replaces
+  `.env` completely (configs are never layered).
+- **Trust note:** Scripts source the selected config as Bash—only use configs
+  you trust.
 
-## Configure local models
+## Qwen3.8 Flash-Next
 
-Copy [`.env.template`](../../.env.template) to `.env` if you don't already
-have one. Set the entries for the model you want to run, using your actual
-filenames. Relative paths in these examples are relative to the checkout
-root. Full paths work too, so you don't have to move any downloads.
+- **Shards & pack directory:** Keep both GGUF shards in one directory with
+  their original filenames and point `INFERENIX_MODEL_QWEN38` at shard 1.
+  `INFERENIX_PREPARED_DIR_QWEN38` defaults to
+  `${XDG_DATA_HOME:-$HOME/.local/share}/unbiased-strata/qwen38` and must point
+  to the parent directory containing `pack/` (not `pack/` itself). Use a fresh
+  pack directory per set of weights.
+- **Pack preparation:** `./native/strata/prepare-qwen38.sh` requires a Python
+  environment with `numpy`, `regex`, `pyyaml`, and `tqdm` (auto-detects
+  `.venv/bin/python`), leaves the source GGUFs untouched, and skips already
+  existing `pack/` and `mtp/` directories. To rebuild a pack, use a new output
+  directory.
+- **MTP speculative decoding:** Set `INFERENIX_MTP_SOURCE_QWEN38` to a local
+  compatible `Q2_0` draft GGUF or raw BF16 tensor directory containing
+  `mtp-manifest.json`, then rerun `./native/strata/prepare-qwen38.sh`.
+- **Background service:** Pass `start` to detach (`./native/strata/run.sh qwen38 start`).
+  Manage with `status`, `logs`, or `stop`—those three commands do not need a
+  GPU or model config. See [Troubleshooting](TROUBLESHOOT.md#qwen-service-or-memory-error)
+  for memory cap tuning (`INFERENIX_MEMORY_MAX_QWEN38` and
+  `INFERENIX_RAM_CAP_GIB_QWEN38`).
 
-```bash
-# Qwen3.8 Flash-Next
-INFERENIX_MODEL_QWEN38="models/Qwen3.8-Flash-Next-00001-of-00002.gguf"
-INFERENIX_PREPARED_DIR_QWEN38="$HOME/.local/share/unbiased-strata/qwen38"
+## Inkling 2 Mini
 
-# Inkling 2 Mini (compatibility fallback)
-INFERENIX_MODEL_INKLING2MINI="models/inkling-2-mini.gguf"
-```
+No pack preparation, Python environment, or systemd user service is needed.
 
-Qwen3.8 Flash-Next needs both shards in the same directory with their original
-filenames. Point at the first shard; `INFERENIX_PREPARED_DIR_QWEN38` defaults
-to `${XDG_DATA_HOME:-$HOME/.local/share}/unbiased-strata/qwen38` and should
-point to the directory that contains `pack/`, rather than to `pack/` itself.
-Use a different pack directory for each set of weights. Inkling 2 Mini needs
-only a single GGUF.
+| Setting | Default | Notes |
+| --- | --- | --- |
+| `INFERENIX_MODEL_INKLING2MINI` | *(required)* | Single local GGUF (or `--model PATH`) |
+| `INFERENIX_CTX_INKLING2MINI` | `4096` | Context window in tokens |
+| `INFERENIX_KV_INKLING2MINI` | `auto` | `auto`, `fp8`, or `fp16` on HIP (`q4_0` unsupported) |
+| `INFERENIX_VRAM_RESERVE_MIB_INKLING2MINI` | `4096` | Reserved VRAM headroom in MiB |
+| `INFERENIX_DRAFT_INKLING2MINI` | *(unset)* | Optional native Strata drafter |
+| `INFERENIX_TEMPERATURE` / `TOP_P` / `TOP_K` / etc. | *(model-card)* | Shared or `_INKLING2MINI` sampling overrides |
 
-For a separate config, use `--env-file PATH` on prepare or serve, or set
-`INFERENIX_ENV_FILE`. The flag wins over the variable, and either replaces
-`.env`. Inferenix reads the selected file as Bash, so only use configs you
-trust.
-
-## Build and run
-
-The fetch step verifies the pinned Git commits and exports their source
-trees. The build uses local sources. Both write under `native/strata/.work/`;
-rerun them after updating the checkout.
-
-### Qwen3.8 Flash-Next
-
-```bash
-./native/strata/fetch-sources.sh qwen38
-./native/strata/build.sh qwen38
-```
-
-If you already have a working pack, skip preparation. Otherwise, create
-the Python environment and prepare the pack once. This uses additional
-disk space and leaves the GGUFs untouched.
+Pass extra engine flags after `--`:
 
 ```bash
-python3 -m venv .venv
-.venv/bin/python -m pip install numpy regex pyyaml tqdm
-./native/strata/prepare-qwen38.sh
-```
-
-For optional speculative decoding, set `INFERENIX_MTP_SOURCE_QWEN38` to a
-compatible local Q2_0 draft GGUF or a directory of raw BF16 tensors with its
-`mtp-manifest.json`, then run prepare again. Preparation keeps existing
-`pack/` and `mtp/` directories. To rebuild a pack, use a fresh output
-directory.
-
-```bash
-./native/strata/run.sh qwen38
-```
-
-To run Qwen in the background instead, pass `start` (`./native/strata/run.sh qwen38 start`).
-Use `./native/strata/run.sh qwen38 status`, `logs`, or `stop` to manage it.
-Those three commands don't need a GPU or model config.
-
-### Inkling 2 Mini
-
-```bash
-./native/strata/fetch-sources.sh inkling2mini
-./native/strata/build.sh inkling2mini
-```
-
-No pack preparation or systemd user service is needed. Launch with your
-configured `.env` or pass `--model` directly:
-
-```bash
-./native/strata/run.sh inkling2mini
-# or override per run:
 ./native/strata/run.sh inkling2mini --model /path/to/inkling-2-mini.gguf -- --kv fp8
+# Compare without drafter:
+./native/strata/run.sh inkling2mini -- --draft off
 ```
 
-Pass engine flags after `--` (for example, `-- --kv fp8` or `-- --draft off`).
-For the default Inkling backend with `163840` context and CPU vision, use
-[`native/maya/`](../maya/README.md).
+Vision (`mmproj`) is not supported here—use [`native/maya/`](../maya/README.md)
+for CPU vision and `163840` default context.
 
-## Check readiness
+## Readiness & switching models
 
-Leave the foreground server running. From a second terminal, check the
-default endpoint:
-
-```bash
-curl --fail http://127.0.0.1:8080/health
-```
-
-Retry if the model is still loading. Both runners use port 8080 by default.
-Press Ctrl+C to stop a foreground server before switching models. If the
-server won't start, see [Troubleshooting](TROUBLESHOOT.md).
+Both runners listen on `127.0.0.1:8080` by default (`curl --fail http://127.0.0.1:8080/health`;
+retry while loading). Stop a running foreground server with `Ctrl-C` (or
+`./native/strata/run.sh qwen38 stop`) before launching another model on the same
+port. If a server fails to start, see [Troubleshooting](TROUBLESHOOT.md).

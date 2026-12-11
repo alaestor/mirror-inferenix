@@ -1,29 +1,30 @@
 # UnbiasedStrata
 
-[`sources.json`](sources.json) pins robertkarl/UnbiasedStrata at `9f75192` and
-the exact llama.cpp revision recorded by that commit. Nix and the native
-builder share these pins and the ordered patch list. Nix verifies the
-unpacked trees with `hash`. The native fetcher checks the Git commit IDs
-and verifies that UnbiasedStrata's llama.cpp gitlink matches the separate pin.
+Builds the Qwen3.6 / Qwen3.8 HIP (or CUDA) engines and HTTP frontend from
+[`sources.json`](sources.json) (`robertkarl/UnbiasedStrata` @ `9f75192` + its
+pinned `llama.cpp` gitlink). Nix and [`native/strata/`](../../native/strata/)
+share the same pins and ordered patch series.
 
-[`default.nix`](default.nix) builds the
-Qwen HIP engines and HTTP frontend by default, the CUDA engines when
-overridden with `backend = "cuda"` (for example with `cudaPackages_12_8`,
-`gpuArch = "61"`, and `experimentalSm60 = true` for Pascal), or just the CPU
-frontend for the Inkling runner. The Qwen packing tools and small runtime data
-come from that same source pin.
+## Build modes (`default.nix`)
 
-The ordered [patch queue](patches/) preserves the source changes from the
-AMD/Nix fork:
+- **Default (HIP):** Qwen HIP engines (`strata`, `strata-poly`) + HTTP frontend
+  (`unbiased-strata`) + packing tools.
+- **CUDA override:** `backend = "cuda"` (e.g. `cudaPackages_12_8`,
+  `gpuArch = "61"`, `experimentalSm60 = true` for Pascal).
+- **Frontend-only:** `frontendOnly = true` builds the CPU HTTP frontend used by
+  `inkling2mini-strata`.
 
-1. Fix HIP build and link issues, including missing optional sources and
-   blocking synchronization.
-2. Apply model-card sampling defaults and recognize Inkling's loop GGUF when
-   loading its vocabulary. This includes tests for sampling overrides.
-3. Distinguish signed-zero differences from actual mismatches in the FP16
-   parity diagnostic.
+## Patch queue (`patches/`)
 
-On a pin bump, check the upstream llama.cpp gitlink, drop patches superseded
-upstream, and run `nix flake check`. On AMD hardware, run
-`nix run .#check-gpu` and test both Qwen runners before changing the default
-pin. A CPU-only frontend build does not validate the HIP engine.
+1. Fix HIP build/link issues (missing optional sources, blocking sync).
+2. Apply model-card sampling defaults and recognize Inkling `inkling2_loop`
+   GGUFs during vocabulary loading (with sampling override tests).
+3. Ignore signed-zero differences in the FP16 parity diagnostic.
+
+## Updating the pin
+
+1. Update `sources.json` (matching UnbiasedStrata's `third_party/llama.cpp`
+   gitlink) and drop patches superseded upstream.
+2. Run `nix flake check --offline` (after prefetching) and on AMD hardware run
+   `nix run .#check-gpu` plus both Qwen runners before changing defaults—a
+   CPU-only frontend check does not validate the HIP engine.
