@@ -55,4 +55,5 @@ to run in the background (managed with `-- status`, `-- logs`, `-- stop`).
   for Qwen3.8 Flash-Next and Inkling fallback).
 - **Nix usage, presets & NixOS modules:** [nix/USAGE.md](nix/USAGE.md)
 - **Layout & security model:** [nix/README.md](nix/README.md)
+- **Tested models & sources:** [docs/models.md](docs/models.md)
 - **Benchmarks:** [docs/benchmarks.md](docs/benchmarks.md)
