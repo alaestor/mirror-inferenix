@@ -1,3 +1,7 @@
+---
+include_toc: true
+---
+
 # Native Strata usage
 
 Run these commands from the inferenix checkout root, beside `flake.nix`,
@@ -30,11 +34,11 @@ for setup instructions for your GPU and distro.
 ## Choose build parallelism
 
 Both models build with four parallel jobs by default. Use `--jobs N` to
-change that limit. For example, to build Inkling with eight jobs after fetching
-its sources:
+change that limit. For example, to build Qwen3.8 Flash-Next with eight jobs
+after fetching its sources:
 
 ```bash
-./native/strata/build.sh inkling2mini --jobs 8
+./native/strata/build.sh qwen38 --jobs 8
 ```
 
 Try `--jobs 2` if compilation slows down your desktop. This option only
@@ -48,32 +52,38 @@ filenames. Relative paths in these examples are relative to the checkout
 root. Full paths work too, so you don't have to move any downloads.
 
 ```bash
-INFERENIX_MODEL_INKLING2MINI="models/inkling-2-mini.gguf"
-INFERENIX_MODEL_QWEN38="models/qwen38-00001-of-00002.gguf"
+# Qwen3.8 Flash-Next
+INFERENIX_MODEL_QWEN38="models/Qwen3.8-Flash-Next-00001-of-00002.gguf"
 INFERENIX_PREPARED_DIR_QWEN38="$HOME/.local/share/unbiased-strata/qwen38"
+
+# Inkling 2 Mini (compatibility fallback)
+INFERENIX_MODEL_INKLING2MINI="models/inkling-2-mini.gguf"
 ```
 
-Inkling needs one GGUF. Qwen needs both shards in the same directory with
-their original filenames. Point at the first shard; `INFERENIX_PREPARED_DIR_QWEN38`
-defaults to `${XDG_DATA_HOME:-$HOME/.local/share}/unbiased-strata/qwen38` and
-should point to the directory that contains `pack/`, rather than to `pack/`
-itself. Use a different pack directory for each set of weights.
+Qwen3.8 Flash-Next needs both shards in the same directory with their original
+filenames. Point at the first shard; `INFERENIX_PREPARED_DIR_QWEN38` defaults
+to `${XDG_DATA_HOME:-$HOME/.local/share}/unbiased-strata/qwen38` and should
+point to the directory that contains `pack/`, rather than to `pack/` itself.
+Use a different pack directory for each set of weights. Inkling 2 Mini needs
+only a single GGUF.
 
 For a separate config, use `--env-file PATH` on prepare or serve, or set
 `INFERENIX_ENV_FILE`. The flag wins over the variable, and either replaces
 `.env`. Inferenix reads the selected file as Bash, so only use configs you
 trust.
 
-## Build and run Qwen3.8 Swift
+## Build and run
+
+The fetch step verifies the pinned Git commits and exports their source
+trees. The build uses local sources. Both write under `native/strata/.work/`;
+rerun them after updating the checkout.
+
+### Qwen3.8 Flash-Next
 
 ```bash
 ./native/strata/fetch-sources.sh qwen38
 ./native/strata/build.sh qwen38
 ```
-
-The fetch step verifies the pinned Git commits and exports their source
-trees. The build uses local sources. Both write under `native/strata/.work/`;
-rerun them after updating the checkout.
 
 If you already have a working pack, skip preparation. Otherwise, create
 the Python environment and prepare the pack once. This uses additional
@@ -98,6 +108,26 @@ directory.
 To run Qwen in the background instead, pass `start` (`./native/strata/run.sh qwen38 start`).
 Use `./native/strata/run.sh qwen38 status`, `logs`, or `stop` to manage it.
 Those three commands don't need a GPU or model config.
+
+### Inkling 2 Mini
+
+```bash
+./native/strata/fetch-sources.sh inkling2mini
+./native/strata/build.sh inkling2mini
+```
+
+No pack preparation or systemd user service is needed. Launch with your
+configured `.env` or pass `--model` directly:
+
+```bash
+./native/strata/run.sh inkling2mini
+# or override per run:
+./native/strata/run.sh inkling2mini --model /path/to/inkling-2-mini.gguf -- --kv fp8
+```
+
+Pass engine flags after `--` (for example, `-- --kv fp8` or `-- --draft off`).
+For the default Inkling backend with `163840` context and CPU vision, use
+[`native/maya/`](../maya/README.md).
 
 ## Check readiness
 

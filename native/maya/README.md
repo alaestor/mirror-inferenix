@@ -1,3 +1,7 @@
+---
+include_toc: true
+---
+
 # Native Linux (Maya `maya-ik2`)
 
 Build and run **Inkling 2 Mini** on AMD HIP with the default Inkling backend
@@ -16,7 +20,7 @@ The scripts never install system packages or download model weights.
 
 ---
 
-### 1. Install dependencies
+## 1. Install dependencies
 
 You need x86-64 Linux (glibc, AVX2 CPU, working `amdgpu` driver), Bash,
 Git >= 2.29, GNU coreutils, `grep`, `util-linux`, `jq`, `tar`, `patch`,
@@ -42,7 +46,7 @@ python3 -m venv .venv
 .venv/bin/python -m pip install jinja2 regex psutil pillow
 ```
 
-### 2. Fetch and build
+## 2. Fetch and build
 
 `build.sh` and `run.sh` automatically detect your primary supported AMD GPU
 (preferring a discrete Radeon over an integrated GPU and honoring
@@ -65,7 +69,7 @@ Note: `maya-ik2` PR #25's WMMA prefill kernels (`IK2_HBPF=183`) are `gfx11`-only
 (RDNA 3 / 3.5, validated on `gfx1100`). Non-`gfx11` targets automatically keep
 `IK2_HBPF` off at runtime.
 
-### 3. Run Inkling 2 Mini
+## 3. Run Inkling 2 Mini
 
 Pass a compatible Unsloth GGUF directly:
 
@@ -76,7 +80,7 @@ Pass a compatible Unsloth GGUF directly:
 Or copy [`.env.template`](../../.env.template) to `.env`, set
 `INFERENIX_MODEL_INKLING2MINI`, and run `./native/maya/run.sh`.
 
-### 4. Check readiness
+## 4. Check readiness
 
 ```bash
 curl --fail http://127.0.0.1:8080/health
@@ -84,7 +88,7 @@ curl --fail http://127.0.0.1:8080/health
 
 ---
 
-### Defaults and options
+## Defaults and options
 
 - **Server:** `127.0.0.1:8080` (`INFERENIX_HOST_INKLING2MINI`,
   `INFERENIX_PORT_INKLING2MINI`), optional `INFERENIX_API_KEY_INKLING2MINI`.

@@ -1,3 +1,7 @@
+---
+include_toc: true
+---
+
 # Benchmarks
 
 Validated local inference measurements on `apc` and `armatus` (recorded 2026-12-04, updated 2026-12-09).
