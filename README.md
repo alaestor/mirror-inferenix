@@ -3,12 +3,15 @@
 [![License MIT](https://img.shields.io/badge/LICENSE-MIT-GREEN)](LICENSE)
 ![Hallucinated Slop](https://img.shields.io/badge/%E2%80%94_Hallucinated%20Slop_%E2%80%94-red)
 
-Model-specific LLM inference stacks packaged for Linux with Nix (plus standalone
-native Linux scripts). Each launcher targets one model family and backend—no
-runtime routing, and model weights are always supplied locally by you.
+A portmanteau of *Inference* and *Nix*, InfereNix is a flake for model-specific
+inference stacks packaged for Linux and Nix, focused on hardware for my
+personal usecases (and those of a few friends).
+Some packages include custom patches or downstream from unmerged PRs.
 
-Defaults target AMD `gfx1100` on x86-64 Linux (`amdgpu`, `/dev/kfd`, and render
-node access); NixOS modules also support CUDA builds.
+Nix defaults target AMD `gfx1100` on x86-64 Linux 
+(`amdgpu`, `/dev/kfd`, and render node access);
+NixOS modules also support CUDA builds.
+Native scripts auto-detect AMD GPUs.
 
 ## Launchers
 
