@@ -1,4 +1,4 @@
-# Experimental Maya (`maya-ik2`) HIP backend
+# Maya (`maya-ik2`) HIP backend
 
 Builds `maya-ik2` from [`alesha-pro/maya-inkling-mini` PR #25](https://github.com/alesha-pro/maya-inkling-mini/pull/25)
 (`4c55368e`) with local patches:
@@ -19,8 +19,8 @@ Builds `maya-ik2` from [`alesha-pro/maya-inkling-mini` PR #25](https://github.co
 
 ## Compatibility
 
-This backend is experimental and stricter about quant layouts than
-[Niko Strata `0.1.67`](../strata/README.md):
+This is the default Inkling 2 Mini backend, but it is stricter about quant
+layouts than [Niko Strata `0.1.67`](../strata/README.md):
 
 - **Supported expert quants:** `NVFP4`, `Q8_0`, `Q5_K`, `Q6_K`, `IQ3_XXS`,
   `IQ4_XS` (validated on Unsloth `Inkling-2-Mini-UD-Q4_K_M.gguf` and

@@ -1,13 +1,13 @@
-# Native Linux (Experimental Maya `maya-ik2`)
+# Native Linux (Maya `maya-ik2`)
 
-Build and run **Inkling 2 Mini** on AMD HIP with the experimental
-[`alesha-pro/maya-inkling-mini` PR #25](https://github.com/alesha-pro/maya-inkling-mini/pull/25)
-backend without Nix.
+Build and run **Inkling 2 Mini** on AMD HIP with the default Inkling backend
+([`alesha-pro/maya-inkling-mini` PR #25](https://github.com/alesha-pro/maya-inkling-mini/pull/25))
+without Nix.
 
-> **Experimental & picky about quants:** `maya-ik2` PR #25 only decodes
-> `NVFP4`, `Q8_0`, `Q5_K`, `Q6_K`, `IQ3_XXS`, and `IQ4_XS` experts (validated
-> on Unsloth `Inkling-2-Mini-UD-Q4_K_M.gguf` and `UD-Q4_K_XL.gguf`) and
-> accepts only Thinking Machines' BF16 `mtp.safetensors` drafter. For
+> **Quant & drafter limits:** `maya-ik2` PR #25 only decodes `NVFP4`, `Q8_0`,
+> `Q5_K`, `Q6_K`, `IQ3_XXS`, and `IQ4_XS` experts (validated on Unsloth
+> `Inkling-2-Mini-UD-Q4_K_M.gguf` and `UD-Q4_K_XL.gguf`) and accepts only
+> Thinking Machines' BF16 `mtp.safetensors` drafter. For
 > `Swift-Inkling-2-Mini-Q4_1` / `Q4_K_M` or Qwen3.8, use
 > [`native/strata/`](../strata/README.md).
 
@@ -86,16 +86,25 @@ curl --fail http://127.0.0.1:8080/health
 
 ### Defaults and options
 
-- Listens on `127.0.0.1:8080` (`INFERENIX_HOST_INKLING2MINI`,
-  `INFERENIX_PORT_INKLING2MINI`).
-- Context defaults to `163840` tokens (`INFERENIX_CTX_INKLING2MINI`) and KV
-  cache defaults to `fp8` (`INFERENIX_KV_INKLING2MINI=fp8` or `fp16`).
-- Optional `INFERENIX_MMPROJ_INKLING2MINI` (or `--mmproj PATH`) enables CPU
-  image encoding through `maya-vision` with Unsloth's `mmproj-BF16.gguf` (0
-  VRAM); `INFERENIX_VISION_THREADS_INKLING2MINI` overrides the CPU thread
-  count.
-- Extracts the tokenizer once into
-  `${XDG_CACHE_HOME:-$HOME/.cache}/inferenix/inkling2mini-maya`.
-- Sets `MAYA_UPDATE_CHECK=0` and validated `gfx1100` defaults
-  (`IK2_FUSE_MASK=0xf14f`, `IK2_GRAPH=1`, `IK2_HBPF=183`, `IK2_MEMTRIM=0x13`),
-  all overridable via environment variables.
+- **Server:** `127.0.0.1:8080` (`INFERENIX_HOST_INKLING2MINI`,
+  `INFERENIX_PORT_INKLING2MINI`), optional `INFERENIX_API_KEY_INKLING2MINI`.
+- **Context & KV:** `163840` tokens (`INFERENIX_CTX_INKLING2MINI`), `fp8` KV
+  cache (`INFERENIX_KV_INKLING2MINI=fp8` or `fp16`).
+- **Vision (CPU, 0 VRAM):** `INFERENIX_MMPROJ_INKLING2MINI` (or `--mmproj PATH`)
+  with Unsloth's `mmproj-BF16.gguf`; `INFERENIX_VISION_THREADS_INKLING2MINI`
+  overrides the CPU thread count.
+- **Drafter & reasoning:** optional `INFERENIX_DRAFT_INKLING2MINI` (BF16
+  `mtp.safetensors` only), `INFERENIX_REASONING_EFFORT_INKLING2MINI`
+  (`auto`, named level, or `0..0.99`), and
+  `INFERENIX_REASONING_EFFORT_MAX_INKLING2MINI` (ceiling). Shared sampling env
+  vars (`INFERENIX_TEMPERATURE`, etc.) are ignored; Maya uses request/model
+  sampling.
+- **Cache & tuning:** extracts tokenizer files once into
+  `${XDG_CACHE_HOME:-$HOME/.cache}/inferenix/inkling2mini-maya`
+  (`INFERENIX_CACHE_DIR_INKLING2MINI`). Sets `MAYA_UPDATE_CHECK=0` and
+  `gfx1100` defaults (`IK2_FUSE_MASK=0xf14f`, `IK2_GRAPH=1`, `IK2_HBPF=183`,
+  `IK2_MEMTRIM=0x13`), all overridable via environment variables.
+
+See [`.env.template`](../../.env.template) for all variables and
+[Troubleshooting](../strata/TROUBLESHOOT.md) for ROCm paths and `/dev/kfd`
+permissions.

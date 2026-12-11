@@ -1,10 +1,14 @@
-# Native troubleshooting
+# Native troubleshooting (ROCm & Strata)
+
+ROCm path, library, and `/dev/kfd` notes below apply to both `native/strata/`
+and `native/maya/` (build logs live under `native/<backend>/.work/build/<gpu>/`).
 
 ## Dependency check or build failure
 
 If the dependency check says "Trying the build anyway," let the build
 continue. The check can't recognize every ROCm layout. If the build
-fails, look under `native/strata/.work/build/<gpu>/<model>/`.
+fails, look under `native/strata/.work/build/<gpu>/<model>/` (or
+`native/maya/.work/build/<gpu>/maya/`).
 `dependencies.log` has the compiler check, and `configure-*.log` has
 the CMake configuration output.
 

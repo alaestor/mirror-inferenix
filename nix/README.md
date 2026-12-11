@@ -29,10 +29,12 @@ output hash. A hash pins the bytes. It does not make the fetched code safe.
 
 Build backend binaries from pinned sources. Do not run upstream installers
 or updaters, package their download-and-execute flows, or add unsigned
-binary caches. The Strata package builds and installs only the standalone
-Inkling HIP target. The Inkling runner uses the UnbiasedStrata HTTP frontend,
-not upstream Strata's application. New source pins need a review of the
-build targets and the executable path the runner actually uses.
+binary caches. For Inkling, the Maya package builds only `maya-ik2` and CPU
+`maya-vision` served via Maya's Python HTTP server (`MAYA_UPDATE_CHECK=0`),
+while the Strata package builds only Niko's standalone Inkling HIP target
+served via the UnbiasedStrata HTTP frontend (not upstream Strata's
+application). New source pins need a review of the build targets and the
+executable path the runner actually uses.
 
 Users supply model weights, projectors, and draft tensors as host or Nix
 store paths. Keep model acquisition outside this flake.

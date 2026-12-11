@@ -35,9 +35,11 @@ when launching a runner. Do not add runtime routing.
 ## Trust boundaries and validation
 
 - Review the upstream code the package actually builds and runs. For
-  Inkling, build only Niko's pinned standalone HIP engine and serve it
-  through UnbiasedStrata. Do not invoke upstream installers, updaters or
-  download-and-execute paths. PolyStrata is not installed separately.
+  Inkling, build only the pinned standalone engines: Maya's `maya-ik2` + CPU
+  `maya-vision` served via Maya's HTTP server (`MAYA_UPDATE_CHECK=0`), or
+  Niko's standalone HIP engine served through UnbiasedStrata. Do not invoke
+  upstream installers, updaters or download-and-execute paths. PolyStrata is
+  not installed separately.
 - Keep Linux Nix sandboxing on, with fallback off. Separate hashed
   acquisition from compilation and serving. Fixed-output fetchers have
   network access; a hash checks bytes, not trustworthiness. Leave model

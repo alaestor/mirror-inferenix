@@ -1,8 +1,10 @@
-# Native usage
+# Native Strata usage
 
 Run these commands from the inferenix checkout root, beside `flake.nix`,
-as your regular user. If you're starting with Inkling 2 Mini, the
-[quick start and dependency list](README.md) cover the basics.
+as your regular user. For quick start and dependencies, see
+[native/strata/README.md](README.md) (or [`native/maya/`](../maya/README.md)
+for the default Maya Inkling backend). GPU auto-detection below applies to both
+native backends.
 
 ## Choose a GPU target
 

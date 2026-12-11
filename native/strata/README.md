@@ -4,9 +4,9 @@ Build and run **Inkling 2 Mini** (Niko Strata `0.1.67`) or **Qwen3.8 Flash-Next*
 (UnbiasedStrata) on an AMD Radeon without Nix.
 
 Use this backend for Qwen3.8 or broader Inkling quant compatibility
-(`Swift-Inkling-2-Mini-Q4_1`, `Q4_K_M`, Unsloth `UD-*`). For the experimental
-`maya-ik2` PR #25 backend (faster on Unsloth `UD-Q4_K_M` / `UD-Q4_K_XL`), see
-[`native/maya/`](../maya/README.md).
+(`Swift-Inkling-2-Mini-Q4_1`, `Q4_K_M`, Unsloth `UD-*`). For the default,
+faster Inkling backend (`maya-ik2` PR #25, Unsloth `UD-Q4_K_M`/`UD-Q4_K_XL` +
+CPU vision), see [`native/maya/`](../maya/README.md).
 
 All commands run from the `inferenix` checkout root (beside `flake.nix`).
 The scripts never install system packages or download model weights.
@@ -53,6 +53,13 @@ Pass your local GGUF directly:
 
 Or copy [`.env.template`](../../.env.template) to `.env`, set
 `INFERENIX_MODEL_INKLING2MINI`, and run `./native/strata/run.sh inkling2mini`.
+
+- **Inkling defaults:** `4096` ctx (`INFERENIX_CTX_INKLING2MINI`),
+  `4096 MiB` VRAM reserve (`INFERENIX_VRAM_RESERVE_MIB_INKLING2MINI`), `auto`
+  KV (`INFERENIX_KV_INKLING2MINI=auto|fp8|fp16`), optional native drafter
+  (`INFERENIX_DRAFT_INKLING2MINI`), and shared sampling vars
+  (`INFERENIX_TEMPERATURE`, etc.). Vision (`mmproj`) is only supported in
+  [`native/maya/`](../maya/README.md).
 
 ### 4. Prepare and run Qwen3.8
 
