@@ -62,6 +62,7 @@ run_serve() (
   source "$common"
   source "$inputs"
   qwen38_engine=/fake/strata
+  qwen38_backend=${FAKE_SD_BACKEND-hip}
   qwen38_vision=/fake/strata-vision
   qwen38_python=/fake/python
   qwen38_sd_cli=${FAKE_SD_CLI-/fake/sd-cli}
@@ -164,6 +165,7 @@ grep -F 'Vision projector (mmproj) is not a readable, nonempty file' stderr
 # Default Arm 3b validated settings on a complete pack with MTP.
 run_serve 'model shard.gguf' 'prepared data' > stdout 2> stderr
 [[ $(jq -r '.model_name' "$cfg") == qwen3.8-flash-next ]]
+[[ $(jq -r '.backend' "$cfg") == hip ]]
 jq -e '.args | index("prepared data/mtp") != null' "$cfg" >/dev/null
 jq -e '.args | index("--kv") as $i | $i != null and .[$i + 1] == "k8v4"' "$cfg" >/dev/null
 jq -e '.args | index("--kv-resident") as $i | $i != null and .[$i + 1] == "20480"' "$cfg" >/dev/null

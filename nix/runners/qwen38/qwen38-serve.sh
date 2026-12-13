@@ -279,6 +279,7 @@ cfg_file=$runtime_dir/inferenix-qwen38-${STRATA_PORT:-8080}.json
 umask 077
 jq -n \
   --arg exe "$qwen38_engine" \
+  --arg backend "${qwen38_backend:-}" \
   --arg model_name "$STRATA_QWEN38_MODEL_NAME" \
   --argjson args "$args_json" \
   --argjson env "$env_json" \
@@ -292,6 +293,7 @@ jq -n \
     args: $args,
     env: $env
   }
+  + (if $backend != "" then { backend: $backend } else {} end)
   + (if $vision != null then { vision: $vision } else {} end)
   + (if $images != null then { images: $images } else {} end)
   + (if ($sampling | length) > 0 then { sampling: $sampling } else {} end)

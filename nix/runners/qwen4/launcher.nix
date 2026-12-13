@@ -86,6 +86,7 @@ let
           }
         }
         qwen4_engine=${strata}/bin/strata
+        qwen4_backend=${strata.backend or "hip"}
         qwen4_vision=${vision}/bin/strata-vision
         qwen4_python=${strataPython}/bin/strata-qwen4-python
         qwen4_sd_cli=${if sdCli != null then "${sdCli}/bin/sd-cli" else ""}

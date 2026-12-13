@@ -43,6 +43,7 @@ run_serve() {
     source "$2"
     serve_script=$3
     qwen4_engine=/fake/strata
+    qwen4_backend=${FAKE_SD_BACKEND-hip}
     qwen4_vision=/fake/strata-vision
     qwen4_python=/fake/python
     qwen4_sd_cli=${FAKE_SD_CLI-/fake/sd-cli}
@@ -61,6 +62,7 @@ grep -Fx '0.0.0.0' <<< "$out" >/dev/null
 grep -Fx '8081' <<< "$out" >/dev/null
 cfg=$tmp/runtime/inferenix-qwen4-8081.json
 [[ $(jq -r '.exe' "$cfg") == /fake/strata ]]
+[[ $(jq -r '.backend' "$cfg") == hip ]]
 [[ $(jq -r '.model_name' "$cfg") == qwen4-35b-a3b ]]
 [[ $(jq -r '.vision.exe' "$cfg") == /fake/strata-vision ]]
 [[ $(jq -r '.vision.gpu' "$cfg") == false ]]
@@ -142,6 +144,7 @@ preserved=$(
     source "$2"
     serve_script=$3
     qwen4_engine=/fake/strata
+    qwen4_backend=${FAKE_SD_BACKEND-hip}
     qwen4_vision=/fake/strata-vision
     qwen4_python=/fake/python
     qwen4_run() { printf "%s\n" "$STRATA_ALLOWED_HOSTS"; }

@@ -146,7 +146,7 @@ effectiveStdenv.mkDerivation {
   '';
 
   passthru = {
-    inherit src vision;
+    inherit src vision backend;
   };
 
   meta = {

@@ -161,6 +161,7 @@ if [[ $target_model == qwen4 ]]; then
   # shellcheck disable=SC2034
   qwen4_has_gpu_flag=1
   qwen4_engine=
+  qwen4_backend=hip
   qwen4_vision=
   qwen4_python=
   qwen4_sd_cli=
@@ -200,6 +201,7 @@ qwen38_usage_cmd='native/strata/run.sh qwen38'
 # shellcheck disable=SC2034
 qwen38_has_gpu_flag=1
 qwen38_engine=
+qwen38_backend=hip
 qwen38_vision=
 qwen38_python=
 qwen38_sd_cli=
