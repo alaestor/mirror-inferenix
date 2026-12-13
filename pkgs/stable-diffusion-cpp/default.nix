@@ -107,9 +107,19 @@ effectiveStdenv.mkDerivation {
   '';
 
   doInstallCheck = true;
-  installCheckPhase = ''
-    "$out/bin/sd-cli" --help >/dev/null
-  '';
+  installCheckPhase =
+    if useCuda then
+      ''
+        # autoAddDriverRunpath replaces CUDA stub paths with /run/opengl-driver/lib,
+        # which does not exist in the Nix build sandbox. Verify the binary and its
+        # driver RUNPATH instead of executing it.
+        test -x "$out/bin/sd-cli"
+        readelf -d "$out/bin/sd-cli" | grep -q '/run/opengl-driver/lib'
+      ''
+    else
+      ''
+        "$out/bin/sd-cli" --help >/dev/null
+      '';
 
   passthru = {
     inherit backend gpuArch ggmlSource;
