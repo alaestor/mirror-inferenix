@@ -30,6 +30,11 @@ let
     name = "strata-qwen38-python";
     text = ''
       export PYTHONPATH=${runtimeAssets}/terminal''${PYTHONPATH:+:$PYTHONPATH}
+      ${pkgs.lib.optionalString ((strata.backend or "hip") == "cuda") ''
+        if [[ -d /run/opengl-driver/lib ]]; then
+          export LD_LIBRARY_PATH="''${LD_LIBRARY_PATH:+$LD_LIBRARY_PATH:}/run/opengl-driver/lib"
+        fi
+      ''}
       exec ${python}/bin/python3 "$@"
     '';
   };
