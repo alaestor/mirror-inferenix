@@ -13,8 +13,8 @@ ROCm path, library, and `/dev/kfd` notes apply to both `native/strata/` and
 - **Custom ROCm path:** Scripts check `ROCM_PATH` (or `/opt/rocm`) automatically.
   For another location, export `ROCM_PATH`.
 - **HIP compiler overrides:** If CMake cannot locate the HIP compiler, set
-  `HIPCXX` to ROCm's `clang++` (Qwen3.8) or `INFERENIX_NATIVE_HIPCC` to `hipcc`
-  / `clang++` (Inkling 2 Mini).
+  `HIPCXX` to ROCm's `clang++` (`qwen4`, `qwen38`, `images`) or
+  `INFERENIX_NATIVE_HIPCC` to `hipcc` / `clang++` (`inkling2mini`).
 
 ## Missing library or inaccessible GPU
 
@@ -34,8 +34,8 @@ ROCm path, library, and `/dev/kfd` notes apply to both `native/strata/` and
   user. Sign in directly rather than through `sudo` or `su`.
 - **Missing cgroup memory files:** Confirm cgroup v2 memory accounting and
   delegation are enabled for user services.
-- **Lower-RAM hosts:** Qwen3.8 runs inside a user service even in the foreground
-  so the memory cap (`48G`) and `MemorySwapMax=0` apply. On hosts with less RAM,
-  lower `INFERENIX_MEMORY_MAX_QWEN38` (with suffix, e.g. `32G`) and
-  `INFERENIX_RAM_CAP_GIB_QWEN38` (integer GiB, kept below the service cap)
-  together.
+- **Lower-RAM hosts:** Qwen4 and Qwen3.8 run inside a user service even in the
+  foreground so the memory cap (`48G`) and `MemorySwapMax=0` apply. On hosts
+  with less RAM, lower `INFERENIX_MEMORY_MAX_<FAMILY>` (with suffix, e.g.
+  `32G`) and `INFERENIX_RAM_CAP_GIB_<FAMILY>` (integer GiB, kept below the
+  service cap) together.

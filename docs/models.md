@@ -57,3 +57,17 @@ drops to 80.7%.
 Supported by the `qwen36` launcher (`strata-poly`, direct foreground process)
 for single-file GGUFs such as `UD-Q4_K_XL` and optional `mmproj`; no formal
 benchmark sweep is recorded in [`docs/benchmarks.md`](benchmarks.md) yet.
+
+### Qwen-Image-2.1-Turbo *(optional on `qwen4` / `qwen38`)*
+
+Enabled via `INFERENIX_IMAGE_MODEL` (plus optional `_QWEN4` / `_QWEN38`
+overrides) using [`sd-cli`](../pkgs/stable-diffusion-cpp/) through Strata's
+`POST /v1/images/generations` endpoint. Place all three files in one directory
+for automatic sibling discovery (or set `INFERENIX_IMAGE_VAE` and
+`INFERENIX_IMAGE_LLM` explicitly).
+
+| Role | Repository | Expected filename(s) | Notes |
+| --- | --- | --- | --- |
+| **Denoiser** (`INFERENIX_IMAGE_MODEL`) | [unsloth/Qwen-Image-2.1-Turbo-GGUF](https://huggingface.co/unsloth/Qwen-Image-2.1-Turbo-GGUF) | `qwen-image-2.1-turbo-Q4_K_M.gguf` (~4.2 GB), `-Q6_K.gguf` (~6.3 GB), or `-Q8_0.gguf` (~7.6 GB) | Distributed under the **Qwen Research License** (non-commercial research; review upstream license terms before use). |
+| **VAE** (`INFERENIX_IMAGE_VAE`) | [unsloth/Qwen-Image-2.1-FP8](https://huggingface.co/unsloth/Qwen-Image-2.1-FP8) | `qwen_image_2.1_vae_bf16.safetensors` (~0.7 GB) | Auto-discovered beside the denoiser GGUF. |
+| **Text encoder** (`INFERENIX_IMAGE_LLM`) | [unsloth/Qwen3-VL-8B-Instruct-GGUF](https://huggingface.co/unsloth/Qwen3-VL-8B-Instruct-GGUF) | `Qwen3-VL-8B-Instruct-UD-Q4_K_XL.gguf` (~5.1 GB) | Auto-discovered beside the denoiser GGUF. |

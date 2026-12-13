@@ -4,10 +4,11 @@ include_toc: true
 
 # Native Linux (Strata)
 
-Build and run **Qwen3.8 Flash-Next** (UnbiasedStrata) or **Inkling 2 Mini**
-(Niko Strata `0.1.67`, compatibility fallback) on AMD ROCm without Nix.
-For the default, faster Inkling 2 Mini backend (`maya-ik2` + CPU vision), see
-[`native/maya/`](../maya/README.md).
+Build and run **Qwen4-35B-A3B**, **Qwen3.8 Flash-Next** (Strata `v0.2.29` + CPU
+`strata-vision`, with optional **Qwen-Image-2.1-Turbo** via `sd-cli`), or
+**Inkling 2 Mini** (Niko Strata `0.1.67`, compatibility fallback) on AMD ROCm
+without Nix. For the default, faster Inkling 2 Mini backend (`maya-ik2` + CPU
+vision), see [`native/maya/`](../maya/README.md).
 
 ## Clone and install dependencies
 
@@ -24,71 +25,47 @@ sudo zypper install \
   python3 python3-pip
 ```
 
-## Qwen3.8 Flash-Next
+## Qwen4 / Qwen3.8 Flash-Next
 
-### 1. Place both GGUF shards
+### 1. Place GGUF shards and create `.env`
 
-```bash
-mkdir -p models
-```
+Put both GGUF shards in a local folder keeping their original filenames, then
+copy [`.env.template`](../../.env.template) to `.env` in the repo root and set
+`INFERENIX_MODEL_QWEN4` + `INFERENIX_PREPARED_DIR_QWEN4` (or `*_QWEN38`).
 
-Put both shards in `models/` (or any local folder) keeping their original filenames.
+### 2. Fetch, build, and prepare
 
-### 2. Create `.env` in the repo root
-
-Alongside `flake.nix` (or copy [`.env.template`](../../.env.template)):
-
-```bash
-INFERENIX_MODEL_QWEN38="models/Qwen3.8-Flash-Next-00001-of-00002.gguf"
-INFERENIX_PREPARED_DIR_QWEN38="packs/qwen38"
-# Optional MTP drafter (packed Q2_0 GGUF or raw BF16 tensor dir with mtp-manifest.json):
-# INFERENIX_MTP_SOURCE_QWEN38="/path/to/draft-tensors"
-
-INFERENIX_CTX_QWEN38=8192
-INFERENIX_RAM_CAP_GIB_QWEN38=40
-INFERENIX_MEMORY_MAX_QWEN38=48G
-INFERENIX_VRAM_RESERVE_MIB_QWEN38=4096
-```
-
-Point `INFERENIX_MODEL_QWEN38` at shard 1; `INFERENIX_PREPARED_DIR_QWEN38` is
-the parent directory that holds `pack/` (and optional `mtp/`). RAM cap is in
-GiB; VRAM reserve is in MiB.
-
-### 3. Fetch, build, and prepare
-
-`build.sh` auto-detects your GPU and always builds fresh. Use `--gpu TARGET` to
-override and `--jobs N` to change parallelism (default: physical cores minus 1):
+`build.sh` auto-detects your GPU and builds fresh (override with `--gpu TARGET`
+or `--jobs N`). Substitute `qwen38` for `qwen4` as needed:
 
 ```bash
-./native/strata/fetch-sources.sh qwen38
-./native/strata/build.sh qwen38
+./native/strata/fetch-sources.sh qwen4
+./native/strata/build.sh qwen4
 
 python3 -m venv .venv
-.venv/bin/python -m pip install numpy regex pyyaml tqdm
-./native/strata/prepare-qwen38.sh
+.venv/bin/python -m pip install numpy jinja2 regex pyyaml tqdm requests pillow psutil zstandard
+./native/strata/prepare-qwen4.sh
+```
+
+### 3. Optional: Qwen-Image-2.1-Turbo
+
+To enable `POST /v1/images/generations` alongside `qwen4` or `qwen38` (dynamically
+sharing VRAM with chat), build `sd-cli` and set `INFERENIX_IMAGE_MODEL` in `.env`:
+
+```bash
+./native/strata/fetch-sources.sh images
+./native/strata/build.sh images
 ```
 
 ### 4. Launch and check readiness
 
-`run.sh` checks GPU initialization with `strata-device` automatically:
-
 ```bash
-./native/strata/run.sh qwen38
-```
-
-Check readiness from another terminal:
-
-```bash
+./native/strata/run.sh qwen4        # or: qwen38
 curl --fail http://127.0.0.1:8080/health
 ```
 
-Stop with `Ctrl-C`, or run detached (`./native/strata/run.sh qwen38 start`) and manage via:
-
-```bash
-./native/strata/run.sh qwen38 status
-./native/strata/run.sh qwen38 logs
-./native/strata/run.sh qwen38 stop
-```
+Stop with `Ctrl-C`, or run detached (`./native/strata/run.sh qwen4 start`) and
+manage with `status`, `logs`, and `stop`.
 
 ## Inkling 2 Mini (compatibility fallback)
 

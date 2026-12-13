@@ -17,17 +17,19 @@ packages or download model weights.
   Git >= 2.29, GNU coreutils, `grep`, `util-linux`, `jq`, `tar`, `patch`,
   CMake >= 3.24, Ninja, C/C++20 toolchain, and ROCm HIP (`hipcc`,
   `rocm-hip-devel`, `hipblas-devel`, `rocblas-devel`, `hipblaslt-devel`).
-- **Qwen3.8 Flash-Next only:** Python 3 (`venv`/`pip`, with `numpy`, `regex`,
-  `pyyaml`, `tqdm` for pack preparation) and a systemd user manager.
+- **Qwen4 / Qwen3.8 Flash-Next only:** Python 3 (`venv`/`pip`, with `numpy`,
+  `jinja2`, `regex`, `pyyaml`, `tqdm`, `requests`, `pillow`, `psutil`, and
+  `zstandard` for pack preparation and Strata's HTTP server) and a systemd user
+  manager.
 
 ## Build options & workspace
 
-- **Targets:** Pass `qwen38`, `inkling2mini`, or `all` to `fetch-sources.sh`
-  and `build.sh`.
+- **Targets:** Pass `qwen4`, `qwen38`, `images`, `inkling2mini`, or `all` to
+  `fetch-sources.sh` and `build.sh`.
 - **GPU override:** Auto-detected by default (`gfx1100`, `gfx1201`); override
   with `--gpu TARGET` or `INFERENIX_GPU` (see [GPU targets](../README.md#gpu-targets)).
 - **Parallelism:** Builds default to physical CPU cores minus 1 (minimum 1).
-  Override with `--jobs N` (e.g. `./native/strata/build.sh qwen38 --jobs 8`, or
+  Override with `--jobs N` (e.g. `./native/strata/build.sh qwen4 --jobs 8`, or
   `--jobs 2` to keep the desktop responsive). Compilation-only; does not affect
   serving.
 - **Clean rebuilds:** `fetch-sources.sh` verifies pinned Git commits and
@@ -46,27 +48,46 @@ from the checkout root; absolute paths work anywhere without moving downloads.
 - **Trust note:** Scripts source the selected config as Bash—only use configs
   you trust.
 
-## Qwen3.8 Flash-Next
+## Qwen4 & Qwen3.8 Flash-Next
 
 - **Shards & pack directory:** Keep both GGUF shards in one directory with
-  their original filenames and point `INFERENIX_MODEL_QWEN38` at shard 1.
-  `INFERENIX_PREPARED_DIR_QWEN38` defaults to
-  `${XDG_DATA_HOME:-$HOME/.local/share}/unbiased-strata/qwen38` and must point
-  to the parent directory containing `pack/` (not `pack/` itself). Use a fresh
-  pack directory per set of weights.
-- **Pack preparation:** `./native/strata/prepare-qwen38.sh` requires a Python
-  environment with `numpy`, `regex`, `pyyaml`, and `tqdm` (auto-detects
-  `.venv/bin/python`), leaves the source GGUFs untouched, and skips already
-  existing `pack/` and `mtp/` directories. To rebuild a pack, use a new output
-  directory.
-- **MTP speculative decoding:** Set `INFERENIX_MTP_SOURCE_QWEN38` to a local
-  compatible `Q2_0` draft GGUF or raw BF16 tensor directory containing
-  `mtp-manifest.json`, then rerun `./native/strata/prepare-qwen38.sh`.
-- **Background service:** Pass `start` to detach (`./native/strata/run.sh qwen38 start`).
+  their original filenames and point `INFERENIX_MODEL_<FAMILY>` at shard 1.
+  `INFERENIX_PREPARED_DIR_QWEN4` defaults to
+  `${XDG_DATA_HOME:-$HOME/.local/share}/inferenix/qwen4` (and `qwen38` defaults
+  to `.../unbiased-strata/qwen38`); point to the parent directory containing
+  the prepared pack, using a fresh directory per set of weights. For `qwen4`
+  with standalone n-gram tables, set `INFERENIX_PLE_MODEL_QWEN4`.
+- **Pack preparation:** `./native/strata/prepare-qwen4.sh` and
+  `./native/strata/prepare-qwen38.sh` auto-detect `.venv/bin/python`, leave
+  source GGUFs untouched, and skip already prepared outputs.
+- **MTP speculative decoding:** Set `INFERENIX_MTP_SOURCE_QWEN4` (shard 1 for
+  embedded `blk.40`, a standalone MTP GGUF, or `.safetensors`; enable at
+  runtime with `INFERENIX_USE_MTP_QWEN4=1`) or `INFERENIX_MTP_SOURCE_QWEN38`
+  (packed `Q2_0` GGUF or raw BF16 tensor directory with `mtp-manifest.json`),
+  then rerun prepare.
+- **CPU vision:** Set `INFERENIX_MMPROJ_QWEN4` or `INFERENIX_MMPROJ_QWEN38` to
+  use the built CPU `strata-vision` helper (0 VRAM).
+- **Background service:** Pass `start` to detach (`./native/strata/run.sh qwen4 start`).
   Manage with `status`, `logs`, or `stop`—those three commands do not need a
   GPU or model config. See [Troubleshooting](TROUBLESHOOT.md#qwen-service-or-memory-error)
-  for memory cap tuning (`INFERENIX_MEMORY_MAX_QWEN38` and
-  `INFERENIX_RAM_CAP_GIB_QWEN38`).
+  for memory cap tuning (`INFERENIX_MEMORY_MAX_<FAMILY>` and
+  `INFERENIX_RAM_CAP_GIB_<FAMILY>`).
+
+## Image generation (`qwen4`, `qwen38`)
+
+Build the `images` target (`fetch-sources.sh images && build.sh images`) to
+compile `sd-cli` for the same GPU target, then set `INFERENIX_IMAGE_MODEL` (or
+`_QWEN4` / `_QWEN38`, or `--image-model`) to a local Qwen-Image-2.1-Turbo GGUF.
+Place `qwen_image_2.1_vae_bf16.safetensors` and
+`Qwen3-VL-8B-Instruct-UD-Q4_K_XL.gguf` in the same directory for automatic
+discovery, or set `INFERENIX_IMAGE_VAE` and `INFERENIX_IMAGE_LLM` explicitly
+(see [`docs/models.md`](../../docs/models.md)).
+
+Requests hit `POST /v1/images/generations` and are serialized with chat on the
+GPU. `INFERENIX_IMAGE_GPU_POLICY` defaults to `auto` (resolves to `keep` if
+enough VRAM is free, else `unload` on AMD HIP with conversation KV state saved
+and restored; `shrink` is NVIDIA CUDA only). `INFERENIX_IMAGE_RELOAD` defaults
+to `lazy` (`eager` reloads immediately after generation).
 
 ## Inkling 2 Mini
 

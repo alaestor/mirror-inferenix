@@ -17,8 +17,8 @@ Native scripts auto-detect AMD GPUs.
 
 | Launcher | Backend | Local inputs |
 | --- | --- | --- |
-| `qwen4` | [Strata `q4_lite`](pkgs/strata/) + CPU `strata-vision` | Qwen4-35B-A3B GGUF shards, prepared pack, optional `mmproj` |
-| `qwen38` | [Strata `flash_next`](pkgs/strata/) + CPU `strata-vision` | Qwen3.8 Flash-Next GGUF shards, prepared pack, optional MTP / `mmproj` |
+| `qwen4` | [Strata `q4_lite`](pkgs/strata/) + CPU `strata-vision` | Qwen4-35B-A3B GGUF shards, prepared pack, optional `mmproj` / Qwen-Image |
+| `qwen38` | [Strata `flash_next`](pkgs/strata/) + CPU `strata-vision` | Qwen3.8 Flash-Next GGUF shards, prepared pack, optional MTP / `mmproj` / Qwen-Image |
 | `qwen36` | [UnbiasedStrata](pkgs/strata-unbiased/) (`strata-poly`) | Qwen3.6-35B-A3B GGUF, optional `mmproj` |
 | `inkling2mini`, `inkling2mini-maya` | [Maya `maya-ik2` PR #25](pkgs/maya/) + CPU `maya-vision` *(default)* | Unsloth Inkling 2 Mini GGUF (`UD-Q4_K_M`, `UD-Q4_K_XL`), optional `mmproj` |
 | `inkling2mini-strata` | [Niko Strata `0.1.67`](pkgs/strata/) + UnbiasedStrata frontend *(fallback)* | Inkling 2 Mini GGUF (Unsloth `UD-*` and `Swift` quants) |
@@ -52,7 +52,7 @@ to run in the background (managed with `-- status`, `-- logs`, `-- stop`).
 
 - **Without Nix?** Start with the [native Linux guide](native/README.md)
   ([Maya](native/maya/README.md) for Inkling 2 Mini, [Strata](native/strata/README.md)
-  for Qwen3.8 Flash-Next and Inkling fallback).
+  for Qwen4, Qwen3.8 Flash-Next, optional Qwen-Image, and Inkling fallback).
 - **Nix usage, presets & NixOS modules:** [nix/USAGE.md](nix/USAGE.md)
 - **Layout & security model:** [nix/README.md](nix/README.md)
 - **Tested models & sources:** [docs/models.md](docs/models.md)

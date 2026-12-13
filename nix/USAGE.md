@@ -109,6 +109,33 @@ nix run .#qwen38 -- stop
 
 Replace `qwen38` with `qwen4` for Qwen4.
 
+## Image generation (`qwen4`, `qwen38`)
+
+Both `qwen4` and `qwen38` optionally serve Qwen-Image-2.1-Turbo through Strata's
+OpenAI-compatible `POST /v1/images/generations` endpoint using [`sd-cli`](../pkgs/stable-diffusion-cpp/).
+Requests are serialized with chat on the GPU; `sd-cli` runs per image and exits
+so it uses no idle VRAM.
+
+Set `INFERENIX_IMAGE_MODEL` (or `INFERENIX_IMAGE_MODEL_QWEN4` /
+`INFERENIX_IMAGE_MODEL_QWEN38`, or `--image-model`) to your local denoiser GGUF
+(`Q4_K_M`, `Q6_K`, or `Q8_0`). If `qwen_image_2.1_vae_bf16.safetensors` and
+`Qwen3-VL-8B-Instruct-UD-Q4_K_XL.gguf` sit in the same directory, the launcher
+discovers them automatically; otherwise set `INFERENIX_IMAGE_VAE` and
+`INFERENIX_IMAGE_LLM` (or `--image-vae` / `--image-llm`). See
+[`docs/models.md`](../docs/models.md) for file sources and licensing.
+
+- **`INFERENIX_IMAGE_GPU_POLICY`** (`auto` default, or `keep`, `shrink`, `unload`):
+  controls how chat yields VRAM during generation. `auto` keeps the LLM loaded
+  if enough free VRAM remains; otherwise it falls back to `shrink` on CUDA
+  (`--vram-elastic`, NVIDIA only) or `unload` on AMD HIP (saves and restores
+  conversation KV state across the image job).
+- **`INFERENIX_IMAGE_RELOAD`** (`lazy` default, or `eager`): after an `unload`,
+  reloads the LLM on the next chat request (`lazy`) or immediately after the
+  image completes (`eager`).
+- **NixOS modules:** Image support is off by default so chat-only hosts skip
+  building `sd-cli`. Set `enableImages = true` on `services.inferenix.qwen4` or
+  `services.inferenix.qwen38` (uses the module's `backend` and `gpuArch`).
+
 ## NixOS modules
 
 Available flake modules:
