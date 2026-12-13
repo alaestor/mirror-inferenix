@@ -5,8 +5,8 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
 
 usage() {
   cat <<'HELP'
-Usage: native/strata/run.sh {qwen38|inkling2mini} [--gpu TARGET] [--env-file PATH] [RUNNER_FLAGS...]
-       native/strata/run.sh qwen38 {start|stop|status|logs} [--gpu TARGET] [RUNNER_FLAGS...]
+Usage: native/strata/run.sh {qwen4|qwen38|inkling2mini} [--gpu TARGET] [--env-file PATH] [RUNNER_FLAGS...]
+       native/strata/run.sh {qwen4|qwen38} {start|stop|status|logs} [--gpu TARGET] [RUNNER_FLAGS...]
 
 Run `native/strata/run.sh <model> --help` for model-specific options and examples.
 HELP
@@ -56,22 +56,28 @@ runners=$repo/nix/runners
 source "$runners/launcher-common.sh"
 
 build=
-require_build() {
-  if [[ ! -f $build/ready ]]; then
+strata_v2_src=
+require_target_build() {
+  local want_target=$1 target_build=$2
+  if [[ ! -f $target_build/ready ]]; then
     local existing build_cmd
-    existing=$(native_existing_builds "$work" "$target_model")
+    existing=$(native_existing_builds "$work" "$want_target")
     if (( native_gpu_auto )); then
-      build_cmd="native/strata/build.sh $target_model"
+      build_cmd="native/strata/build.sh $want_target"
     else
-      build_cmd="native/strata/build.sh $target_model --gpu $gpu"
+      build_cmd="native/strata/build.sh $want_target --gpu $gpu"
     fi
     if [[ -n $existing ]]; then
-      native_fail "No completed build for $target_model ($gpu). Run $build_cmd (existing builds: $existing)."
+      native_fail "No completed build for $want_target ($gpu). Run $build_cmd (existing builds: $existing)."
     else
-      native_fail "No completed build for $target_model ($gpu). Run $build_cmd."
+      native_fail "No completed build for $want_target ($gpu). Run $build_cmd."
     fi
     return
   fi
+}
+
+require_build() {
+  require_target_build "$target_model" "$build"
 }
 
 resolve_model_gpu() {
@@ -82,6 +88,50 @@ resolve_model_gpu() {
   native_resolve_gpu "$target_model" "${explicit_gpu:-$resolved_env}"
   native_apply_auto_visible_device
   build="$work/build/$gpu/$target_model"
+}
+
+strata_v2_preflight() {
+  local family=$1 prefix=$2
+  resolve_model_gpu "$family"
+  require_build
+  IFS= read -r strata_v2_src < "$build/ready"
+  if [[ -z $strata_v2_src || ! -f $strata_v2_src/terminal/serve/server.py ]]; then
+    native_fail "Missing Strata server assets under ${strata_v2_src:-<unset>}. Run native/strata/fetch-sources.sh $target_model and native/strata/build.sh $target_model."
+    return
+  fi
+  local py engine vision sd_cli=''
+  py=$(native_python)
+  native_require "$py"
+  if ! "$py" -c 'import numpy, jinja2, regex, yaml, tqdm, requests, PIL, psutil, zstandard' >/dev/null 2>&1; then
+    native_fail "Missing or unusable Strata server Python packages in $py (need numpy, jinja2, regex, pyyaml, tqdm, requests, pillow, psutil, zstandard). See native/strata/USAGE.md."
+    return
+  fi
+  engine="$build/engine/strata"
+  vision="$build/vision/bin/strata-vision"
+  local -a check_bins=("$engine")
+  if [[ -n ${STRATA_MMPROJ:-} ]]; then
+    check_bins+=("$vision")
+  fi
+  if [[ -n ${STRATA_IMAGE_MODEL:-} || -n ${STRATA_IMAGE_VAE:-} || -n ${STRATA_IMAGE_LLM:-} ]]; then
+    local img_build="$work/build/$gpu/images"
+    require_target_build images "$img_build"
+    sd_cli="$img_build/sd/bin/sd-cli"
+    check_bins+=("$sd_cli")
+  fi
+  native_check_runtime "${check_bins[@]}"
+  printf -v "${prefix}_engine" '%s' "$engine"
+  printf -v "${prefix}_vision" '%s' "$vision"
+  printf -v "${prefix}_python" '%s' "$py"
+  printf -v "${prefix}_sd_cli" '%s' "$sd_cli"
+  printf -v "${prefix}_sd_backend" '%s' hip
+  printf -v "${prefix}_sd_missing_hint" '%s' "Run native/strata/build.sh images."
+}
+
+export_gpu_env() {
+  local variable
+  for variable in LD_LIBRARY_PATH HIP_VISIBLE_DEVICES ROCR_VISIBLE_DEVICES CUDA_VISIBLE_DEVICES GPU_DEVICE_ORDINAL HSA_OVERRIDE_GFX_VERSION; do
+    if [[ -v $variable ]]; then export "${variable?}"; fi
+  done
 }
 
 if [[ $target_model == inkling2mini ]]; then
@@ -103,39 +153,73 @@ if [[ $target_model == inkling2mini ]]; then
   exit
 fi
 
-qwen38_frontend=
-qwen38_engine=
+if [[ $target_model == qwen4 ]]; then
+  # shellcheck disable=SC2034
+  qwen4_prepare_cmd=./native/strata/prepare-qwen4.sh
+  # shellcheck disable=SC2034
+  qwen4_usage_cmd='native/strata/run.sh qwen4'
+  # shellcheck disable=SC2034
+  qwen4_has_gpu_flag=1
+  qwen4_engine=
+  qwen4_vision=
+  qwen4_python=
+  qwen4_sd_cli=
+  qwen4_sd_backend=hip
+  qwen4_sd_missing_hint='Run native/strata/build.sh images.'
+  qwen4_preflight() {
+    strata_v2_preflight QWEN4 qwen4
+  }
+  qwen4_run() {
+    export_gpu_env
+    strata_service_run_local strata-qwen4.service \
+      -p "MemoryMax=${STRATA_QWEN4_MEMORY_MAX:-48G}" -p MemorySwapMax=0 \
+      env "PYTHONPATH=$strata_v2_src/terminal${PYTHONPATH:+:$PYTHONPATH}" "$@"
+  }
+  qwen4_serve() {
+    # shellcheck source=nix/runners/qwen4/qwen4-inputs.sh
+    source "$runners/qwen4/qwen4-inputs.sh"
+    # shellcheck source=nix/runners/qwen4/qwen4-serve.sh
+    source "$runners/qwen4/qwen4-serve.sh"
+  }
+  if strata_has_help_flag "$@"; then qwen4_serve "$@"; exit 0; fi
+  case ${1:-} in
+    status|stop) native_require systemctl ;;
+    logs) native_require journalctl ;;
+    *) native_require systemctl systemd-run jq ;;
+  esac
+  # shellcheck source=nix/runners/service-launcher.sh
+  source "$runners/service-launcher.sh"
+  strata_service_dispatch_local strata-qwen4.service true qwen4_serve "$@"
+  exit
+fi
+
 # shellcheck disable=SC2034
 qwen38_prepare_cmd=./native/strata/prepare-qwen38.sh
 # shellcheck disable=SC2034
 qwen38_usage_cmd='native/strata/run.sh qwen38'
 # shellcheck disable=SC2034
 qwen38_has_gpu_flag=1
+qwen38_engine=
+qwen38_vision=
+qwen38_python=
+qwen38_sd_cli=
+qwen38_sd_backend=hip
+qwen38_sd_missing_hint='Run native/strata/build.sh images.'
 qwen38_preflight() {
-  resolve_model_gpu QWEN38
-  qwen38_frontend="$build/strata/unbiased-strata"
-  qwen38_engine="$build/strata/strata"
+  strata_v2_preflight QWEN38 qwen38
 }
 qwen38_run() {
-  local device="$build/strata/strata-device" variable
-  require_build
-  for variable in LD_LIBRARY_PATH HIP_VISIBLE_DEVICES ROCR_VISIBLE_DEVICES CUDA_VISIBLE_DEVICES GPU_DEVICE_ORDINAL HSA_OVERRIDE_GFX_VERSION; do
-    if [[ -v $variable ]]; then export "${variable?}"; fi
-  done
-  native_check_runtime "$qwen38_frontend" "$qwen38_engine" "$device"
-  if ! "$device" >/dev/null; then
-    native_fail "Qwen3.8 could not initialize its GPU. Check ROCm, device access, and the build target ($gpu)."
-    return
-  fi
+  export_gpu_env
   strata_service_run_local strata-qwen38.service \
     -p "MemoryMax=${STRATA_QWEN38_MEMORY_MAX:-48G}" -p MemorySwapMax=0 \
-    "$BASH" "$runners/qwen38/memory-preflight.sh" "$@"
+    "$BASH" "$runners/qwen38/memory-preflight.sh" \
+    env "PYTHONPATH=$strata_v2_src/terminal${PYTHONPATH:+:$PYTHONPATH}" "$@"
 }
 qwen38_serve() {
   # shellcheck source=nix/runners/qwen38/qwen38-inputs.sh
   source "$runners/qwen38/qwen38-inputs.sh"
-  # shellcheck source=nix/runners/qwen38/qwen38-unbiased-serve.sh
-  source "$runners/qwen38/qwen38-unbiased-serve.sh"
+  # shellcheck source=nix/runners/qwen38/qwen38-serve.sh
+  source "$runners/qwen38/qwen38-serve.sh"
 }
 
 if strata_has_help_flag "$@"; then qwen38_serve "$@"; exit 0; fi

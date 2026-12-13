@@ -9,7 +9,7 @@ usage() {
   local default_jobs
   default_jobs=$(native_default_jobs)
   cat <<HELP
-Usage: native/strata/build.sh {qwen38|inkling2mini|all} [--gpu TARGET] [--jobs N]
+Usage: native/strata/build.sh {qwen4|qwen38|images|inkling2mini|all} [--gpu TARGET] [--jobs N]
   --gpu TARGET  AMD GPU architecture (default: auto-detect primary supported GPU)
   --jobs N      Maximum parallel build jobs (default: physical cores - 1, currently $default_jobs)
 HELP
@@ -49,8 +49,8 @@ while (( $# )); do
 done
 
 case $model in
-  qwen38|inkling2mini|all) ;;
-  *) native_fail "Unknown model: ${model:-<unset>}. Choose qwen38, inkling2mini, or all." ;;
+  qwen4|qwen38|images|inkling2mini|all) ;;
+  *) native_fail "Unknown target: ${model:-<unset>}. Choose qwen4, qwen38, images, inkling2mini, or all." ;;
 esac
 if [[ -z $jobs ]]; then jobs=$(native_default_jobs); fi
 [[ $jobs =~ ^[1-9][0-9]*$ ]] || native_fail 'Use a positive number for --jobs.'
@@ -61,10 +61,30 @@ if (( native_gpu_auto )); then
   printf 'Auto-detected primary AMD GPU: %s\n' "$gpu"
 fi
 native_source_paths "$model"
-if [[ ! -f $strata_src/CMakeLists.txt || ! -f $strata_src/third_party/llama.cpp/ggml/CMakeLists.txt ||
-  ( $model != qwen38 && ! -f $inkling_src/engine/src/inkling2/CMakeLists.txt ) ]]; then
-  native_fail "Pinned sources are missing. Run native/strata/fetch-sources.sh $model first."
-fi
+
+check_sources() {
+  local missing_sources=0
+  if [[ $model == qwen4 || $model == qwen38 || $model == all ]]; then
+    if [[ ! -f $strata_v2_src/engine/CMakeLists.txt || ! -f $strata_v2_src/terminal/tools/vision/CMakeLists.txt ]]; then
+      missing_sources=1
+    fi
+  fi
+  if [[ $model == images || $model == all ]]; then
+    if [[ ! -f $sd_src/CMakeLists.txt || ! -f $sd_src/ggml/CMakeLists.txt ]]; then
+      missing_sources=1
+    fi
+  fi
+  if [[ $model == inkling2mini || $model == all ]]; then
+    if [[ ! -f $strata_src/CMakeLists.txt || ! -f $strata_src/third_party/llama.cpp/ggml/CMakeLists.txt ||
+      ! -f $inkling_src/engine/src/inkling2/CMakeLists.txt ]]; then
+      missing_sources=1
+    fi
+  fi
+  if (( missing_sources )); then
+    native_fail "Pinned sources are missing. Run native/strata/fetch-sources.sh $model first."
+  fi
+}
+check_sources
 
 native_rocm_cmake_env
 
@@ -120,27 +140,52 @@ build_one() {
       native_fail "Could not configure $target_model $component. See $cfg_log and native/strata/README.md." || return "$status"
     }
   }
+
   local frontend_flags=(-DSTRATA_ENABLE_CUDA=OFF -DSTRATA_BUILD_TESTS=OFF -DSTRATA_PORTABLE=ON -DBUILD_SHARED_LIBS=OFF)
-  if [[ $target_model == qwen38 ]]; then
-    configure strata "$strata_src" "${frontend_flags[@]}" \
-      -DSTRATA_ENABLE_HIP=ON "-DCMAKE_HIP_ARCHITECTURES=$gpu" "${hip_flags[@]}"
-    cmake --build "$build/strata" --parallel "$jobs" --target unbiased-strata strata strata-device native_expert_parity
-  else
-    configure engine "$inkling_src/engine/src/inkling2" \
-      -DSTRATA_ENABLE_HIP=ON "-DSTRATA_HIP_ARCHS=$gpu" "${hip_flags[@]}"
-    configure frontend "$strata_src" "${frontend_flags[@]}" -DSTRATA_ENABLE_HIP=OFF
-    cmake --build "$build/engine" --parallel "$jobs" --target strata-inkling
-    "$build/engine/strata-inkling" --version
-    cmake --build "$build/frontend" --parallel "$jobs" --target unbiased-strata
-  fi
-  printf '%s\n' "$strata_src" > "$build/ready"
+  case $target_model in
+    qwen4|qwen38)
+      local geometry=q4_lite
+      if [[ $target_model == qwen38 ]]; then geometry=flash_next; fi
+      configure engine "$strata_v2_src/engine" \
+        -DSTRATA_ENABLE_HIP=ON -DSTRATA_ENABLE_CUDA=OFF \
+        -DSTRATA_NATIVE_EXPERTS=ON -DSTRATA_BUILD_TESTS=OFF \
+        -DSTRATA_PORTABLE=ON "-DSTRATA_GEOMETRY=$geometry" -DSTRATA_Q6K_EXPERTS=ON \
+        "-DCMAKE_HIP_ARCHITECTURES=$gpu" "${hip_flags[@]}"
+      configure vision "$strata_v2_src/terminal/tools/vision" -DSTRATA_PORTABLE=ON
+      cmake --build "$build/engine" --parallel "$jobs" --target strata
+      cmake --build "$build/vision" --parallel "$jobs" --target strata-vision
+      printf '%s\n' "$strata_v2_src" > "$build/ready"
+      ;;
+    images)
+      configure sd "$sd_src" \
+        -DSD_BUILD_EXAMPLES=ON -DSD_WEBP=OFF -DSD_WEBM=OFF -DSD_BUILD_SHARED_LIBS=OFF \
+        -DGGML_NATIVE=OFF -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON \
+        -DSD_HIPBLAS=ON -DSD_CUDA=OFF \
+        "-DCMAKE_HIP_ARCHITECTURES=$gpu" "-DGPU_TARGETS=$gpu" "-DAMDGPU_TARGETS=$gpu" \
+        "${hip_flags[@]}"
+      cmake --build "$build/sd" --parallel "$jobs" --target sd-cli
+      "$build/sd/bin/sd-cli" --help >/dev/null
+      printf '%s\n' "$sd_src" > "$build/ready"
+      ;;
+    inkling2mini)
+      configure engine "$inkling_src/engine/src/inkling2" \
+        -DSTRATA_ENABLE_HIP=ON "-DSTRATA_HIP_ARCHS=$gpu" "${hip_flags[@]}"
+      configure frontend "$strata_src" "${frontend_flags[@]}" -DSTRATA_ENABLE_HIP=OFF
+      cmake --build "$build/engine" --parallel "$jobs" --target strata-inkling
+      "$build/engine/strata-inkling" --version
+      cmake --build "$build/frontend" --parallel "$jobs" --target unbiased-strata
+      printf '%s\n' "$strata_src" > "$build/ready"
+      ;;
+  esac
   echo "Built $target_model for $gpu in $build"
   exec 9>&-
 }
 
 if [[ $model == all ]]; then
-  build_one inkling2mini
+  build_one qwen4
   build_one qwen38
+  build_one images
+  build_one inkling2mini
 else
   build_one "$model"
 fi

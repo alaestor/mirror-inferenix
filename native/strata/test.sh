@@ -7,7 +7,7 @@ trap 'rm -rf -- "$scratch"' EXIT
 fixture="$scratch/inferenix test"
 mkdir -p "$fixture/native/strata" "$scratch/bin" "$scratch/kfd-empty" "$scratch/cpu-empty"
 cp "$here/../cpu.sh" "$here/../gpu.sh" "$fixture/native/"
-cp "$here"/{common,sources,fetch-sources,build,prepare-qwen38,run}.sh "$fixture/native/strata/"
+cp "$here"/{common,sources,fetch-sources,build,prepare-qwen4,prepare-qwen38,run}.sh "$fixture/native/strata/"
 cp -r "$here/../../pkgs" "$here/../../nix" "$fixture/"
 
 make_cpu_topology() {
@@ -60,6 +60,10 @@ if [[ $1 == --build && $* != *dependency-check* ]]; then
     mkdir -p "$2"
     printf '#!%s\necho strata-inkling 0.1.67\n' "$BASH" > "$2/strata-inkling"
     chmod +x "$2/strata-inkling"
+  elif [[ $BUILD_FAIL == 0 && $* == *--target\ sd-cli* ]]; then
+    mkdir -p "$2/bin"
+    printf '#!%s\necho sd-cli help\n' "$BASH" > "$2/bin/sd-cli"
+    chmod +x "$2/bin/sd-cli"
   fi
   exit "$BUILD_FAIL"
 fi
@@ -73,13 +77,17 @@ for i in "${!args[@]}"; do
   case ${args[i]} in
     https://github.com/robertkarl/UnbiasedStrata.git) remote=upstream ;;
     https://github.com/robertkarl/llama.cpp.git) remote=llama ;;
-    https://github.com/Niko1221/Strata.git) remote=inkling ;;
+    https://github.com/Niko1221/Strata.git) remote=strata ;;
+    https://github.com/leejet/stable-diffusion.cpp.git) remote=sd ;;
+    https://github.com/leejet/ggml.git) remote=sd_ggml ;;
     https://*) echo "Unexpected fetch URL: ${args[i]}" >&2; exit 1 ;;
     *) continue ;;
   esac
   printf '%s\n' "$remote" >> "$FETCH_CALLS"
   args[i]="file://$REMOTES/$remote"
-  if [[ $remote == upstream && ${WRONG_FETCH:-0} == 1 ]]; then args[i+1]=HEAD; fi
+  if [[ ($remote == upstream || $remote == sd || $remote == strata) && ${WRONG_FETCH:-0} == 1 ]]; then
+    args[i+1]=HEAD
+  fi
   break
 done
 GIT_ALLOW_PROTOCOL=file exec "$REAL_GIT" "${args[@]}"
@@ -112,8 +120,11 @@ says 'Missing commands on PATH: jq sha256sum'
 [[ ! -s $CALLS ]]
 
 # Do not compile or try to download implicitly when sources are absent.
-run 1 native/strata/build.sh qwen38 --gpu gfx1201
-says 'Run native/strata/fetch-sources.sh qwen38 first'
+run 1 native/strata/build.sh qwen4 --gpu gfx1201
+says 'Run native/strata/fetch-sources.sh qwen4 first'
+[[ ! -s $CALLS ]]
+run 1 native/strata/build.sh images --gpu gfx1201
+says 'Run native/strata/fetch-sources.sh images first'
 [[ ! -s $CALLS ]]
 
 commit_fixture() {
@@ -122,8 +133,10 @@ commit_fixture() {
   git -C "$REMOTES/$1" rev-parse HEAD
 }
 
-mkdir -p "$REMOTES/llama/ggml" "$REMOTES/upstream" "$REMOTES/inkling/engine/src/inkling2"
-for remote in llama upstream inkling; do
+mkdir -p "$REMOTES/llama/ggml" "$REMOTES/upstream" \
+  "$REMOTES/strata/engine/src/inkling2" "$REMOTES/strata/terminal/tools/vision" "$REMOTES/strata/terminal/serve" \
+  "$REMOTES/sd_ggml" "$REMOTES/sd"
+for remote in llama upstream strata sd sd_ggml; do
   git init --quiet --template= --object-format=sha1 "$REMOTES/$remote"
 done
 printf '# llama\n' > "$REMOTES/llama/ggml/CMakeLists.txt"
@@ -136,16 +149,52 @@ upstream_pin=$(commit_fixture upstream 'Pinned upstream')
 printf '# newer\n' > "$REMOTES/upstream/CMakeLists.txt"
 git -C "$REMOTES/upstream" add -- CMakeLists.txt
 commit_fixture upstream 'Newer upstream' >/dev/null
-printf '# inkling\n' > "$REMOTES/inkling/engine/src/inkling2/CMakeLists.txt"
-git -C "$REMOTES/inkling" add -- engine
-inkling_pin=$(commit_fixture inkling 'Pinned Inkling')
+
+# Two commits on Niko Strata remote: inkling (older) and v2 (newer)
+printf '# inkling\n' > "$REMOTES/strata/engine/src/inkling2/CMakeLists.txt"
+git -C "$REMOTES/strata" add -- engine
+inkling_pin=$(commit_fixture strata 'Pinned Inkling')
+printf '# strata-v2 engine\n' > "$REMOTES/strata/engine/CMakeLists.txt"
+printf '# strata-v2 vision\n' > "$REMOTES/strata/terminal/tools/vision/CMakeLists.txt"
+printf '# server\n' > "$REMOTES/strata/terminal/serve/server.py"
+git -C "$REMOTES/strata" add -- engine terminal
+strata_v2_pin=$(commit_fixture strata 'Pinned Strata v2')
+printf '# newer strata\n' > "$REMOTES/strata/engine/CMakeLists.txt"
+git -C "$REMOTES/strata" add -- engine
+commit_fixture strata 'Newer Strata' >/dev/null
+
+# stable-diffusion.cpp + ggml submodule
+printf '# sd ggml\n' > "$REMOTES/sd_ggml/CMakeLists.txt"
+git -C "$REMOTES/sd_ggml" add -- CMakeLists.txt
+sd_ggml_pin=$(commit_fixture sd_ggml 'Pinned sd ggml')
+printf '# sd-cpp\n' > "$REMOTES/sd/CMakeLists.txt"
+git -C "$REMOTES/sd" add -- CMakeLists.txt
+git -C "$REMOTES/sd" update-index --add --cacheinfo "160000,$sd_ggml_pin,ggml"
+sd_pin=$(commit_fixture sd 'Pinned sd-cpp')
+printf '# newer sd\n' > "$REMOTES/sd/CMakeLists.txt"
+git -C "$REMOTES/sd" add -- CMakeLists.txt
+commit_fixture sd 'Newer sd-cpp' >/dev/null
 
 manifest=pkgs/strata-unbiased/sources.json
 jq --arg upstream "$upstream_pin" --arg llama "$llama_pin" \
   '.upstream.rev = $upstream | .llama.rev = $llama | .patches = ["fixture.patch"]' \
   "$manifest" > "$scratch/strata.json"
-jq --arg inkling "$inkling_pin" '.rev = $inkling | .patches = ["fixture.patch"]' pkgs/strata/source.json > "$scratch/inkling.json"
+cp "$scratch/strata.json" "$manifest"
+
+jq --arg inkling "$inkling_pin" '.rev = $inkling | .patches = ["fixture.patch"]' \
+  pkgs/strata/source.json > "$scratch/inkling.json"
 mv "$scratch/inkling.json" pkgs/strata/source.json
+
+jq --arg v2 "$strata_v2_pin" '.rev = $v2' \
+  pkgs/strata/q4lite-source.json > "$scratch/q4lite.json"
+mv "$scratch/q4lite.json" pkgs/strata/q4lite-source.json
+
+sd_manifest=pkgs/stable-diffusion-cpp/sources.json
+jq --arg sd "$sd_pin" --arg ggml "$sd_ggml_pin" \
+  '.upstream.rev = $sd | .ggml.rev = $ggml' \
+  "$sd_manifest" > "$scratch/sd.json"
+cp "$scratch/sd.json" "$sd_manifest"
+
 cat > pkgs/strata-unbiased/patches/fixture.patch <<'PATCH'
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
@@ -162,12 +211,22 @@ cat > pkgs/strata/patches/fixture.patch <<'PATCH'
 PATCH
 
 # A different commit or a mismatched gitlink must fail before publishing sources.
-cp "$scratch/strata.json" "$manifest"
-run 1 env WRONG_FETCH=1 native/strata/fetch-sources.sh qwen38
-says 'Fetched commit for UnbiasedStrata does not match the pin'
+run 1 env WRONG_FETCH=1 native/strata/fetch-sources.sh qwen4
+says 'Fetched commit for Strata does not match the pin'
 [[ -z $(ls -A native/strata/.work/sources) ]]
+
+run 1 env WRONG_FETCH=1 native/strata/fetch-sources.sh images
+says 'Fetched commit for stable-diffusion.cpp does not match the pin'
+[[ -z $(ls -A native/strata/.work/sources) ]]
+
+jq --arg wrong "$sd_pin" '.ggml.rev = $wrong' "$scratch/sd.json" > "$sd_manifest"
+run 1 native/strata/fetch-sources.sh images
+says 'ggml gitlink does not match the pin'
+[[ -z $(ls -A native/strata/.work/sources) ]]
+cp "$scratch/sd.json" "$sd_manifest"
+
 jq --arg wrong "$upstream_pin" '.llama.rev = $wrong' "$scratch/strata.json" > "$manifest"
-run 1 native/strata/fetch-sources.sh qwen38
+run 1 native/strata/fetch-sources.sh inkling2mini
 says 'third_party/llama.cpp gitlink does not match the pin'
 [[ -z $(ls -A native/strata/.work/sources) ]]
 cp "$scratch/strata.json" "$manifest"
@@ -177,24 +236,50 @@ source "$fixture/native/strata/common.sh"
 # shellcheck source=native/strata/sources.sh
 source "$fixture/native/strata/sources.sh"
 
-# Export the pinned tree rather than the remote tip, patch it, and reuse it offline.
-run 0 native/strata/fetch-sources.sh qwen38
-[[ $(cat "$FETCH_CALLS") == $'upstream\nllama' ]]
-native_source_paths qwen38
-grep -Fxq '# patched pin' "$strata_src/CMakeLists.txt"
-grep -Fxq '# llama' "$strata_src/third_party/llama.cpp/ggml/CMakeLists.txt"
-[[ ! -e $strata_src/.git && ! -e $strata_src/third_party/llama.cpp/.git ]]
+# Fetch Strata v2 (shared by qwen4 and qwen38), export pinned commit, and reuse offline.
+run 0 native/strata/fetch-sources.sh qwen4
+[[ $(cat "$FETCH_CALLS") == strata ]]
+native_source_paths qwen4
+grep -Fxq '# strata-v2 engine' "$strata_v2_src/engine/CMakeLists.txt"
+[[ ! -e $strata_v2_src/.git ]]
 run 0 native/strata/fetch-sources.sh qwen38
 [[ ! -s $FETCH_CALLS ]]
 
+# Fetch images (stable-diffusion.cpp + ggml) and reuse offline.
+run 0 native/strata/fetch-sources.sh images
+[[ $(cat "$FETCH_CALLS") == $'sd\nsd_ggml' ]]
+native_source_paths images
+grep -Fxq '# sd-cpp' "$sd_src/CMakeLists.txt"
+grep -Fxq '# sd ggml' "$sd_src/ggml/CMakeLists.txt"
+[[ ! -e $sd_src/.git && ! -e $sd_src/ggml/.git ]]
+run 0 native/strata/fetch-sources.sh images
+[[ ! -s $FETCH_CALLS ]]
+
+# Build qwen38 (flash_next + strata-vision), qwen4 (q4_lite + strata-vision), and images (sd-cli).
 build=native/strata/.work/build/gfx1201/qwen38
 run 0 native/strata/build.sh qwen38 --gpu gfx1201 --jobs 2
 says 'Building qwen38 for gfx1201 with up to 2 parallel jobs'
 silent_about 'inferenix: warning:'
 grep -Fq -- '-DFETCHCONTENT_FULLY_DISCONNECTED=ON' "$CALLS"
+grep -Fq -- '-DSTRATA_GEOMETRY=flash_next' "$CALLS"
 grep -Fq -- "/$build/dependency-check --parallel 2" "$CALLS"
-grep -Fq -- '--parallel 2 --target unbiased-strata strata strata-device native_expert_parity' "$CALLS"
+grep -Fq -- '--parallel 2 --target strata' "$CALLS"
+grep -Fq -- '--parallel 2 --target strata-vision' "$CALLS"
 [[ -e $build/ready ]]
+
+run 0 native/strata/build.sh qwen4 --gpu gfx1201 --jobs 2
+says 'Building qwen4 for gfx1201 with up to 2 parallel jobs'
+grep -Fq -- '-DSTRATA_GEOMETRY=q4_lite' "$CALLS"
+grep -Fq -- '--parallel 2 --target strata' "$CALLS"
+grep -Fq -- '--parallel 2 --target strata-vision' "$CALLS"
+[[ -e native/strata/.work/build/gfx1201/qwen4/ready ]]
+
+run 0 native/strata/build.sh images --gpu gfx1201 --jobs 2
+says 'Building images for gfx1201 with up to 2 parallel jobs'
+grep -Fq -- '-DSD_HIPBLAS=ON' "$CALLS"
+grep -Fq -- '-DGPU_TARGETS=gfx1201' "$CALLS"
+grep -Fq -- '--parallel 2 --target sd-cli' "$CALLS"
+[[ -e native/strata/.work/build/gfx1201/images/ready ]]
 
 # A failed probe is advisory. The real build may work with this toolchain.
 # Rebuilding also cleans stale files from the build directory first.
@@ -211,9 +296,9 @@ grep -Fq 'Raw CMake diagnostic' "$build/dependencies.log"
 # A real configure failure stops the build and points to the full log.
 export PROBE_FAIL=0 CONFIGURE_FAIL=1
 run 8 native/strata/build.sh qwen38 --gpu gfx1201
-says 'configure-strata.log'
+says 'configure-engine.log'
 silent_about 'Raw configure diagnostic'
-grep -Fq 'Raw configure diagnostic' "$build/configure-strata.log"
+grep -Fq 'Raw configure diagnostic' "$build/configure-engine.log"
 [[ ! -e $build/ready ]]
 if grep -Fq -- '--target' "$CALLS"; then exit 1; fi
 
@@ -222,7 +307,6 @@ run 0 native/strata/build.sh qwen38 --gpu gfx1201
 export BUILD_FAIL=7
 run 7 native/strata/build.sh qwen38 --gpu gfx1201
 [[ ! -e $build/ready ]]
-run 0 native/strata/run.sh qwen38 --gpu gfx1201 --help
 
 # Helper to synthesize KFD topology nodes for GPU detection tests.
 make_kfd_node() {
@@ -235,10 +319,12 @@ make_kfd_node() {
   fi
 }
 
-# Leave compiler discovery to CMake unless the caller names a compiler.
+# Fetch inkling2mini (UnbiasedStrata + llama.cpp + Niko 0.1.67) and verify patches.
 run 0 native/strata/fetch-sources.sh inkling2mini
-[[ $(cat "$FETCH_CALLS") == inkling ]]
+[[ $(cat "$FETCH_CALLS") == $'upstream\nllama\nstrata' ]]
 native_source_paths inkling2mini
+grep -Fxq '# patched pin' "$strata_src/CMakeLists.txt"
+grep -Fxq '# llama' "$strata_src/third_party/llama.cpp/ggml/CMakeLists.txt"
 grep -Fxq '# patched inkling' "$inkling_src/engine/src/inkling2/CMakeLists.txt"
 
 # Without a detected GPU or explicit target, build fails early instead of guessing gfx1100.
@@ -284,10 +370,14 @@ make_kfd_node "$kfd_hybrid" 1 4 100306 536870912
 make_kfd_node "$kfd_hybrid" 2 192 110000 25753026560
 run 0 env INFERENIX_KFD_NODES_DIR="$kfd_hybrid" BUILD_FAIL=0 native/strata/build.sh all --jobs=2
 says 'Auto-detected primary AMD GPU: gfx1100'
-says 'Building inkling2mini for gfx1100 with up to 2 parallel jobs'
+says 'Building qwen4 for gfx1100 with up to 2 parallel jobs'
 says 'Building qwen38 for gfx1100 with up to 2 parallel jobs'
-[[ -e native/strata/.work/build/gfx1100/inkling2mini/ready ]]
+says 'Building images for gfx1100 with up to 2 parallel jobs'
+says 'Building inkling2mini for gfx1100 with up to 2 parallel jobs'
+[[ -e native/strata/.work/build/gfx1100/qwen4/ready ]]
 [[ -e native/strata/.work/build/gfx1100/qwen38/ready ]]
+[[ -e native/strata/.work/build/gfx1100/images/ready ]]
+[[ -e native/strata/.work/build/gfx1100/inkling2mini/ready ]]
 
 # Respect HIP_VISIBLE_DEVICES and report unsupported primary GPUs clearly.
 run 1 env INFERENIX_KFD_NODES_DIR="$kfd_hybrid" HIP_VISIBLE_DEVICES=0 native/strata/build.sh qwen38
@@ -346,14 +436,19 @@ run 0 env BUILD_FAIL=0 native/strata/build.sh qwen38
 says 'Auto-detected primary AMD GPU: gfx1201'
 rm -f "$scratch/bin/rocminfo"
 
-# run.sh --help works without a GPU; missing build reports existing builds; --model works without .env.
+# run.sh --help works without a GPU for all models.
 run 0 native/strata/run.sh --help
 says 'native/strata/run.sh <model> --help'
-run 0 native/strata/run.sh qwen38 --help
-says 'Usage: native/strata/run.sh qwen38'
+run 0 native/strata/run.sh qwen4 --help
+says 'Usage: native/strata/run.sh qwen4'
+says '--image-model PATH'
 says 'SERVER_FLAGS'
 says '-- ENGINE_FLAGS'
-silent_about 'frontend options'
+run 0 native/strata/run.sh qwen38 --help
+says 'Usage: native/strata/run.sh qwen38'
+says '--image-model PATH'
+says 'SERVER_FLAGS'
+says '-- ENGINE_FLAGS'
 run 0 native/strata/run.sh inkling2mini --help
 says 'Usage: native/strata/run.sh inkling2mini'
 says 'SERVER_FLAGS'
@@ -374,10 +469,45 @@ printf 'INFERENIX_MODEL_INKLING2MINI="%s"\nINFERENIX_GPU_INKLING2MINI=gfx1101\n'
 run 1 env INFERENIX_KFD_NODES_DIR="$kfd_single" native/strata/run.sh inkling2mini --env-file gpu-override.env
 says 'No completed build for inkling2mini (gfx1101). Run native/strata/build.sh inkling2mini --gpu gfx1101 (existing builds: gfx1100).'
 
-# Reusing packs does not require Python or staged packing tools.
+# qwen4 run.sh fails fast when images are configured without an images build for the target GPU.
+mkdir -p q4-packs/pack/tokenizer q4-images
+printf 's1' > 'q4-00001-of-00002.gguf'
+printf 's2' > 'q4-00002-of-00002.gguf'
+printf 'trunk' > q4-packs/trunk40.gguf
+for f in dense.bin index.txt native_experts.txt expert-profile.bin tokenizer/vocab.json; do
+  printf 'ok' > "q4-packs/pack/$f"
+done
+printf 'dit' > q4-images/qwen-image-2.1-turbo-Q8_0.gguf
+printf 'vae' > q4-images/qwen_image_2.1_vae_bf16.safetensors
+printf 'llm' > q4-images/Qwen3-VL-8B-Instruct-UD-Q4_K_XL.gguf
+cat > "$scratch/bin/systemctl" <<'MOCK'
+#!/usr/bin/env bash
+printf 'LoadState=not-found\nActiveState=inactive\n'
+MOCK
+cat > "$scratch/bin/systemd-run" <<'MOCK'
+#!/usr/bin/env bash
+exit 0
+MOCK
+cat > "$scratch/bin/python3" <<'MOCK'
+#!/usr/bin/env bash
+exit 0
+MOCK
+chmod +x "$scratch/bin/"{systemctl,systemd-run,python3}
+rm -f native/strata/.work/build/gfx1201/images/ready
+run 1 env INFERENIX_KFD_NODES_DIR="$kfd_single" \
+  native/strata/run.sh qwen4 'q4-00001-of-00002.gguf' q4-packs \
+  --image-model q4-images/qwen-image-2.1-turbo-Q8_0.gguf
+says 'No completed build for images (gfx1201). Run native/strata/build.sh images (existing builds: gfx1100).'
+
+# Reusing packs does not require Python or staged packing tools (both qwen38 and qwen4).
 printf gguf > 'test model.gguf'
-mkdir -p packs/pack
-for file in dense.bin index.txt native_experts.txt expert-profile.bin; do printf pack > "packs/pack/$file"; done
+mkdir -p packs/pack/tokenizer
+for file in dense.bin index.txt native_experts.txt expert-profile.bin tokenizer/vocab.json; do
+  printf pack > "packs/pack/$file"
+done
 run 0 native/strata/prepare-qwen38.sh 'test model.gguf' packs
 says 'No packs to prepare'
-echo 'PASS: pinned Git fetch, GPU auto-detection, build preflight, and local pack reuse'
+run 0 native/strata/prepare-qwen4.sh 'q4-00001-of-00002.gguf' q4-packs
+says 'No packs to prepare'
+
+echo 'PASS: pinned Git fetch, GPU auto-detection, build preflight, image build checks, and local pack reuse'

@@ -8,7 +8,7 @@ source "$native_dir/sources.sh"
 qwen38_prepare_dependencies() {
   native_require jq sha256sum cat mkdir mktemp cp mv rm
   native_source_paths qwen38
-  if [[ ! -f $strata_src/tools/iq_pack.py || ! -d $strata_src/third_party/llama.cpp/gguf-py/gguf ]]; then
+  if [[ ! -f $strata_v2_src/terminal/tools/iq_pack.py || ! -d $strata_v2_src/engine/third_party/strata-gguf-py ]]; then
     native_fail 'Packing tools are missing. Run native/strata/fetch-sources.sh qwen38 first.'
     return
   fi
@@ -18,9 +18,12 @@ qwen38_prepare_dependencies() {
     native_fail "Missing or unusable Qwen preparation packages in $qwen38_python (need numpy, regex, pyyaml, tqdm). See native/strata/USAGE.md."
     return
   fi
-  qwen38_pack_tools=$strata_src/tools
-  qwen38_pack_data=$strata_src/data
-  export STRATA_GGUF_PY=$strata_src/third_party/llama.cpp/gguf-py
+  # shellcheck disable=SC2034
+  qwen38_pack_tools=$strata_v2_src/terminal/tools
+  # shellcheck disable=SC2034
+  qwen38_pack_data=$strata_v2_src/terminal/data
+  export PYTHONPATH="$strata_v2_src/terminal${PYTHONPATH:+:$PYTHONPATH}"
+  export STRATA_GGUF_PY="$strata_v2_src/engine/third_party/strata-gguf-py"
 }
 
 # shellcheck source=nix/runners/launcher-common.sh
