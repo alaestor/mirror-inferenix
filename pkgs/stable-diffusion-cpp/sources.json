@@ -1,0 +1,15 @@
+{
+  "version": "2988060",
+  "upstream": {
+    "owner": "leejet",
+    "repo": "stable-diffusion.cpp",
+    "rev": "2988060a4338a5dcd94721c964a8e87003c1ac8b",
+    "hash": "sha256-x6PJtWdPWFBy27IfNdEzuEVH1xTUuhY4OwKmM3gCheM="
+  },
+  "ggml": {
+    "owner": "leejet",
+    "repo": "ggml",
+    "rev": "d25b121ce1d6ae0c7e62ad080460d9fc1e46dd93",
+    "hash": "sha256-pu8oTQLuqFy4z17iNogJqwpuAzAh2wZJFK6pyCMGXcI="
+  }
+}

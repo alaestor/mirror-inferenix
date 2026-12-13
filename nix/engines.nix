@@ -8,6 +8,7 @@
       maya = pkgs.callPackage ../pkgs/maya { };
       q4lite = pkgs.callPackage ../pkgs/strata/q4lite.nix { };
       flash = pkgs.callPackage ../pkgs/strata/q4lite.nix { geometry = "flash_next"; };
+      sdCli = pkgs.callPackage ../pkgs/stable-diffusion-cpp { };
       gpuCheck = pkgs.writeShellApplication {
         name = "strata-check-gpu";
         runtimeInputs = [ strata ];
@@ -30,6 +31,7 @@
         strata-q4lite = q4lite;
         strata-flash = flash;
         strata-vision = q4lite.vision;
+        sd-cli = sdCli;
       };
       apps.check-gpu = {
         type = "app";
