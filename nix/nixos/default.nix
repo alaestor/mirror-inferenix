@@ -82,6 +82,28 @@ in
           };
         };
       };
+      q4ImagesConfig = evalQwen4 {
+        services.inferenix.qwen4 = {
+          enable = true;
+          enableImages = true;
+          settings = {
+            INFERENIX_MODEL_QWEN4 = "/models/Qwen4-35B-A3B-UD-Q6_K_XL-00001-of-00002.gguf";
+            INFERENIX_PREPARED_DIR_QWEN4 = "/packs/qwen4";
+            INFERENIX_IMAGE_MODEL = "/models/qwen-image-2.1-turbo/qwen-image-2.1-turbo-Q8_0.gguf";
+          };
+        };
+      };
+      q38ImagesConfig = evalModule {
+        services.inferenix.qwen38 = {
+          enable = true;
+          enableImages = true;
+          settings = {
+            INFERENIX_MODEL_QWEN38 = "/models/qwen38-00001-of-00002.gguf";
+            INFERENIX_PREPARED_DIR_QWEN38 = "/packs/qwen38";
+            INFERENIX_IMAGE_MODEL = "/models/qwen-image-2.1-turbo/qwen-image-2.1-turbo-Q8_0.gguf";
+          };
+        };
+      };
       q4Unit = q4Config.systemd.services.inferenix-qwen4;
       q4EnvFile = q4Config.services.inferenix.qwen4.resolvedEnvFile;
       q4ExecStart = builtins.unsafeDiscardStringContext q4Unit.serviceConfig.ExecStart;
@@ -98,6 +120,8 @@ in
         assert q4Unit.serviceConfig.LimitMEMLOCK == "infinity";
         assert q4Unit.serviceConfig.RuntimeDirectory == "inferenix-qwen4";
         assert lib.hasInfix "--env-file ${q4EnvPath}" q4ExecStart;
+        assert q4ImagesConfig.services.inferenix.qwen4.sdCliPackage.backend == "hip";
+        assert q4ImagesConfig.services.inferenix.qwen4.sdCliPackage.gpuArch == "gfx1100";
         pkgs.runCommand "inferenix-nixos-qwen4-module-check"
           {
             nativeBuildInputs = [ pkgs.gnugrep ];
@@ -124,6 +148,8 @@ in
         assert customUnit.wantedBy == [ "multi-user.target" ];
         assert customUnit.serviceConfig.MemoryMax == "52G";
         assert customEnvConfig.users.users.inferenix.isSystemUser;
+        assert q38ImagesConfig.services.inferenix.qwen38.sdCliPackage.backend == "hip";
+        assert q38ImagesConfig.services.inferenix.qwen38.sdCliPackage.gpuArch == "gfx1100";
         pkgs.runCommand "inferenix-nixos-qwen38-module-check"
           {
             nativeBuildInputs = [ pkgs.gnugrep ];

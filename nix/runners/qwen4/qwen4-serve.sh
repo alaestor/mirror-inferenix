@@ -1,30 +1,42 @@
 # shellcheck shell=bash
 qwen4_usage() {
   local cmd=${qwen4_usage_cmd:-${0##*/}}
+  local gpu_synopsis='' gpu_opt='' doc_ref='nix/USAGE.md'
+  if [[ ${qwen4_has_gpu_flag:-0} == 1 ]]; then
+    gpu_synopsis=' [--gpu TARGET]'
+    gpu_opt=$'  --gpu TARGET                AMD GPU target, e.g. gfx1100 (default: auto-detect)\n'
+    doc_ref='native/strata/USAGE.md'
+  fi
   cat <<HELP
-Usage: $cmd [--env-file PATH] [MODEL.gguf PREPARED_DIR] [SERVER_FLAGS...] [-- ENGINE_FLAGS...]
+Usage: $cmd$gpu_synopsis [--env-file PATH] [MODEL.gguf PREPARED_DIR] [SERVER_FLAGS...] [-- ENGINE_FLAGS...]
 
-Serve Qwen4 (35B-A3B) on Strata (q4_lite) with optional CPU strata-vision.
+Serve Qwen4 (35B-A3B) on Strata (q4_lite) with optional CPU strata-vision
+and optional Qwen-Image-2.1-Turbo generation (/v1/images/generations).
 
 Runner options:
-  --env-file PATH        Source PATH instead of .env (overrides INFERENIX_ENV_FILE)
-  --ctx TOKENS           Context window size (overrides INFERENIX_CTX_QWEN4)
-  --mmproj PATH          Optional vision projector GGUF for CPU strata-vision
-  --allowed-hosts LIST   Comma-separated allowed HTTP Host headers
-  --model-name NAME      Served API model name (default: qwen4-35b-a3b)
-  -h, --help             Show this help and exit
+${gpu_opt}  --env-file PATH             Source PATH instead of .env (overrides INFERENIX_ENV_FILE)
+  --ctx TOKENS                Context window size (overrides INFERENIX_CTX_QWEN4)
+  --mmproj PATH               Optional vision projector GGUF for CPU strata-vision
+  --allowed-hosts LIST        Comma-separated allowed HTTP Host headers
+  --model-name NAME           Served API model name (default: qwen4-35b-a3b)
+  --image-model PATH          Optional Qwen-Image-2.1-Turbo denoiser GGUF
+  --image-vae PATH            Optional Qwen-Image VAE safetensors (auto-detected beside denoiser)
+  --image-llm PATH            Optional Qwen3-VL-8B text encoder GGUF (auto-detected beside denoiser)
+  --image-gpu-policy POLICY   GPU sharing policy during image jobs: auto|keep|shrink|unload (default: auto)
+  --image-reload MODE         Reload policy after unload: lazy|eager (default: lazy)
+  -h, --help                  Show this help and exit
 
 Pass-through flags:
-  SERVER_FLAGS           Extra flags forwarded to Strata's HTTP server (serve.server),
-                         e.g. --host 0.0.0.0 --port 8081
-  -- ENGINE_FLAGS        Literal '--' separator followed by flags forwarded to
-                         the strata engine, e.g. -- --kv int8 --prefill 2048
+  SERVER_FLAGS                Extra flags forwarded to Strata's HTTP server (serve.server),
+                              e.g. --host 0.0.0.0 --port 8081
+  -- ENGINE_FLAGS             Literal '--' separator followed by flags forwarded to
+                              the strata engine, e.g. -- --kv int8 --prefill 2048
 
 Examples:
   $cmd
   $cmd --ctx 65536 -- --prefill 2048
 
-Config: reads --env-file, INFERENIX_ENV_FILE, or .env (see .env.template and nix/USAGE.md).
+Config: reads --env-file, INFERENIX_ENV_FILE, or .env (see .env.template and $doc_ref).
 HELP
 }
 
@@ -54,7 +66,7 @@ pack=$STRATA_PREPARED_DIR/pack
 mtp=$STRATA_PREPARED_DIR/mtp
 
 if [[ ! -f $trunk || ! -r $trunk || ! -s $trunk ]]; then
-  qwen4_fail "Missing prepared trunk GGUF: $trunk. Run strata-prepare-qwen4 first."
+  qwen4_fail "Missing prepared trunk GGUF: $trunk. Run ${qwen4_prepare_cmd:-strata-prepare-qwen4} first."
 fi
 qwen4_check_pack pack "$pack" ||
   qwen4_warn 'Trying the supplied pack anyway. If the backend fails, check the model and pack or run prepare into a fresh directory.'
@@ -98,10 +110,50 @@ while (( $# )); do
     [[ $# -gt 0 && -n $1 ]] || qwen4_fail '--model-name requires a value.'
     STRATA_QWEN4_MODEL_NAME=$1
     shift
+  elif [[ $arg == --image-model=* ]]; then
+    [[ -n ${arg#*=} ]] || qwen4_fail '--image-model requires a value.'
+    STRATA_IMAGE_MODEL=${arg#*=}
+  elif [[ $arg == --image-model ]]; then
+    [[ $# -gt 0 && -n $1 ]] || qwen4_fail '--image-model requires a value.'
+    STRATA_IMAGE_MODEL=$1
+    shift
+  elif [[ $arg == --image-vae=* ]]; then
+    [[ -n ${arg#*=} ]] || qwen4_fail '--image-vae requires a value.'
+    STRATA_IMAGE_VAE=${arg#*=}
+  elif [[ $arg == --image-vae ]]; then
+    [[ $# -gt 0 && -n $1 ]] || qwen4_fail '--image-vae requires a value.'
+    STRATA_IMAGE_VAE=$1
+    shift
+  elif [[ $arg == --image-llm=* ]]; then
+    [[ -n ${arg#*=} ]] || qwen4_fail '--image-llm requires a value.'
+    STRATA_IMAGE_LLM=${arg#*=}
+  elif [[ $arg == --image-llm ]]; then
+    [[ $# -gt 0 && -n $1 ]] || qwen4_fail '--image-llm requires a value.'
+    STRATA_IMAGE_LLM=$1
+    shift
+  elif [[ $arg == --image-gpu-policy=* ]]; then
+    [[ -n ${arg#*=} ]] || qwen4_fail '--image-gpu-policy requires a value.'
+    STRATA_IMAGE_GPU_POLICY=${arg#*=}
+  elif [[ $arg == --image-gpu-policy ]]; then
+    [[ $# -gt 0 && -n $1 ]] || qwen4_fail '--image-gpu-policy requires a value.'
+    STRATA_IMAGE_GPU_POLICY=$1
+    shift
+  elif [[ $arg == --image-reload=* ]]; then
+    [[ -n ${arg#*=} ]] || qwen4_fail '--image-reload requires a value.'
+    STRATA_IMAGE_RELOAD=${arg#*=}
+  elif [[ $arg == --image-reload ]]; then
+    [[ $# -gt 0 && -n $1 ]] || qwen4_fail '--image-reload requires a value.'
+    STRATA_IMAGE_RELOAD=$1
+    shift
   else
     server_extra_args+=("$arg")
   fi
 done
+
+if declare -F qwen4_preflight >/dev/null; then qwen4_preflight; fi
+
+strata_images_build_json qwen4_fail qwen4_warn \
+  "${qwen4_sd_cli:-}" "${qwen4_sd_backend:-hip}" "${qwen4_sd_missing_hint:-}"
 
 engine_args=(
   --pack "$pack"
@@ -154,6 +206,19 @@ if [[ -n ${STRATA_MMPROJ:-} ]]; then
     '{exe: $exe, mmproj: $mmproj, model: $model, gpu: false, max_tokens: $max_tokens, threads: $threads}')
 fi
 
+if [[ ${strata_images_need_elastic:-0} == 1 ]]; then
+  has_vram_elastic=false
+  for arg in "${engine_extra_args[@]}"; do
+    if [[ $arg == --vram-elastic ]]; then
+      has_vram_elastic=true
+      break
+    fi
+  done
+  if [[ $has_vram_elastic == false ]]; then
+    engine_args+=(--vram-elastic)
+  fi
+fi
+
 engine_args+=("${engine_extra_args[@]}")
 
 sampling_json=$(jq -cn \
@@ -189,6 +254,7 @@ jq -n \
   --argjson args "$args_json" \
   --argjson env "$env_json" \
   --argjson vision "$vision_json" \
+  --argjson images "$strata_images_json" \
   --argjson sampling "$sampling_json" \
   --argjson allowed_hosts "$allowed_hosts_json" \
   '{
@@ -198,6 +264,7 @@ jq -n \
     env: $env
   }
   + (if $vision != null then { vision: $vision } else {} end)
+  + (if $images != null then { images: $images } else {} end)
   + (if ($sampling | length) > 0 then { sampling: $sampling } else {} end)
   + (if ($allowed_hosts | length) > 0 then { allowed_hosts: $allowed_hosts } else {} end)' \
   > "$cfg_file"

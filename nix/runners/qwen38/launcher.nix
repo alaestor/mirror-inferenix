@@ -1,4 +1,8 @@
-{ pkgs, strata }:
+{
+  pkgs,
+  strata,
+  sdCli ? null,
+}:
 let
   strataSrc = strata.src;
   vision = strata.vision;
@@ -84,6 +88,16 @@ let
         qwen38_engine=${strata}/bin/strata
         qwen38_vision=${vision}/bin/strata-vision
         qwen38_python=${strataPython}/bin/strata-qwen38-python
+        qwen38_sd_cli=${if sdCli != null then "${sdCli}/bin/sd-cli" else ""}
+        qwen38_sd_backend=${if sdCli != null then sdCli.backend else "hip"}
+        qwen38_sd_missing_hint=${
+          pkgs.lib.escapeShellArg (
+            if sdCli != null then
+              ""
+            else
+              "Enable services.inferenix.qwen38.enableImages = true (or pass sdCli to the runner)."
+          )
+        }
         ${builtins.readFile ./qwen38-serve.sh}
       '';
     };

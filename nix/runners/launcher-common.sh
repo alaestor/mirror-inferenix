@@ -83,6 +83,16 @@ inferenix_apply_qwen() {
   done
 }
 
+inferenix_apply_images() {
+  local key
+  for key in IMAGE_MODEL IMAGE_VAE IMAGE_LLM IMAGE_GPU_POLICY IMAGE_RELOAD IMAGE_MODEL_NAME IMAGE_OUT_DIR; do
+    inferenix_apply "$1" "$key"
+  done
+  STRATA_IMAGE_GPU_POLICY=${STRATA_IMAGE_GPU_POLICY:-auto}
+  STRATA_IMAGE_RELOAD=${STRATA_IMAGE_RELOAD:-lazy}
+  STRATA_IMAGE_MODEL_NAME=${STRATA_IMAGE_MODEL_NAME:-qwen-image-2.1-turbo}
+}
+
 load_strata_env() {
   inferenix_source_env || return
   STRATA_ENGINE_KIND=poly
@@ -93,6 +103,7 @@ load_qwen38_env() {
   inferenix_source_env || return
   STRATA_ENGINE_KIND=flash
   inferenix_apply_qwen QWEN38
+  inferenix_apply_images QWEN38
   inferenix_apply QWEN38 PREPARED_DIR
   inferenix_apply QWEN38 RAM_CAP_GIB
   inferenix_apply QWEN38 MTP_SOURCE STRATA_QWEN38_MTP_SOURCE
@@ -120,6 +131,7 @@ load_qwen4_env() {
   inferenix_source_env || return
   STRATA_ENGINE_KIND=q4lite
   inferenix_apply_qwen QWEN4
+  inferenix_apply_images QWEN4
   inferenix_apply QWEN4 PLE_MODEL STRATA_QWEN4_PLE_MODEL
   inferenix_apply QWEN4 PREPARED_DIR
   inferenix_apply QWEN4 RAM_CAP_GIB
@@ -238,4 +250,100 @@ strata_configure_args() {
     strata_server_args+=(--alias "$STRATA_MODEL_NAME")
   fi
   strata_server_args+=("${cli_server_args[@]}")
+}
+
+# Build Strata's optional "images" config object (Qwen-Image-2.1-Turbo via sd-cli).
+# Sets strata_images_json (JSON object or null) and strata_images_need_elastic (0 or 1).
+strata_images_build_json() {
+  local fail_fn=$1 warn_fn=$2 exe=${3:-} backend=${4:-hip} missing_hint=${5:-}
+  strata_images_json=null
+  strata_images_need_elastic=0
+  if [[ -z ${STRATA_IMAGE_MODEL:-} && -z ${STRATA_IMAGE_VAE:-} && -z ${STRATA_IMAGE_LLM:-} ]]; then
+    return 0
+  fi
+  if [[ -z ${STRATA_IMAGE_MODEL:-} ]]; then
+    "$fail_fn" 'Image generation requires INFERENIX_IMAGE_MODEL (or --image-model) when INFERENIX_IMAGE_VAE or INFERENIX_IMAGE_LLM is set.'
+    return
+  fi
+  if [[ ! -f $STRATA_IMAGE_MODEL || ! -r $STRATA_IMAGE_MODEL || ! -s $STRATA_IMAGE_MODEL ]]; then
+    "$fail_fn" "Image denoiser model is not a readable, nonempty file: $STRATA_IMAGE_MODEL"
+    return
+  fi
+  local model_dir vae llm
+  model_dir=$(dirname -- "$STRATA_IMAGE_MODEL")
+  vae=${STRATA_IMAGE_VAE:-$model_dir/qwen_image_2.1_vae_bf16.safetensors}
+  if [[ ! -f $vae || ! -r $vae || ! -s $vae ]]; then
+    "$fail_fn" "Image VAE is missing or unreadable: $vae. Set INFERENIX_IMAGE_VAE (or --image-vae) or place qwen_image_2.1_vae_bf16.safetensors beside the denoiser GGUF."
+    return
+  fi
+  llm=${STRATA_IMAGE_LLM:-$model_dir/Qwen3-VL-8B-Instruct-UD-Q4_K_XL.gguf}
+  if [[ ! -f $llm || ! -r $llm || ! -s $llm ]]; then
+    "$fail_fn" "Image text encoder is missing or unreadable: $llm. Set INFERENIX_IMAGE_LLM (or --image-llm) or place Qwen3-VL-8B-Instruct-UD-Q4_K_XL.gguf beside the denoiser GGUF."
+    return
+  fi
+  local policy=${STRATA_IMAGE_GPU_POLICY:-auto} reload=${STRATA_IMAGE_RELOAD:-lazy}
+  case $policy in
+    auto|keep|shrink|unload) ;;
+    *)
+      "$fail_fn" "Invalid image GPU policy: '$policy'. Choose auto, keep, shrink, or unload."
+      return
+      ;;
+  esac
+  case $reload in
+    lazy|eager) ;;
+    *)
+      "$fail_fn" "Invalid image reload policy: '$reload'. Choose lazy or eager."
+      return
+      ;;
+  esac
+  if [[ -z $exe ]]; then
+    "$fail_fn" "Image generation requested, but no sd-cli binary is available.${missing_hint:+ $missing_hint}"
+    return
+  fi
+  if [[ $policy == shrink ]]; then
+    if [[ $backend == cuda ]]; then
+      strata_images_need_elastic=1
+    else
+      "$warn_fn" "INFERENIX_IMAGE_GPU_POLICY=shrink requires --vram-elastic (NVIDIA CUDA only); Strata ignores it on $backend. Use unload or auto."
+    fi
+  fi
+  local base quant=''
+  base=$(basename -- "$STRATA_IMAGE_MODEL")
+  case ${base^^} in
+    *Q4_K_M*) quant=Q4_K_M ;;
+    *Q6_K*) quant=Q6_K ;;
+    *Q8_0*) quant=Q8_0 ;;
+  esac
+  local -a sd_args=(--diffusion-fa)
+  if [[ $backend == vulkan ]]; then
+    sd_args+=(--vae-tiling --vae-tile-overlap 0.25)
+  fi
+  local sd_args_json
+  sd_args_json=$(printf '%s\0' "${sd_args[@]}" | jq -Rs 'split("\u0000")[:-1]')
+  strata_images_json=$(jq -cn \
+    --arg model_name "${STRATA_IMAGE_MODEL_NAME:-qwen-image-2.1-turbo}" \
+    --arg exe "$exe" \
+    --arg backend "$backend" \
+    --arg diffusion_model "$STRATA_IMAGE_MODEL" \
+    --arg vae "$vae" \
+    --arg llm "$llm" \
+    --argjson args "$sd_args_json" \
+    --arg gpu_policy "$policy" \
+    --arg reload "$reload" \
+    --arg quant "$quant" \
+    --arg out_dir "${STRATA_IMAGE_OUT_DIR:-}" \
+    '{
+      model_name: $model_name,
+      exe: $exe,
+      backend: $backend,
+      diffusion_model: $diffusion_model,
+      vae: $vae,
+      llm: $llm,
+      args: $args,
+      gpu_policy: $gpu_policy,
+      reload: $reload,
+      uma: false
+    }
+    + (if $quant != "" then { quant: $quant } else {} end)
+    + (if $out_dir != "" then { out_dir: $out_dir } else {} end)')
 }

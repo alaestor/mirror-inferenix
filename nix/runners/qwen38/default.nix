@@ -10,8 +10,9 @@
     let
       rocm = pkgs.rocmPackages;
       strata = config.packages.strata-flash;
+      sdCli = config.packages.sd-cli;
       packSource = strata.src;
-      qwen38 = import ./launcher.nix { inherit pkgs strata; };
+      qwen38 = import ./launcher.nix { inherit pkgs strata sdCli; };
       inherit (qwen38) python;
       launcherCommon = ../launcher-common.sh;
       mkServiceLauncher = import ../service-launcher.nix { inherit inputs pkgs system; };

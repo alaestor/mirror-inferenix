@@ -52,6 +52,7 @@ if [[ $want_trunk == false && $want_pack == false && $want_mtp == false ]]; then
   echo "No packs to prepare in $out."
   exit 0
 fi
+if declare -F qwen4_prepare_dependencies >/dev/null; then qwen4_prepare_dependencies; fi
 
 publish_entry() {
   if ! mv -nT -- "$1" "$2" || [[ -e $1 ]]; then

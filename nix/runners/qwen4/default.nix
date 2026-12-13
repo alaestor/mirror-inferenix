@@ -9,7 +9,8 @@
     }:
     let
       strata = config.packages.strata-q4lite;
-      qwen4 = import ./launcher.nix { inherit pkgs strata; };
+      sdCli = config.packages.sd-cli;
+      qwen4 = import ./launcher.nix { inherit pkgs strata sdCli; };
       launcherCommon = ../launcher-common.sh;
       mkServiceLauncher = import ../service-launcher.nix { inherit inputs pkgs system; };
       qwen4Launcher = mkServiceLauncher {

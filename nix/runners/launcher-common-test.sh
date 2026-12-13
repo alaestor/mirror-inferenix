@@ -153,4 +153,27 @@ CONFIG
     done
   )
 )
+# Optional image generation env vars resolve shared -> family, with empty family override disabling.
+cat > "$work/images.env" <<'CONFIG'
+INFERENIX_IMAGE_MODEL="/models/shared image.gguf"
+INFERENIX_IMAGE_GPU_POLICY=unload
+INFERENIX_IMAGE_RELOAD=eager
+INFERENIX_IMAGE_MODEL_QWEN4="/models/qwen4 image.gguf"
+INFERENIX_IMAGE_GPU_POLICY_QWEN4=auto
+INFERENIX_IMAGE_MODEL_QWEN38=
+CONFIG
+(
+  INFERENIX_ENV_FILE="$work/images.env"
+  (
+    load_qwen4_env
+    [[ $STRATA_IMAGE_MODEL == "/models/qwen4 image.gguf" ]]
+    [[ $STRATA_IMAGE_GPU_POLICY == auto ]]
+    [[ $STRATA_IMAGE_RELOAD == eager ]]
+  )
+  (
+    load_qwen38_env
+    [[ -z $STRATA_IMAGE_MODEL ]]
+    [[ $STRATA_IMAGE_GPU_POLICY == unload ]]
+  )
+)
 echo 'PASS: engine routing, images, sampling, config selection, invalid values/config'

@@ -45,6 +45,9 @@ run_serve() {
     qwen4_engine=/fake/strata
     qwen4_vision=/fake/strata-vision
     qwen4_python=/fake/python
+    qwen4_sd_cli=${FAKE_SD_CLI-/fake/sd-cli}
+    qwen4_sd_backend=${FAKE_SD_BACKEND-hip}
+    qwen4_sd_missing_hint=${FAKE_SD_HINT-}
     qwen4_run() { printf "%s\n" "$@"; }
     shift 3
     source "$serve_script"
@@ -71,6 +74,7 @@ jq -e '.args | index("--spec-min-p") == null' "$cfg" >/dev/null
 jq -e '.args | index("int8") != null' "$cfg" >/dev/null
 jq -e '.env == { STRATA_NO_ARENA_THP: "1" }' "$cfg" >/dev/null
 jq -e 'has("allowed_hosts") | not' "$cfg" >/dev/null
+jq -e 'has("images") | not' "$cfg" >/dev/null
 
 # Shared INFERENIX_ALLOWED_HOSTS splits on commas and trims whitespace
 cp "$tmp/base.env" "$tmp/allowed-shared.env"
@@ -89,6 +93,7 @@ cp "$tmp/allowed-shared.env" "$tmp/allowed-clear.env"
 echo 'INFERENIX_ALLOWED_HOSTS_QWEN4=' >> "$tmp/allowed-clear.env"
 run_serve "$tmp/allowed-clear.env" >/dev/null
 jq -e 'has("allowed_hosts") | not' "$cfg" >/dev/null
+jq -e 'has("images") | not' "$cfg" >/dev/null
 
 # CLI --allowed-hosts overrides env file
 run_serve "$tmp/allowed-family.env" --allowed-hosts "cli1.example.com, cli2.example.com" >/dev/null
@@ -207,6 +212,91 @@ if run_serve "$tmp/base.env" 2>/dev/null; then
   echo 'serve should have failed when trunk40.gguf is missing' >&2
   exit 1
 fi
+printf 'trunk' > "$tmp/prepared/trunk40.gguf"
+
+# Optional Qwen-Image-2.1-Turbo generation: auto-discovers sibling VAE and text encoder
+mkdir -p "$tmp/qwen-image"
+printf 'dit' > "$tmp/qwen-image/qwen-image-2.1-turbo-Q8_0.gguf"
+printf 'vae' > "$tmp/qwen-image/qwen_image_2.1_vae_bf16.safetensors"
+printf 'llm' > "$tmp/qwen-image/Qwen3-VL-8B-Instruct-UD-Q4_K_XL.gguf"
+cp "$tmp/base.env" "$tmp/images.env"
+cat >> "$tmp/images.env" <<EOF
+INFERENIX_IMAGE_MODEL=$tmp/qwen-image/qwen-image-2.1-turbo-Q8_0.gguf
+INFERENIX_IMAGE_GPU_POLICY=unload
+INFERENIX_IMAGE_RELOAD=eager
+INFERENIX_IMAGE_OUT_DIR=$tmp/image-out
+EOF
+run_serve "$tmp/images.env" >/dev/null
+jq -e --arg dit "$tmp/qwen-image/qwen-image-2.1-turbo-Q8_0.gguf" \
+      --arg vae "$tmp/qwen-image/qwen_image_2.1_vae_bf16.safetensors" \
+      --arg llm "$tmp/qwen-image/Qwen3-VL-8B-Instruct-UD-Q4_K_XL.gguf" \
+      --arg out "$tmp/image-out" '
+  .images.exe == "/fake/sd-cli"
+  and .images.backend == "hip"
+  and .images.model_name == "qwen-image-2.1-turbo"
+  and .images.quant == "Q8_0"
+  and .images.diffusion_model == $dit
+  and .images.vae == $vae
+  and .images.llm == $llm
+  and .images.args == ["--diffusion-fa"]
+  and .images.gpu_policy == "unload"
+  and .images.reload == "eager"
+  and .images.uma == false
+  and .images.out_dir == $out
+' "$cfg" >/dev/null
+jq -e '.args | index("--vram-elastic") == null' "$cfg" >/dev/null
+
+# Empty family override disables shared INFERENIX_IMAGE_MODEL
+cp "$tmp/images.env" "$tmp/images-clear.env"
+echo 'INFERENIX_IMAGE_MODEL_QWEN4=' >> "$tmp/images-clear.env"
+run_serve "$tmp/images-clear.env" >/dev/null
+jq -e 'has("images") | not' "$cfg" >/dev/null
+
+# CLI flags override env; gpu_policy=shrink adds --vram-elastic on CUDA and warns on HIP
+printf 'alt-vae' > "$tmp/qwen-image/alt.safetensors"
+printf 'alt-llm' > "$tmp/qwen-image/alt-llm.gguf"
+FAKE_SD_BACKEND=cuda run_serve "$tmp/images.env" \
+  --image-vae "$tmp/qwen-image/alt.safetensors" \
+  --image-llm="$tmp/qwen-image/alt-llm.gguf" \
+  --image-gpu-policy shrink \
+  --image-reload=lazy >/dev/null
+jq -e --arg vae "$tmp/qwen-image/alt.safetensors" --arg llm "$tmp/qwen-image/alt-llm.gguf" '
+  .images.backend == "cuda"
+  and .images.vae == $vae
+  and .images.llm == $llm
+  and .images.gpu_policy == "shrink"
+  and .images.reload == "lazy"
+' "$cfg" >/dev/null
+jq -e '.args | index("--vram-elastic") != null' "$cfg" >/dev/null
+
+hip_shrink_err=$(run_serve "$tmp/images.env" --image-gpu-policy shrink 2>&1 >/dev/null)
+grep -Fq 'NVIDIA CUDA only' <<< "$hip_shrink_err"
+jq -e '.args | index("--vram-elastic") == null' "$cfg" >/dev/null
+
+# Negative tests: invalid policy/reload, missing sibling VAE, VAE without denoiser, missing sd-cli
+if run_serve "$tmp/images.env" --image-gpu-policy bogus 2>/dev/null; then
+  echo 'serve should have failed on invalid --image-gpu-policy' >&2
+  exit 1
+fi
+if run_serve "$tmp/images.env" --image-reload bogus 2>/dev/null; then
+  echo 'serve should have failed on invalid --image-reload' >&2
+  exit 1
+fi
+if run_serve "$tmp/base.env" --image-vae "$tmp/qwen-image/alt.safetensors" 2>/dev/null; then
+  echo 'serve should have failed when --image-vae is set without --image-model' >&2
+  exit 1
+fi
+mkdir -p "$tmp/qwen-image-incomplete"
+printf 'dit' > "$tmp/qwen-image-incomplete/qwen-image-2.1-turbo-Q4_K_M.gguf"
+if run_serve "$tmp/base.env" --image-model "$tmp/qwen-image-incomplete/qwen-image-2.1-turbo-Q4_K_M.gguf" 2>/dev/null; then
+  echo 'serve should have failed when sibling VAE is missing' >&2
+  exit 1
+fi
+if FAKE_SD_CLI='' FAKE_SD_HINT='Enable enableImages.' run_serve "$tmp/images.env" 2>"$tmp/no-sd.err"; then
+  echo 'serve should have failed when sd-cli is absent' >&2
+  exit 1
+fi
+grep -Fq 'Enable enableImages.' "$tmp/no-sd.err"
 
 # Prepare script: verify help and staging with stub python
 {

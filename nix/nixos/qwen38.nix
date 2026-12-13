@@ -15,8 +15,17 @@ let
       inherit (cfg) cudaPackages;
     }
   );
+  sdCli = pkgs.callPackage ../../pkgs/stable-diffusion-cpp (
+    {
+      inherit (cfg) backend gpuArch;
+    }
+    // lib.optionalAttrs (cfg.backend == "cuda") {
+      inherit (cfg) cudaPackages;
+    }
+  );
   qwen38Launcher = import ../runners/qwen38/launcher.nix {
     inherit pkgs strata;
+    sdCli = if cfg.enableImages then cfg.sdCliPackage else null;
   };
   generatedEnvFile = pkgs.writeText "${cfg.unitName}.env" (
     lib.concatStringsSep "\n" (
@@ -72,6 +81,15 @@ in
       type = lib.types.bool;
       default = false;
       description = "Enable UnbiasedStrata's experimental Pascal/Volta (`sm_60`/`sm_61`/`sm_70`) CUDA build path.";
+    };
+
+    enableImages = lib.mkEnableOption "Qwen-Image-2.1-Turbo image generation via stable-diffusion.cpp (`sd-cli`)";
+
+    sdCliPackage = lib.mkOption {
+      type = lib.types.package;
+      default = sdCli;
+      defaultText = lib.literalExpression "stable-diffusion-cpp built for the selected backend and gpuArch";
+      description = "Pinned `sd-cli` package used when `enableImages` is true.";
     };
 
     package = lib.mkOption {

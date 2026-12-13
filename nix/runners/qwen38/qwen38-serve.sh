@@ -1,18 +1,30 @@
 # shellcheck shell=bash
 qwen38_usage() {
   local cmd=${qwen38_usage_cmd:-${0##*/}}
+  local gpu_synopsis='' gpu_opt='' doc_ref='nix/USAGE.md'
+  if [[ ${qwen38_has_gpu_flag:-0} == 1 ]]; then
+    gpu_synopsis=' [--gpu TARGET]'
+    gpu_opt=$'  --gpu TARGET                    AMD GPU target, e.g. gfx1100 (default: auto-detect)\n'
+    doc_ref='native/strata/USAGE.md'
+  fi
   cat <<HELP
-Usage: $cmd [--env-file PATH] [MODEL.gguf PREPARED_DIR] [SERVER_FLAGS...] [-- ENGINE_FLAGS...]
+Usage: $cmd$gpu_synopsis [--env-file PATH] [MODEL.gguf PREPARED_DIR] [SERVER_FLAGS...] [-- ENGINE_FLAGS...]
 
-Serve Qwen3.8 Flash-Next on Strata (flash_next) with optional CPU strata-vision.
+Serve Qwen3.8 Flash-Next on Strata (flash_next) with optional CPU strata-vision
+and optional Qwen-Image-2.1-Turbo generation (/v1/images/generations).
 
 Runner options:
-  --env-file PATH                 Source PATH instead of .env (overrides INFERENIX_ENV_FILE)
+${gpu_opt}  --env-file PATH                 Source PATH instead of .env (overrides INFERENIX_ENV_FILE)
   --ctx TOKENS                    Context window size (overrides INFERENIX_CTX_QWEN38)
   --mmproj PATH                   Optional vision projector GGUF for CPU strata-vision
   --image-max-tokens N            Maximum vision tokens per image (default: 1024)
   --allowed-hosts LIST            Comma-separated allowed HTTP Host headers
   --model-name, --alias, -a NAME  Served API model name (default: qwen3.8-flash-next)
+  --image-model PATH              Optional Qwen-Image-2.1-Turbo denoiser GGUF
+  --image-vae PATH                Optional Qwen-Image VAE safetensors (auto-detected beside denoiser)
+  --image-llm PATH                Optional Qwen3-VL-8B text encoder GGUF (auto-detected beside denoiser)
+  --image-gpu-policy POLICY       GPU sharing policy during image jobs: auto|keep|shrink|unload (default: auto)
+  --image-reload MODE             Reload policy after unload: lazy|eager (default: lazy)
   -h, --help                      Show this help and exit
 
 Pass-through flags:
@@ -25,7 +37,7 @@ Examples:
   $cmd
   $cmd --ctx 16384 -- --kv int8
 
-Config: reads --env-file, INFERENIX_ENV_FILE, or .env (see .env.template and nix/USAGE.md).
+Config: reads --env-file, INFERENIX_ENV_FILE, or .env (see .env.template and $doc_ref).
 HELP
 }
 
@@ -112,10 +124,50 @@ while (( $# )); do
     [[ $# -gt 0 && -n $1 ]] || { qwen38_fail "$arg requires a value."; exit 2; }
     STRATA_QWEN38_MODEL_NAME=$1
     shift
+  elif [[ $arg == --image-model=* ]]; then
+    [[ -n ${arg#*=} ]] || { qwen38_fail '--image-model requires a value.'; exit 2; }
+    STRATA_IMAGE_MODEL=${arg#*=}
+  elif [[ $arg == --image-model ]]; then
+    [[ $# -gt 0 && -n $1 ]] || { qwen38_fail '--image-model requires a value.'; exit 2; }
+    STRATA_IMAGE_MODEL=$1
+    shift
+  elif [[ $arg == --image-vae=* ]]; then
+    [[ -n ${arg#*=} ]] || { qwen38_fail '--image-vae requires a value.'; exit 2; }
+    STRATA_IMAGE_VAE=${arg#*=}
+  elif [[ $arg == --image-vae ]]; then
+    [[ $# -gt 0 && -n $1 ]] || { qwen38_fail '--image-vae requires a value.'; exit 2; }
+    STRATA_IMAGE_VAE=$1
+    shift
+  elif [[ $arg == --image-llm=* ]]; then
+    [[ -n ${arg#*=} ]] || { qwen38_fail '--image-llm requires a value.'; exit 2; }
+    STRATA_IMAGE_LLM=${arg#*=}
+  elif [[ $arg == --image-llm ]]; then
+    [[ $# -gt 0 && -n $1 ]] || { qwen38_fail '--image-llm requires a value.'; exit 2; }
+    STRATA_IMAGE_LLM=$1
+    shift
+  elif [[ $arg == --image-gpu-policy=* ]]; then
+    [[ -n ${arg#*=} ]] || { qwen38_fail '--image-gpu-policy requires a value.'; exit 2; }
+    STRATA_IMAGE_GPU_POLICY=${arg#*=}
+  elif [[ $arg == --image-gpu-policy ]]; then
+    [[ $# -gt 0 && -n $1 ]] || { qwen38_fail '--image-gpu-policy requires a value.'; exit 2; }
+    STRATA_IMAGE_GPU_POLICY=$1
+    shift
+  elif [[ $arg == --image-reload=* ]]; then
+    [[ -n ${arg#*=} ]] || { qwen38_fail '--image-reload requires a value.'; exit 2; }
+    STRATA_IMAGE_RELOAD=${arg#*=}
+  elif [[ $arg == --image-reload ]]; then
+    [[ $# -gt 0 && -n $1 ]] || { qwen38_fail '--image-reload requires a value.'; exit 2; }
+    STRATA_IMAGE_RELOAD=$1
+    shift
   else
     server_extra_args+=("$arg")
   fi
 done
+
+if declare -F qwen38_preflight >/dev/null; then qwen38_preflight; fi
+
+strata_images_build_json qwen38_fail qwen38_warn \
+  "${qwen38_sd_cli:-}" "${qwen38_sd_backend:-hip}" "${qwen38_sd_missing_hint:-}" || exit
 
 kv=${STRATA_KV:-k8v4}
 kv_resident=${STRATA_QWEN38_KV_RESIDENT:-20480}
@@ -178,6 +230,19 @@ if [[ -n ${STRATA_MMPROJ:-} ]]; then
     '{exe: $exe, mmproj: $mmproj, model: $model, gpu: false, max_tokens: $max_tokens, threads: $threads}')
 fi
 
+if [[ ${strata_images_need_elastic:-0} == 1 ]]; then
+  has_vram_elastic=false
+  for arg in "${engine_extra_args[@]}"; do
+    if [[ $arg == --vram-elastic ]]; then
+      has_vram_elastic=true
+      break
+    fi
+  done
+  if [[ $has_vram_elastic == false ]]; then
+    engine_args+=(--vram-elastic)
+  fi
+fi
+
 engine_args+=("${engine_extra_args[@]}")
 
 sampling_json=$(jq -cn \
@@ -218,6 +283,7 @@ jq -n \
   --argjson args "$args_json" \
   --argjson env "$env_json" \
   --argjson vision "$vision_json" \
+  --argjson images "$strata_images_json" \
   --argjson sampling "$sampling_json" \
   --argjson allowed_hosts "$allowed_hosts_json" \
   '{
@@ -227,11 +293,10 @@ jq -n \
     env: $env
   }
   + (if $vision != null then { vision: $vision } else {} end)
+  + (if $images != null then { images: $images } else {} end)
   + (if ($sampling | length) > 0 then { sampling: $sampling } else {} end)
   + (if ($allowed_hosts | length) > 0 then { allowed_hosts: $allowed_hosts } else {} end)' \
   > "$cfg_file"
-
-if declare -F qwen38_preflight >/dev/null; then qwen38_preflight; fi
 
 qwen38_run "$qwen38_python" -m serve.server \
   --engine strata \

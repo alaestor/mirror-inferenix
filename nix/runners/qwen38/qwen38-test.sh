@@ -64,6 +64,9 @@ run_serve() (
   qwen38_engine=/fake/strata
   qwen38_vision=/fake/strata-vision
   qwen38_python=/fake/python
+  qwen38_sd_cli=${FAKE_SD_CLI-/fake/sd-cli}
+  qwen38_sd_backend=${FAKE_SD_BACKEND-hip}
+  qwen38_sd_missing_hint=${FAKE_SD_HINT-}
   qwen38_run() { printf '%s\n' "$@"; }
   set -- "$@"
   source "$serve"
@@ -170,6 +173,7 @@ jq -e '.args | index("--conversation-cache-mib") as $i | $i != null and .[$i + 1
 jq -e '.env == { STRATA_NO_ARENA_THP: "1", STRATA_Q6_PACKED: "0", STRATA_SPEC_COST: "1" }' "$cfg" >/dev/null
 jq -e 'has("vision") | not' "$cfg" >/dev/null
 jq -e 'has("allowed_hosts") | not' "$cfg" >/dev/null
+jq -e 'has("images") | not' "$cfg" >/dev/null
 [[ ! -s stderr ]]
 
 # Tuning overrides: PLE I/O, KV streaming off (=0), Q6_PACKED=1, SPEC_COST=0, USE_MTP=0, conversation cache off.
@@ -225,6 +229,38 @@ grep -F 'SERVER_FLAGS' stdout
 grep -F -- '-- ENGINE_FLAGS' stdout
 expect_failure run_serve 'model shard.gguf' 'prepared data' --engine custom
 grep -F -- '--engine is managed by this runner' stderr
+
+# Optional Qwen-Image-2.1-Turbo generation: sibling auto-discovery, CLI overrides, and negative checks.
+mkdir -p 'qwen image'
+printf 'dit' > 'qwen image/qwen-image-2.1-turbo-Q6_K.gguf'
+printf 'vae' > 'qwen image/qwen_image_2.1_vae_bf16.safetensors'
+printf 'llm' > 'qwen image/Qwen3-VL-8B-Instruct-UD-Q4_K_XL.gguf'
+INFERENIX_IMAGE_MODEL='qwen image/qwen-image-2.1-turbo-Q6_K.gguf' \
+  run_serve 'model shard.gguf' 'prepared data' > stdout 2> stderr
+jq -e '
+  .images.exe == "/fake/sd-cli"
+  and .images.backend == "hip"
+  and .images.model_name == "qwen-image-2.1-turbo"
+  and .images.quant == "Q6_K"
+  and .images.diffusion_model == "qwen image/qwen-image-2.1-turbo-Q6_K.gguf"
+  and .images.vae == "qwen image/qwen_image_2.1_vae_bf16.safetensors"
+  and .images.llm == "qwen image/Qwen3-VL-8B-Instruct-UD-Q4_K_XL.gguf"
+  and .images.gpu_policy == "auto"
+  and .images.reload == "lazy"
+' "$cfg" >/dev/null
+[[ ! -s stderr ]]
+INFERENIX_IMAGE_MODEL='qwen image/qwen-image-2.1-turbo-Q6_K.gguf' \
+INFERENIX_IMAGE_MODEL_QWEN38='' \
+  run_serve 'model shard.gguf' 'prepared data' > stdout 2> stderr
+jq -e 'has("images") | not' "$cfg" >/dev/null
+status=0
+FAKE_SD_CLI='' FAKE_SD_HINT='Build images first.' \
+INFERENIX_IMAGE_MODEL='qwen image/qwen-image-2.1-turbo-Q6_K.gguf' \
+  run_serve 'model shard.gguf' 'prepared data' > stdout 2> stderr || status=$?
+[[ $status != 0 ]]
+grep -F 'Build images first.' stderr
+expect_failure run_serve 'model shard.gguf' 'prepared data' --image-gpu-policy invalid \
+  --image-model 'qwen image/qwen-image-2.1-turbo-Q6_K.gguf'
 
 # Optional provenance is advisory, including for a renamed or replaced model.
 printf '{"source_shards":[{"name":"model shard.gguf","size":1}]}' > 'prepared data/pack/conversions.json'
