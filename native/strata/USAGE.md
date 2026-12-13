@@ -87,7 +87,9 @@ Requests hit `POST /v1/images/generations` and are serialized with chat on the
 GPU. `INFERENIX_IMAGE_GPU_POLICY` defaults to `auto` (resolves to `keep` if
 enough VRAM is free, else `unload` on AMD HIP with conversation KV state saved
 and restored; `shrink` is NVIDIA CUDA only). `INFERENIX_IMAGE_RELOAD` defaults
-to `lazy` (`eager` reloads immediately after generation).
+to `lazy` (`eager` reloads immediately after generation). `INFERENIX_IMAGE_OFFLOAD`
+defaults to `1` (`--offload-to-cpu`, staging one model onto the GPU at a time
+to preserve VRAM headroom; set `0` to keep all weights resident).
 
 ## Inkling 2 Mini
 

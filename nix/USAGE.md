@@ -132,6 +132,10 @@ discovers them automatically; otherwise set `INFERENIX_IMAGE_VAE` and
 - **`INFERENIX_IMAGE_RELOAD`** (`lazy` default, or `eager`): after an `unload`,
   reloads the LLM on the next chat request (`lazy`) or immediately after the
   image completes (`eager`).
+- **`INFERENIX_IMAGE_OFFLOAD`** (`1` default, or `0` / `--no-image-offload`):
+  passes `--offload-to-cpu` to `sd-cli` so text encoder, denoiser, and VAE
+  stage through RAM one at a time instead of holding all weights in VRAM at
+  once (~11 GiB peak vs ~24 GiB on 1024×1024 `Q6_K`).
 - **NixOS modules:** Image support is off by default so chat-only hosts skip
   building `sd-cli`. Set `enableImages = true` on `services.inferenix.qwen4` or
   `services.inferenix.qwen38` (uses the module's `backend` and `gpuArch`).

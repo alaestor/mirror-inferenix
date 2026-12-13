@@ -247,10 +247,15 @@ jq -e '
   and .images.diffusion_model == "qwen image/qwen-image-2.1-turbo-Q6_K.gguf"
   and .images.vae == "qwen image/qwen_image_2.1_vae_bf16.safetensors"
   and .images.llm == "qwen image/Qwen3-VL-8B-Instruct-UD-Q4_K_XL.gguf"
+  and .images.args == ["--diffusion-fa", "--offload-to-cpu"]
   and .images.gpu_policy == "auto"
   and .images.reload == "lazy"
 ' "$cfg" >/dev/null
 [[ ! -s stderr ]]
+INFERENIX_IMAGE_MODEL='qwen image/qwen-image-2.1-turbo-Q6_K.gguf' \
+INFERENIX_IMAGE_OFFLOAD=0 \
+  run_serve 'model shard.gguf' 'prepared data' > stdout 2> stderr
+jq -e '.images.args == ["--diffusion-fa"]' "$cfg" >/dev/null
 INFERENIX_IMAGE_MODEL='qwen image/qwen-image-2.1-turbo-Q6_K.gguf' \
 INFERENIX_IMAGE_MODEL_QWEN38='' \
   run_serve 'model shard.gguf' 'prepared data' > stdout 2> stderr

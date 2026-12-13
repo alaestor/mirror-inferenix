@@ -24,6 +24,8 @@ ${gpu_opt}  --env-file PATH             Source PATH instead of .env (overrides I
   --image-llm PATH            Optional Qwen3-VL-8B text encoder GGUF (auto-detected beside denoiser)
   --image-gpu-policy POLICY   GPU sharing policy during image jobs: auto|keep|shrink|unload (default: auto)
   --image-reload MODE         Reload policy after unload: lazy|eager (default: lazy)
+  --image-offload             Stage sd-cli weights in RAM via --offload-to-cpu (default)
+  --no-image-offload          Keep all sd-cli weights resident in VRAM simultaneously
   -h, --help                  Show this help and exit
 
 Pass-through flags:
@@ -145,6 +147,10 @@ while (( $# )); do
     [[ $# -gt 0 && -n $1 ]] || qwen4_fail '--image-reload requires a value.'
     STRATA_IMAGE_RELOAD=$1
     shift
+  elif [[ $arg == --image-offload ]]; then
+    STRATA_IMAGE_OFFLOAD=1
+  elif [[ $arg == --no-image-offload ]]; then
+    STRATA_IMAGE_OFFLOAD=0
   else
     server_extra_args+=("$arg")
   fi

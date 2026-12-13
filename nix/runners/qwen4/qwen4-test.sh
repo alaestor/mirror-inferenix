@@ -241,7 +241,7 @@ jq -e --arg dit "$tmp/qwen-image/qwen-image-2.1-turbo-Q8_0.gguf" \
   and .images.diffusion_model == $dit
   and .images.vae == $vae
   and .images.llm == $llm
-  and .images.args == ["--diffusion-fa"]
+  and .images.args == ["--diffusion-fa", "--offload-to-cpu"]
   and .images.gpu_policy == "unload"
   and .images.reload == "eager"
   and .images.uma == false
@@ -262,11 +262,13 @@ FAKE_SD_BACKEND=cuda run_serve "$tmp/images.env" \
   --image-vae "$tmp/qwen-image/alt.safetensors" \
   --image-llm="$tmp/qwen-image/alt-llm.gguf" \
   --image-gpu-policy shrink \
-  --image-reload=lazy >/dev/null
+  --image-reload=lazy \
+  --no-image-offload >/dev/null
 jq -e --arg vae "$tmp/qwen-image/alt.safetensors" --arg llm "$tmp/qwen-image/alt-llm.gguf" '
   .images.backend == "cuda"
   and .images.vae == $vae
   and .images.llm == $llm
+  and .images.args == ["--diffusion-fa"]
   and .images.gpu_policy == "shrink"
   and .images.reload == "lazy"
 ' "$cfg" >/dev/null
@@ -283,6 +285,10 @@ if run_serve "$tmp/images.env" --image-gpu-policy bogus 2>/dev/null; then
 fi
 if run_serve "$tmp/images.env" --image-reload bogus 2>/dev/null; then
   echo 'serve should have failed on invalid --image-reload' >&2
+  exit 1
+fi
+if INFERENIX_IMAGE_OFFLOAD=bogus run_serve "$tmp/images.env" 2>/dev/null; then
+  echo 'serve should have failed on invalid INFERENIX_IMAGE_OFFLOAD' >&2
   exit 1
 fi
 if run_serve "$tmp/base.env" --image-vae "$tmp/qwen-image/alt.safetensors" 2>/dev/null; then

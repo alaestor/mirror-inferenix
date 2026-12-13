@@ -85,11 +85,12 @@ inferenix_apply_qwen() {
 
 inferenix_apply_images() {
   local key
-  for key in IMAGE_MODEL IMAGE_VAE IMAGE_LLM IMAGE_GPU_POLICY IMAGE_RELOAD IMAGE_MODEL_NAME IMAGE_OUT_DIR; do
+  for key in IMAGE_MODEL IMAGE_VAE IMAGE_LLM IMAGE_GPU_POLICY IMAGE_RELOAD IMAGE_OFFLOAD IMAGE_MODEL_NAME IMAGE_OUT_DIR; do
     inferenix_apply "$1" "$key"
   done
   STRATA_IMAGE_GPU_POLICY=${STRATA_IMAGE_GPU_POLICY:-auto}
   STRATA_IMAGE_RELOAD=${STRATA_IMAGE_RELOAD:-lazy}
+  STRATA_IMAGE_OFFLOAD=${STRATA_IMAGE_OFFLOAD:-1}
   STRATA_IMAGE_MODEL_NAME=${STRATA_IMAGE_MODEL_NAME:-qwen-image-2.1-turbo}
 }
 
@@ -311,10 +312,21 @@ strata_images_build_json() {
   base=$(basename -- "$STRATA_IMAGE_MODEL")
   case ${base^^} in
     *Q4_K_M*) quant=Q4_K_M ;;
+    *Q4_K_S*) quant=Q4_K_S ;;
+    *Q4_K*) quant=Q4_K ;;
     *Q6_K*) quant=Q6_K ;;
     *Q8_0*) quant=Q8_0 ;;
   esac
+  local offload=${STRATA_IMAGE_OFFLOAD:-1}
   local -a sd_args=(--diffusion-fa)
+  case ${offload,,} in
+    1|true|yes|on) sd_args+=(--offload-to-cpu) ;;
+    0|false|no|off) ;;
+    *)
+      "$fail_fn" "Invalid INFERENIX_IMAGE_OFFLOAD value: '$offload'. Use 1/0 (or on/off)."
+      return
+      ;;
+  esac
   if [[ $backend == vulkan ]]; then
     sd_args+=(--vae-tiling --vae-tile-overlap 0.25)
   fi
