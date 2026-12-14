@@ -1,0 +1,28 @@
+From: InfereNix <inferenix@0x04.cc>
+Subject: [PATCH] serve: ignore OSError when closing vision encoder pipes
+
+Mirror Engine.close() in VisionEncoder.close(): when the vision encoder
+subprocess has already exited (e.g. on systemd SIGTERM to the cgroup),
+proc.stdin.flush() fails with BrokenPipeError and proc.stdin.close()
+flushes the buffered QUIT command again. Swallow OSError on pipe.close()
+so the server exits cleanly instead of status=1/FAILURE.
+---
+ terminal/serve/server.py | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/terminal/serve/server.py b/terminal/serve/server.py
+index 1111111..2222222 100644
+--- a/terminal/serve/server.py
++++ b/terminal/serve/server.py
+@@ -3845,7 +3845,10 @@
+                 pass
+         for pipe in (proc.stdin, proc.stdout):
+             if pipe is not None:
+-                pipe.close()
++                try:
++                    pipe.close()
++                except OSError:
++                    pass
+         self.stopped = True
+ 
+     def shutdown(self):

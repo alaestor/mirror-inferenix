@@ -1,6 +1,7 @@
 {
   lib,
   stdenv,
+  applyPatches,
   fetchFromGitHub,
   cmake,
   ninja,
@@ -28,7 +29,7 @@ let
   rocm = rocmPackages;
   effectiveStdenv = if useCuda then cudaPackages.backendStdenv else stdenv;
   pin = builtins.fromJSON (builtins.readFile ./q4lite-source.json);
-  src = fetchFromGitHub {
+  rawSrc = fetchFromGitHub {
     inherit (pin)
       owner
       repo
@@ -36,6 +37,16 @@ let
       hash
       ;
   };
+  patchFiles = map (patch: ./patches + "/${patch}") (pin.patches or [ ]);
+  src =
+    if patchFiles == [ ] then
+      rawSrc
+    else
+      applyPatches {
+        name = "source";
+        src = rawSrc;
+        patches = patchFiles;
+      };
   vision = stdenv.mkDerivation {
     pname = "strata-vision-cpu";
     inherit (pin) version;

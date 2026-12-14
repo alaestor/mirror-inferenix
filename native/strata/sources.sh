@@ -13,9 +13,20 @@ native_source_paths() {
   local target=${1:-all}
   case $target in
     qwen4|qwen38|all)
-      local q4_manifest=$repo/pkgs/strata/q4lite-source.json
+      local q4_manifest=$repo/pkgs/strata/q4lite-source.json q4_patch_names q4_patch_hash q4_key q4_patch
       strata_v2_rev=$(native_source_rev '.rev' "$q4_manifest")
-      strata_v2_src="$work/sources/strata-v2-$strata_v2_rev"
+      q4_patch_names=$(jq -r '(.patches // [])[]' "$q4_manifest")
+      strata_v2_patches=()
+      if [[ -n $q4_patch_names ]]; then
+        while IFS= read -r q4_patch; do
+          strata_v2_patches+=("$repo/pkgs/strata/patches/$q4_patch")
+        done <<< "$q4_patch_names"
+        q4_patch_hash=$(cat -- "${strata_v2_patches[@]}" | sha256sum)
+        q4_key=$(printf '%s\n' "$strata_v2_rev" "$q4_patch_hash" | sha256sum)
+        strata_v2_src="$work/sources/strata-v2-${q4_key%% *}"
+      else
+        strata_v2_src="$work/sources/strata-v2-$strata_v2_rev"
+      fi
       ;;
   esac
   case $target in

@@ -47,6 +47,11 @@ export_tree() {
 if [[ $model == qwen4 || $model == qwen38 || $model == all ]] && [[ ! -d $strata_v2_src ]]; then
   fetch_commit "$scratch/strata-v2.git" 'Strata' "$strata_v2_url" "$strata_v2_rev"
   export_tree "$scratch/strata-v2.git" "$strata_v2_rev" "$scratch/strata-v2"
+  if (( ${#strata_v2_patches[@]} )); then
+    for patch_file in "${strata_v2_patches[@]}"; do
+      patch --batch --forward --fuzz=0 -p1 -d "$scratch/strata-v2" -i "$patch_file"
+    done
+  fi
   mv -T -- "$scratch/strata-v2" "$strata_v2_src"
 fi
 

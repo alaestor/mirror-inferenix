@@ -26,7 +26,10 @@ nix run .#inkling2mini-strata        # engine only: nix build .#strata
 
 Builds `strata-q4lite` (HIP or CUDA, including Pascal `sm_61` with
 `experimentalSm60 = true`) and CPU-only `strata-vision` from
-[`q4lite-source.json`](q4lite-source.json).
+[`q4lite-source.json`](q4lite-source.json) with
+[`0002-q4lite-vision-close-ignore-oserror.patch`](patches/0002-q4lite-vision-close-ignore-oserror.patch)
+(swallows `BrokenPipeError` when closing the vision worker pipe during
+`SIGTERM` shutdown).
 
 ```sh
 nix run .#prepare-qwen4

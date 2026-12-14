@@ -185,7 +185,7 @@ jq --arg inkling "$inkling_pin" '.rev = $inkling | .patches = ["fixture.patch"]'
   pkgs/strata/source.json > "$scratch/inkling.json"
 mv "$scratch/inkling.json" pkgs/strata/source.json
 
-jq --arg v2 "$strata_v2_pin" '.rev = $v2' \
+jq --arg v2 "$strata_v2_pin" '.rev = $v2 | .patches = ["fixture.patch"]' \
   pkgs/strata/q4lite-source.json > "$scratch/q4lite.json"
 mv "$scratch/q4lite.json" pkgs/strata/q4lite-source.json
 
