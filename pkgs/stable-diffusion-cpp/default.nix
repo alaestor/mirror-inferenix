@@ -37,6 +37,7 @@ effectiveStdenv.mkDerivation {
   pname = "stable-diffusion-cpp-${backend}";
   inherit (pins) version;
   src = githubSource pins.upstream;
+  patches = map (name: ./patches/${name}) (pins.patches or [ ]);
 
   nativeBuildInputs = [
     cmake
@@ -71,6 +72,7 @@ effectiveStdenv.mkDerivation {
     "-DCMAKE_BUILD_TYPE=Release"
     "-DFETCHCONTENT_FULLY_DISCONNECTED=ON"
     "-DSD_BUILD_EXAMPLES=ON"
+    "-DSD_SERVER_BUILD_FRONTEND=OFF"
     "-DSD_WEBP=OFF"
     "-DSD_WEBM=OFF"
     "-DSD_BUILD_SHARED_LIBS=OFF"
@@ -95,13 +97,14 @@ effectiveStdenv.mkDerivation {
     runHook preBuild
     jobs="$NIX_BUILD_CORES"
     if [ "$jobs" -eq 0 ] || [ "$jobs" -gt 6 ]; then jobs=6; fi
-    cmake --build . --target sd-cli --parallel "$jobs"
+    cmake --build . --target sd-cli sd-server --parallel "$jobs"
     runHook postBuild
   '';
 
   installPhase = ''
     runHook preInstall
     install -Dm755 bin/sd-cli "$out/bin/sd-cli"
+    install -Dm755 bin/sd-server "$out/bin/sd-server"
     install -Dm644 ../LICENSE "$out/share/licenses/stable-diffusion-cpp/LICENSE"
     runHook postInstall
   '';
@@ -111,14 +114,17 @@ effectiveStdenv.mkDerivation {
     if useCuda then
       ''
         # autoAddDriverRunpath replaces CUDA stub paths with /run/opengl-driver/lib,
-        # which does not exist in the Nix build sandbox. Verify the binary and its
-        # driver RUNPATH instead of executing it.
-        test -x "$out/bin/sd-cli"
-        readelf -d "$out/bin/sd-cli" | grep -q '/run/opengl-driver/lib'
+        # which does not exist in the Nix build sandbox. Verify the binaries and
+        # their driver RUNPATH instead of executing them.
+        for bin in sd-cli sd-server; do
+          test -x "$out/bin/$bin"
+          readelf -d "$out/bin/$bin" | grep -q '/run/opengl-driver/lib'
+        done
       ''
     else
       ''
         "$out/bin/sd-cli" --help >/dev/null
+        "$out/bin/sd-server" --help | grep -Fq -- '--model-name'
       '';
 
   passthru = {
@@ -126,7 +132,7 @@ effectiveStdenv.mkDerivation {
   };
 
   meta = {
-    description = "Pinned stable-diffusion.cpp (sd-cli) ${backend} backend for Strata Qwen-Image-2.1-Turbo";
+    description = "Pinned stable-diffusion.cpp (sd-cli and sd-server) ${backend} backend for Qwen-Image-2.1-Turbo";
     license = lib.licenses.mit;
     platforms = [ "x86_64-linux" ];
     mainProgram = "sd-cli";

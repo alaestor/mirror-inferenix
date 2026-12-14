@@ -4,6 +4,7 @@
     ./qwen36
     ./qwen38
     ./qwen4
+    ./qwenimage21
   ];
 
   perSystem = { pkgs, ... }: {

@@ -32,6 +32,7 @@
         strata-flash = flash;
         strata-vision = q4lite.vision;
         sd-cli = sdCli;
+        sd-server = sdCli;
       };
       apps.check-gpu = {
         type = "app";

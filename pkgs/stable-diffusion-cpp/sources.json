@@ -11,5 +11,8 @@
     "repo": "ggml",
     "rev": "d25b121ce1d6ae0c7e62ad080460d9fc1e46dd93",
     "hash": "sha256-pu8oTQLuqFy4z17iNogJqwpuAzAh2wZJFK6pyCMGXcI="
-  }
+  },
+  "patches": [
+    "0001-sd-server-model-name.patch"
+  ]
 }

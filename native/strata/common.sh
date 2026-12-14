@@ -22,8 +22,8 @@ native_require() {
 
 native_model() {
   case "$1" in
-    qwen4|qwen38|inkling2mini) ;;
-    *) native_fail "Unknown model: ${1:-<unset>}. Choose qwen4, qwen38, or inkling2mini." ;;
+    qwen4|qwen38|inkling2mini|qwenimage21) ;;
+    *) native_fail "Unknown model: ${1:-<unset>}. Choose qwen4, qwen38, inkling2mini, or qwenimage21." ;;
   esac
 }
 

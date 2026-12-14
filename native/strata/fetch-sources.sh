@@ -64,6 +64,11 @@ if [[ $model == images || $model == all ]] && [[ ! -d $sd_src ]]; then
   export_tree "$scratch/sd.git" "$sd_rev" "$scratch/sd-cpp"
   rm -rf -- "$scratch/sd-cpp/ggml"
   export_tree "$scratch/sd-ggml.git" "$sd_ggml_rev" "$scratch/sd-cpp/ggml"
+  if (( ${#sd_patches[@]} )); then
+    for patch_file in "${sd_patches[@]}"; do
+      patch --batch --forward --fuzz=0 -p1 -d "$scratch/sd-cpp" -i "$patch_file"
+    done
+  fi
   mv -T -- "$scratch/sd-cpp" "$sd_src"
 fi
 

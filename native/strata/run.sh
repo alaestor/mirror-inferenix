@@ -5,7 +5,7 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
 
 usage() {
   cat <<'HELP'
-Usage: native/strata/run.sh {qwen4|qwen38|inkling2mini} [--gpu TARGET] [--env-file PATH] [RUNNER_FLAGS...]
+Usage: native/strata/run.sh {qwen4|qwen38|inkling2mini|qwenimage21} [--gpu TARGET] [--env-file PATH] [RUNNER_FLAGS...]
        native/strata/run.sh {qwen4|qwen38} {start|stop|status|logs} [--gpu TARGET] [RUNNER_FLAGS...]
 
 Run `native/strata/run.sh <model> --help` for model-specific options and examples.
@@ -133,6 +133,30 @@ export_gpu_env() {
     if [[ -v $variable ]]; then export "${variable?}"; fi
   done
 }
+
+if [[ $target_model == qwenimage21 ]]; then
+  if strata_has_help_flag "$@"; then
+    # shellcheck source=nix/runners/qwenimage21/qwenimage21-serve.sh
+    source "$runners/qwenimage21/qwenimage21-serve.sh"
+    exit 0
+  fi
+  strata_parse_env_args "$@"
+  set -- "${strata_launch_args[@]}"
+  inferenix_source_env
+  resolve_model_gpu QWENIMAGE21
+  img_build="$work/build/$gpu/images"
+  require_target_build images "$img_build"
+  qwenimage21_sd_server="$img_build/sd/bin/sd-server"
+  qwenimage21_sd_missing_hint='Run native/strata/build.sh images.'
+  native_check_runtime "$qwenimage21_sd_server"
+  qwenimage21_run() {
+    export_gpu_env
+    exec "$@"
+  }
+  # shellcheck source=nix/runners/qwenimage21/qwenimage21-serve.sh
+  source "$runners/qwenimage21/qwenimage21-serve.sh"
+  exit 0
+fi
 
 if [[ $target_model == inkling2mini ]]; then
   # shellcheck disable=SC2034

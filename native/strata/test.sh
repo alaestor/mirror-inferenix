@@ -63,7 +63,8 @@ if [[ $1 == --build && $* != *dependency-check* ]]; then
   elif [[ $BUILD_FAIL == 0 && $* == *--target\ sd-cli* ]]; then
     mkdir -p "$2/bin"
     printf '#!%s\necho sd-cli help\n' "$BASH" > "$2/bin/sd-cli"
-    chmod +x "$2/bin/sd-cli"
+    printf '#!%s\necho sd-server help\n' "$BASH" > "$2/bin/sd-server"
+    chmod +x "$2/bin/sd-cli" "$2/bin/sd-server"
   fi
   exit "$BUILD_FAIL"
 fi
@@ -191,9 +192,18 @@ mv "$scratch/q4lite.json" pkgs/strata/q4lite-source.json
 
 sd_manifest=pkgs/stable-diffusion-cpp/sources.json
 jq --arg sd "$sd_pin" --arg ggml "$sd_ggml_pin" \
-  '.upstream.rev = $sd | .ggml.rev = $ggml' \
+  '.upstream.rev = $sd | .ggml.rev = $ggml | .patches = ["fixture.patch"]' \
   "$sd_manifest" > "$scratch/sd.json"
 cp "$scratch/sd.json" "$sd_manifest"
+
+mkdir -p pkgs/stable-diffusion-cpp/patches
+cat > pkgs/stable-diffusion-cpp/patches/fixture.patch <<'PATCH'
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1 +1 @@
+-# sd-cpp
++# sd-cpp patched
+PATCH
 
 cat > pkgs/strata-unbiased/patches/fixture.patch <<'PATCH'
 --- a/CMakeLists.txt
@@ -249,7 +259,7 @@ run 0 native/strata/fetch-sources.sh qwen38
 run 0 native/strata/fetch-sources.sh images
 [[ $(cat "$FETCH_CALLS") == $'sd\nsd_ggml' ]]
 native_source_paths images
-grep -Fxq '# sd-cpp' "$sd_src/CMakeLists.txt"
+grep -Fxq '# sd-cpp patched' "$sd_src/CMakeLists.txt"
 grep -Fxq '# sd ggml' "$sd_src/ggml/CMakeLists.txt"
 [[ ! -e $sd_src/.git && ! -e $sd_src/ggml/.git ]]
 run 0 native/strata/fetch-sources.sh images
@@ -278,7 +288,8 @@ run 0 native/strata/build.sh images --gpu gfx1201 --jobs 2
 says 'Building images for gfx1201 with up to 2 parallel jobs'
 grep -Fq -- '-DSD_HIPBLAS=ON' "$CALLS"
 grep -Fq -- '-DGPU_TARGETS=gfx1201' "$CALLS"
-grep -Fq -- '--parallel 2 --target sd-cli' "$CALLS"
+grep -Fq -- '-DSD_SERVER_BUILD_FRONTEND=OFF' "$CALLS"
+grep -Fq -- '--parallel 2 --target sd-cli sd-server' "$CALLS"
 [[ -e native/strata/.work/build/gfx1201/images/ready ]]
 
 # A failed probe is advisory. The real build may work with this toolchain.

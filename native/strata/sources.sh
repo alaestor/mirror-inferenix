@@ -31,10 +31,20 @@ native_source_paths() {
   esac
   case $target in
     images|all)
-      local sd_manifest=$repo/pkgs/stable-diffusion-cpp/sources.json sd_key
+      local sd_manifest=$repo/pkgs/stable-diffusion-cpp/sources.json sd_patch_names sd_patch_hash sd_key sd_patch
       sd_rev=$(native_source_rev '.upstream.rev' "$sd_manifest")
       sd_ggml_rev=$(native_source_rev '.ggml.rev' "$sd_manifest")
-      sd_key=$(printf '%s\n' "$sd_rev" "$sd_ggml_rev" | sha256sum)
+      sd_patches=()
+      sd_patch_names=$(jq -r '(.patches // [])[]' "$sd_manifest")
+      if [[ -n $sd_patch_names ]]; then
+        while IFS= read -r sd_patch; do
+          sd_patches+=("$repo/pkgs/stable-diffusion-cpp/patches/$sd_patch")
+        done <<< "$sd_patch_names"
+        sd_patch_hash=$(cat -- "${sd_patches[@]}" | sha256sum)
+        sd_key=$(printf '%s\n' "$sd_rev" "$sd_ggml_rev" "$sd_patch_hash" | sha256sum)
+      else
+        sd_key=$(printf '%s\n' "$sd_rev" "$sd_ggml_rev" | sha256sum)
+      fi
       sd_src="$work/sources/sd-cpp-${sd_key%% *}"
       ;;
   esac

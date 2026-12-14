@@ -145,9 +145,16 @@ discovers them automatically; otherwise set `INFERENIX_IMAGE_VAE` and
   `--vae-tiling --vae-tile-overlap 0.25` (256×256 tiles) to `sd-cli`, cutting
   the 1024×1024 VAE compute buffer from ~7.8 GiB to ~486 MiB. Required for
   1024×1024 on 16 GiB CUDA GPUs (such as Quadro P5000) to avoid `wan_vae` OOM.
+- **Standalone server (`qwenimage21`):** To serve Qwen-Image-2.1-Turbo without
+  loading a chat LLM, run `nix run .#qwenimage21` (uses `sd-server`, exposing
+  `GET /v1/models`, `POST /v1/images/generations`, and `POST /v1/images/edits`).
+  It shares the same `INFERENIX_IMAGE_*` settings (with `_QWENIMAGE21`
+  overrides, plus `INFERENIX_IMAGE_STEPS`, `INFERENIX_IMAGE_WIDTH`,
+  `INFERENIX_IMAGE_HEIGHT`).
 - **NixOS modules:** Image support is off by default so chat-only hosts skip
   building `sd-cli`. Set `enableImages = true` on `services.inferenix.qwen4` or
-  `services.inferenix.qwen38` (uses the module's `backend` and `gpuArch`).
+  `services.inferenix.qwen38` (uses the module's `backend` and `gpuArch`), or
+  enable `services.inferenix.qwenimage21` for standalone `sd-server`.
 
 ## NixOS modules
 
@@ -155,6 +162,7 @@ Available flake modules:
 
 - `inputs.inferenix.nixosModules.qwen4` → `services.inferenix.qwen4`
 - `inputs.inferenix.nixosModules.qwen38` (also `nixosModules.default`) → `services.inferenix.qwen38`
+- `inputs.inferenix.nixosModules.qwenimage21` → `services.inferenix.qwenimage21`
 
 Both modules run as on-demand systemd services by default (`autoStart = false`,
 `Restart = "no"`, `MemoryMax = "48G"`, `MemorySwapMax = "0"`,

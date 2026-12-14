@@ -1,0 +1,54 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: inferenix <inferenix@local>
+Date: Mon, 14 Dec 2026 09:32:00 -0500
+Subject: [PATCH] sd-server: allow overriding /v1/models id via --model-name
+
+Add --model-name to SDSvrParams (defaulting to "sd-cpp-local") so
+standalone OpenAI-compatible gateways can advertise the served model ID
+such as qwen-image-2.1-turbo on GET /v1/models.
+---
+ examples/server/routes_openai.cpp | 5 ++++-
+ examples/server/runtime.cpp       | 1 +
+ examples/server/runtime.h         | 1 +
+ 3 files changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/examples/server/routes_openai.cpp b/examples/server/routes_openai.cpp
+index 1111111..2222222 100644
+--- a/examples/server/routes_openai.cpp
++++ b/examples/server/routes_openai.cpp
+@@ -253,7 +253,10 @@ void register_openai_api_endpoints(httplib::Server& svr, ServerRuntime& rt) {
+     svr.Get("/v1/models", [runtime](const httplib::Request&, httplib::Response& res) {
+         json r;
+         r["data"] = json::array();
+-        r["data"].push_back({{"id", "sd-cpp-local"}, {"object", "model"}, {"owned_by", "local"}});
++        const std::string model_id = runtime->svr_params->model_name.empty()
++                                         ? std::string("sd-cpp-local")
++                                         : runtime->svr_params->model_name;
++        r["data"].push_back({{"id", model_id}, {"object", "model"}, {"owned_by", "local"}});
+         res.set_content(r.dump(), "application/json");
+     });
+ 
+diff --git a/examples/server/runtime.cpp b/examples/server/runtime.cpp
+index 1111111..2222222 100644
+--- a/examples/server/runtime.cpp
++++ b/examples/server/runtime.cpp
+@@ -192,6 +192,7 @@ ArgOptions SDSvrParams::get_options() {
+     options.string_options = {
+         {"-l", "--listen-ip", "server listen ip (default: 127.0.0.1)", 0, &listen_ip},
+         {"", "--serve-html-path", "path to HTML file to serve at root (optional)", 0, &serve_html_path},
++        {"", "--model-name", "model ID reported by /v1/models (default: sd-cpp-local)", 0, &model_name},
+     };
+ 
+     options.int_options = {
+diff --git a/examples/server/runtime.h b/examples/server/runtime.h
+index 1111111..2222222 100644
+--- a/examples/server/runtime.h
++++ b/examples/server/runtime.h
+@@ -22,6 +22,7 @@ struct SDSvrParams {
+     std::string listen_ip = "127.0.0.1";
+     int listen_port       = 1234;
+     std::string serve_html_path;
++    std::string model_name = "sd-cpp-local";
+     bool normal_exit = false;
+     sd_log_level_t log_level = SD_LOG_INFO;
+     bool color       = false;

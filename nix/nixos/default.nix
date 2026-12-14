@@ -2,11 +2,13 @@
 let
   qwen38Module = ./qwen38.nix;
   qwen4Module = ./qwen4.nix;
+  qwenimage21Module = ./qwenimage21.nix;
 in
 {
   flake.nixosModules = {
     qwen38 = qwen38Module;
     qwen4 = qwen4Module;
+    qwenimage21 = qwenimage21Module;
     default = qwen38Module;
   };
 
@@ -108,6 +110,33 @@ in
       q4EnvFile = q4Config.services.inferenix.qwen4.resolvedEnvFile;
       q4ExecStart = builtins.unsafeDiscardStringContext q4Unit.serviceConfig.ExecStart;
       q4EnvPath = builtins.unsafeDiscardStringContext (toString q4EnvFile);
+
+      evalQwenImage21 =
+        module:
+        (inputs.nixpkgs.lib.nixosSystem {
+          inherit system;
+          modules = [
+            qwenimage21Module
+            module
+          ];
+        }).config;
+      q21Config = evalQwenImage21 {
+        services.inferenix.qwenimage21 = {
+          enable = true;
+          user = "tester";
+          group = "users";
+          settings = {
+            INFERENIX_HOST_QWENIMAGE21 = "0.0.0.0";
+            INFERENIX_PORT_QWENIMAGE21 = 8080;
+            INFERENIX_IMAGE_MODEL_QWENIMAGE21 = "/models/qwen-image/qwen-image-2.1-turbo-Q4_K.gguf";
+            INFERENIX_IMAGE_VAE_TILING_QWENIMAGE21 = 1;
+          };
+        };
+      };
+      q21Unit = q21Config.systemd.services.inferenix-qwenimage21;
+      q21EnvFile = q21Config.services.inferenix.qwenimage21.resolvedEnvFile;
+      q21ExecStart = builtins.unsafeDiscardStringContext q21Unit.serviceConfig.ExecStart;
+      q21EnvPath = builtins.unsafeDiscardStringContext (toString q21EnvFile);
     in
     {
       checks.nixos-qwen4-module =
@@ -160,6 +189,31 @@ in
             grep -Fx 'INFERENIX_HOST_QWEN38=100.64.0.4' ${hipEnvFile}
             grep -Fx 'INFERENIX_PORT_QWEN38=8080' ${hipEnvFile}
             grep -Fx 'INFERENIX_PLE_IO_QWEN38=direct' ${hipEnvFile}
+            touch "$out"
+          '';
+
+      checks.nixos-qwenimage21-module =
+        assert q21Unit.wantedBy == [ ];
+        assert q21Unit.serviceConfig.Restart == "no";
+        assert q21Unit.serviceConfig.User == "tester";
+        assert q21Unit.serviceConfig.Group == "users";
+        assert q21Unit.serviceConfig.MemoryMax == "24G";
+        assert q21Unit.serviceConfig.MemorySwapMax == "0";
+        assert q21Unit.serviceConfig.LimitMEMLOCK == "infinity";
+        assert q21Unit.serviceConfig.RuntimeDirectory == "inferenix-qwenimage21";
+        assert q21Unit.serviceConfig.PrivateTmp == true;
+        assert lib.hasInfix "--env-file ${q21EnvPath}" q21ExecStart;
+        assert q21Config.services.inferenix.qwenimage21.sdServerPackage.backend == "hip";
+        assert q21Config.services.inferenix.qwenimage21.sdServerPackage.gpuArch == "gfx1100";
+        pkgs.runCommand "inferenix-nixos-qwenimage21-module-check"
+          {
+            nativeBuildInputs = [ pkgs.gnugrep ];
+          }
+          ''
+            grep -Fx 'INFERENIX_HOST_QWENIMAGE21=0.0.0.0' ${q21EnvFile}
+            grep -Fx 'INFERENIX_PORT_QWENIMAGE21=8080' ${q21EnvFile}
+            grep -Fx 'INFERENIX_IMAGE_MODEL_QWENIMAGE21=/models/qwen-image/qwen-image-2.1-turbo-Q4_K.gguf' ${q21EnvFile}
+            grep -Fx 'INFERENIX_IMAGE_VAE_TILING_QWENIMAGE21=1' ${q21EnvFile}
             touch "$out"
           '';
     };

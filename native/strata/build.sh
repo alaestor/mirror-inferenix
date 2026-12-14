@@ -158,13 +158,14 @@ build_one() {
       ;;
     images)
       configure sd "$sd_src" \
-        -DSD_BUILD_EXAMPLES=ON -DSD_WEBP=OFF -DSD_WEBM=OFF -DSD_BUILD_SHARED_LIBS=OFF \
+        -DSD_BUILD_EXAMPLES=ON -DSD_SERVER_BUILD_FRONTEND=OFF -DSD_WEBP=OFF -DSD_WEBM=OFF -DSD_BUILD_SHARED_LIBS=OFF \
         -DGGML_NATIVE=OFF -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON \
         -DSD_HIPBLAS=ON -DSD_CUDA=OFF \
         "-DCMAKE_HIP_ARCHITECTURES=$gpu" "-DGPU_TARGETS=$gpu" "-DAMDGPU_TARGETS=$gpu" \
         "${hip_flags[@]}"
-      cmake --build "$build/sd" --parallel "$jobs" --target sd-cli
+      cmake --build "$build/sd" --parallel "$jobs" --target sd-cli sd-server
       "$build/sd/bin/sd-cli" --help >/dev/null
+      "$build/sd/bin/sd-server" --help >/dev/null
       printf '%s\n' "$sd_src" > "$build/ready"
       ;;
     inkling2mini)

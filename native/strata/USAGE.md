@@ -73,11 +73,13 @@ from the checkout root; absolute paths work anywhere without moving downloads.
   for memory cap tuning (`INFERENIX_MEMORY_MAX_<FAMILY>` and
   `INFERENIX_RAM_CAP_GIB_<FAMILY>`).
 
-## Image generation (`qwen4`, `qwen38`)
+## Image generation (`qwen4`, `qwen38`, `qwenimage21`)
 
 Build the `images` target (`fetch-sources.sh images && build.sh images`) to
-compile `sd-cli` for the same GPU target, then set `INFERENIX_IMAGE_MODEL` (or
-`_QWEN4` / `_QWEN38`, or `--image-model`) to a local Qwen-Image-2.1-Turbo GGUF.
+compile `sd-cli` and `sd-server` for the same GPU target, then set `INFERENIX_IMAGE_MODEL` (or
+`_QWEN4` / `_QWEN38` / `_QWENIMAGE21`, or `--image-model`) to a local Qwen-Image-2.1-Turbo GGUF.
+To serve Qwen-Image-2.1-Turbo standalone without a chat LLM (exposing `/v1/models`,
+`/v1/images/generations`, and `/v1/images/edits`), run `native/strata/run.sh qwenimage21`.
 Place `qwen_image_2.1_vae_bf16.safetensors` and
 `Qwen3-VL-8B-Instruct-UD-Q4_K_XL.gguf` in the same directory for automatic
 discovery, or set `INFERENIX_IMAGE_VAE` and `INFERENIX_IMAGE_LLM` explicitly
