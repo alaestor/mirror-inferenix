@@ -6,7 +6,7 @@ directory for your model and quant format:
 | Directory | Backend | Models & quants | Role & key differences |
 | --- | --- | --- | --- |
 | [`native/maya/`](maya/README.md) | `maya-ik2` ([PR #25](https://github.com/alesha-pro/maya-inkling-mini/pull/25)) + CPU `maya-vision` | Inkling 2 Mini (Unsloth `UD-Q4_K_M`, `UD-Q4_K_XL`) | **Default for Inkling** — faster on `gfx1100`, `163840` ctx, CPU vision, reasoning effort; stricter quant/drafter support |
-| [`native/strata/`](strata/README.md) | Strata `v0.2.29` (`q4_lite` / `flash_next` + CPU `strata-vision`), optional `sd-cli`; Niko Strata `0.1.67` + UnbiasedStrata | Qwen4-35B-A3B, Qwen3.8 Flash-Next, optional Qwen-Image-2.1-Turbo; Inkling 2 Mini (`UD-*` and `Swift` quants) | **Qwen & Inkling compatibility** — Qwen4/Qwen3.8 with CPU vision and optional serialized image generation; broader Inkling quant fallback |
+| [`native/strata/`](strata/README.md) | Strata `v0.2.29` (`q4_lite` / `flash_next` + CPU `strata-vision`), `sd-cli` / `sd-server`; Niko Strata `0.1.67` + UnbiasedStrata | Qwen4-35B-A3B, Qwen3.8 Flash-Next, Qwen-Image-2.1-Turbo (combo or standalone `qwenimage21`); Inkling 2 Mini (`UD-*` and `Swift` quants) | **Qwen, Qwen-Image & Inkling compatibility** — Qwen4/Qwen3.8 with CPU vision and optional image generation, standalone `qwenimage21` (`sd-server` + optional local web UI), and broader Inkling quant fallback |
 
 Both backends reuse source pins and patch order from [`pkgs/`](../pkgs/) and
 runner policy from [`nix/runners/`](../nix/runners/) (see [`.env.template`](../.env.template)).

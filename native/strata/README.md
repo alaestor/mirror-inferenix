@@ -5,7 +5,8 @@ include_toc: true
 # Native Linux (Strata)
 
 Build and run **Qwen4-35B-A3B**, **Qwen3.8 Flash-Next** (Strata `v0.2.29` + CPU
-`strata-vision`, with optional **Qwen-Image-2.1-Turbo** via `sd-cli`), or
+`strata-vision`, with optional **Qwen-Image-2.1-Turbo** via `sd-cli`),
+standalone **Qwen-Image-2.1-Turbo** (`sd-server` with optional local web UI), or
 **Inkling 2 Mini** (Niko Strata `0.1.67`, compatibility fallback) on AMD ROCm
 without Nix. For the default, faster Inkling 2 Mini backend (`maya-ik2` + CPU
 vision), see [`native/maya/`](../maya/README.md).
@@ -50,11 +51,17 @@ python3 -m venv .venv
 ### 3. Optional: Qwen-Image-2.1-Turbo
 
 To enable `POST /v1/images/generations` alongside `qwen4` or `qwen38` (dynamically
-sharing VRAM with chat), build `sd-cli` and set `INFERENIX_IMAGE_MODEL` in `.env`:
+sharing VRAM with chat) or run Qwen-Image-2.1-Turbo standalone (`qwenimage21`,
+exposing `/v1/models`, `/v1/images/generations`, `/v1/images/edits`, and an
+opt-in local web UI via `--ui`), build `sd-cli` + `sd-server` and set
+`INFERENIX_IMAGE_MODEL` in `.env` (plus `INFERENIX_IMAGE_LLM_VISION` for edits):
 
 ```bash
 ./native/strata/fetch-sources.sh images
 ./native/strata/build.sh images
+
+# Standalone (no chat LLM or Python venv required):
+./native/strata/run.sh qwenimage21 --ui
 ```
 
 ### 4. Launch and check readiness
