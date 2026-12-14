@@ -4,7 +4,7 @@ include_toc: true
 
 # Benchmarks
 
-Validated local inference measurements on `apc` and `armatus` (recorded 2026-12-04, updated 2026-12-11).
+Validated local inference measurements on `apc` and `armatus` (recorded 2026-12-04, updated 2026-12-14).
 
 ## Validated Defaults
 
@@ -29,6 +29,7 @@ Validated local inference measurements on `apc` and `armatus` (recorded 2026-12-
 - **Niko Strata `0.1.67` (`strata-inkling`):** `Niko1221/Strata` @ `d46f5f26` ([pkgs/strata/source.json](../pkgs/strata/source.json)), served via UnbiasedStrata's HTTP frontend.
 - **`maya-ik2` PR #25:** `alesha-pro/maya-inkling-mini` PR #25 @ `4c55368e` + `llama.cpp` @ `3cf03257` ([pkgs/maya/sources.json](../pkgs/maya/sources.json)), HIP `gfx1100`, `STRATA_HIP_IK2_SPIKE=ON`, `STRATA_PREFILL_MMQ=ON`, with `inkling2_loop` loader backport.
 - **UnbiasedStrata `0.1.45-poly.1`:** `robertkarl/UnbiasedStrata` @ `9f751922` + `robertkarl/llama.cpp` @ `db1f382b` ([pkgs/strata-unbiased/sources.json](../pkgs/strata-unbiased/sources.json)), `STRATA_DENSE_F32=1` on `sm_61`.
+- **`stable-diffusion.cpp` (`sd-cli`):** `leejet/stable-diffusion.cpp` @ `2988060` + `leejet/ggml` @ `d25b121c` ([pkgs/stable-diffusion-cpp/sources.json](../pkgs/stable-diffusion-cpp/sources.json)), `SD_HIPBLAS=ON` (`gfx1100`) on `apc` and `SD_CUDA=ON` (`sm_61`, CUDA 12.8) on `armatus`.
 - **Upstream `llama.cpp` (comparison only):** `ggml-org/llama.cpp` @ `66f43d51`, CUDA 12.8 `sm_61`.
 
 ## Methodology
@@ -163,6 +164,44 @@ All arms returned `AMBER-7741` on the 5,094-token needle prompt. All `maya-ik2` 
 - **`maya-ik2` on `gfx1100`:** Starts 3.7–4.7× faster, decodes 1.28–1.44× faster, and hits 4,179 tok/s 4K prefill (`fp16`) vs Strata `0.1.67`. Explicit flags are required on discrete `gfx1100` (`IK2_GRAPH=1` adds +6.7 tok/s; `IK2_HBPF=183` gives 2.7× `fp8` prefill; leave `IK2_GATE_BF16` off as it regresses decode to 77.7 tok/s).
 - **DSpark & quant limits:** Scalar non-WMMA verify windows (`28–44 ms`) make DSpark break-even on 7900 XTX; leave it off until `gfx11` WMMA verify lands. `maya-ik2` decodes only `NVFP4`/`Q8_0`/`Q5_K`/`Q6_K`/`IQ3_XXS`/`IQ4_XS` experts and Thinking Machines' BF16 `mtp.safetensors`—keep Niko Strata `0.1.67` for Swift GGUFs (`Q4_1`/`Q4_K`/`Q5_0`).
 
+## Qwen-Image-2.1-Turbo (Strata / `sd-cli`)
+
+Measured through `qwen4` (`Strata v0.2.29`, `gpu_policy = auto`, `reload = lazy`, `--diffusion-fa --offload-to-cpu`) and direct `sd-cli` (`2988060`) with `unsloth/Qwen-Image-2.1-FP8` `qwen_image_2.1_vae_bf16.safetensors` (644 MiB), `8` Turbo steps (`euler`, `cfg = 1.0`, Turbo sigmas), `seed = 42`, and prompt `"A small brass owl figurine sitting next to a glowing amber glass lantern on a dark wooden bookshelf, warm studio lighting"` (except the proxy `apc` run, which used a teacup prompt and `seed = 123`). `apc` ran `AtomicChat` `AD-Q6_K` denoiser (`6.25 GiB`) + `Uncensored-AD-Q6_K` text encoder (`6.98 GiB`); `armatus` ran `AD-Q4_K` (`3.91 GiB`) + `Uncensored-AD-Q4_K` (`4.92 GiB`).
+
+| Host | Quant (Backend) | Size & Mode | Total (`s`) | Text / Sample / VAE (`s`) | Peak VRAM / Min Free RAM | Temp / Power |
+| --- | --- | --- | ---: | --- | --- | --- |
+| `apc` | `AD-Q6_K` (HIP) | `1024×1024`, cold (`unload` Qwen4) | 55.83 (56.80 wall) | 6.73 / 45.37 / 1.83 | 21.5 GiB (pre-unload) / 33.3 GiB | — |
+| **`apc`** | **`AD-Q6_K` (HIP)** | **`1024×1024`, warm (`keep`)** | **22.43** (22.63 wall) | **2.35 / 15.51 / 3.08** | **12.1 GiB** (~9.8 GiB delta) / 33.5 GiB | 66 °C (88 °C junc) / 445 W |
+| `apc` | `AD-Q6_K` (HIP) | `1024×1024`, warm via proxy (`apc/...`) | 27.22 (27.83 wall) | 4.20 / 19.25 / 2.27 | 12.0 GiB / 33.5 GiB | — |
+| `apc` | `AD-Q6_K` (HIP) | `512×512`, `unload` Qwen4 | **11.22** (12.31 wall) | 3.75 / 5.34 / 0.87 | 21.5 GiB (pre-unload) / 33.6 GiB | 61 °C (81 °C junc) / 423 W |
+| `armatus` | `AD-Q4_K` (CUDA `sm_61`) | `512×512`, warm via proxy (default) | **37.63** (38.54 proxy) | 2.42 / 28.80 / 4.05 | — | — |
+| `armatus` | `AD-Q4_K` (CUDA `sm_61`) | `1024×1024`, untiled (`unload` Qwen4) | **OOM** (154.3 s) | Failed in `wan_vae` `cuMemCreate` | >16 GiB / 41.8 GiB | 52 °C / 127 W |
+| **`armatus`** | **`AD-Q4_K` (CUDA `sm_61`)** | **`1024×1024`, direct `sd-cli --vae-tiling`** | **160.82** (163.28 wall) | **2.44 / 136.68 / 21.67** | **5.2 GiB** (`5,336 MiB`) / 50.0 GiB | 56 °C / 81 W |
+
+- **GPU handoff & lazy reload:** With `gpu_policy = auto`, both hosts unload `Swift-Qwen4` cleanly before spawning `sd-cli` (saving an active conversation session when present) and lazily reload on the next chat request (`20.5 s` end-to-end on `apc`, `11.0 s` on `armatus`).
+- **16 GiB CUDA `wan_vae` OOM at `1024×1024`:** On `armatus` (Quadro P5000 16 GiB, `sm_61`), untiled `1024×1024` `wan_vae` decode fails with `CUDA error: out of memory` in `cuMemCreate` (`ggml-cuda.cu:591`), even with `--offload-to-cpu` and `--fa`. Enabling `INFERENIX_IMAGE_VAE_TILING=1` (`--vae-tiling --vae-tile-overlap 0.25`, default `256×256` tiles, `486 MiB` VAE compute buffer) holds peak VRAM at `5.2 GiB` and decodes `1024×1024` cleanly in `21.7 s` with no visible tile seams. On 1-step probes, `--vae-tile-size 512` was slower (`32.0 s`, `1,944 MiB` VAE buffer) and untiled `--vae-conv-direct` avoided OOM (`~4.5 GiB` VRAM) but exceeded `40 s` in VAE decode.
+- **Output quality & latency gap:** Visual inspection of `512×512`, `1024×1024`, and `1536×1024` outputs on `apc` (`AD-Q6_K` and `AD-Q4_K`) and `armatus` (`AD-Q4_K`, including tiled `1024×1024`) showed crisp detail and no artifacts or tile boundaries. At warm `1024×1024`, `apc` (`AD-Q6_K`) is **7.2× faster** overall (`22.4 s` vs `160.8 s` on `armatus` `AD-Q4_K`), and **3.4× faster** at `512×512` (`11.2 s` vs `37.6 s`).
+
+### Direct `sd-cli` Tuning Sweep on `apc` (RX 7900 XTX 24 GiB, HIP)
+
+Warm-cache `sd-cli` (`2988060`) runs using the same brass-owl prompt, `8` Turbo steps, and `seed = 42`. Baseline flags: `--diffusion-fa --offload-to-cpu` (`qwen_image_2_1_prefix_cache` defaults on).
+
+| Quant | Size & Flags | `generate_image` / Wall (`s`) | Text / Sample / VAE (`s`) | `wan_vae` Buf (`MiB`) | Peak VRAM / Min Free RAM | Temp / Power |
+| --- | --- | ---: | --- | ---: | --- | --- |
+| **`AD-Q6_K`** | **`1024×1024`, baseline (`--diffusion-fa --offload-to-cpu`)** | **19.66** / 20.99 | **2.35 / 15.47 / 1.83** | 7,777 | **11.9 GiB** / 34.3 GiB | 66 °C (89 °C junc) / 448 W |
+| `AD-Q6_K` | `1024×1024`, `--mmap` + baseline | **18.83** / 20.52 | 1.95 / 15.04 / 1.83 | 7,777 | 11.1 GiB / — | — |
+| `AD-Q6_K` | `1024×1024`, no offload (`--diffusion-fa`) | 18.01 / 19.34 | 1.49 / 14.66 / 1.85 | 7,777 | **23.7 GiB** (280 MiB left) / 46.4 GiB | 68 °C (90 °C junc) / 433 W |
+| `AD-Q6_K` | `1024×1024`, `--fa --offload-to-cpu` | 22.62 / 23.97 | 2.23 / 16.96 / 3.41 | 7,777 | 11.1 GiB / 34.0 GiB | 65 °C (87 °C junc) / 469 W |
+| `AD-Q6_K` | `1024×1024`, `--vae-tiling` (`256×256`, `0.25` overlap) | 21.34 / 22.70 | 2.35 / 15.48 / 3.49 | **486** | **9.5 GiB** / 33.9 GiB | 65 °C (87 °C junc) / 448 W |
+| `AD-Q6_K` | `1024×1024`, `--vae-tiling --vae-tile-size 512` (`0.25`) | 21.70 / 23.06 | 2.35 / 15.64 / 3.69 | 1,944 | 9.5 GiB / 34.0 GiB | 65 °C (88 °C junc) / 437 W |
+| `AD-Q6_K` | `1024×1024`, `--vae-conv-direct` | 21.44 / 22.78 | 2.34 / 16.37 / 2.71 | 3,745 | 9.4 GiB / — | — |
+| `AD-Q4_K` | `1024×1024`, baseline (`--diffusion-fa --offload-to-cpu`) | 20.75 / 22.07 | 3.11 / 15.75 / 1.87 | 7,777 | 11.0 GiB / 38.1 GiB | 65 °C (89 °C junc) / 403 W |
+| `AD-Q4_K` | `1024×1024`, no offload (`--diffusion-fa`) | 16.86 / 18.16 | 1.07 / 14.02 / 1.76 | 7,777 | 19.4 GiB / 46.6 GiB | 65 °C (90 °C junc) / 381 W |
+| `AD-Q6_K` | `1536×1024`, baseline (untiled) | 35.81 / 37.46 | 2.35 / 30.27 / 3.17 | 11,666 | 15.5 GiB / 34.1 GiB | 64 °C (90 °C junc) / 477 W |
+| `AD-Q6_K` | `1536×1024`, `--vae-tiling --vae-tile-size 512` (`0.25`) | 34.35 / 35.88 | 2.35 / 27.08 / 4.90 | 1,944 | 10.1 GiB / 34.2 GiB | 66 °C (90 °C junc) / 524 W |
+
+- **Defaults validated:** Keep `--diffusion-fa` (full `--fa` slows both sampling and VAE decode, `19.66 → 22.62 s`), keep `--offload-to-cpu` on 24 GiB (`AD-Q6_K` without offload spikes to `23.7 GiB` peak VRAM—within 280 MiB of OOM—for only `1.65 s` gain), keep `AD-Q6_K` on `apc` (matches or beats `AD-Q4_K` with offload, `19.66 s` vs `20.75 s`), and keep default `256×256` tile size when `INFERENIX_IMAGE_VAE_TILING=1` is enabled (faster and 4× smaller VAE buffer than `512×512` on both HIP and CUDA). `--diffusion-conv-direct` was a no-op (`20.08 s`), and disabling `qwen_image_2_1_prefix_cache` regressed sampling (`15.47 → 15.89 s`). `--mmap` shaved `0.47 s` wall on warm page cache (`0.20 s` vs `0.61 s` per tensor load) and is not yet enabled by default pending cold-cache and CUDA verification.
+
 <details>
 <summary>Model Sources & Verified SHA-256 Checksums</summary>
 
@@ -197,3 +236,4 @@ All arms returned `AMBER-7741` on the 5,094-token needle prompt. All `maya-ik2` 
 - Deep context fill (64K–180K actual prompt tokens) latency and needle recall, and multi-turn `qwen38` decode past the 20K VRAM-resident KV window.
 - Broad quality comparisons between `Swift IQ3_S`, `UD-IQ4_XS`, and `UD-Q6_K_XL` beyond the Rust, 6K/16K needle, and vision probes.
 - Alternative Qwen4 KV modes (`q4_0`, `k8v4`), `--kv-grow`, `--ple-io ram`, `maya-ik2` on `gfx1201`, Inkling-2-Mini vision, optional lossy `STRATA_ROUTE_PRIOR`, or optional `DFlash2` block drafting on `qwen38`.
+- Qwen-Image-2.1-Turbo end-to-end Strata `1024×1024` with `INFERENIX_IMAGE_VAE_TILING=1` on `armatus`, `INFERENIX_IMAGE_OFFLOAD=0` + tiling on `armatus`, `INFERENIX_IMAGE_GPU_POLICY=shrink` (`--vram-elastic`) on CUDA, `sd-cli --mmap` on cold cache / CUDA, `Q8_0` / Unsloth denoiser quants, `n > 1` batching, and `background = "transparent"`.
