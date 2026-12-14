@@ -28,7 +28,7 @@
             ];
           }
           ''
-            bash ${./qwenimage21-test.sh} ${launcherCommon} ${./qwenimage21-serve.sh}
+            bash ${./qwenimage21-test.sh} ${launcherCommon} ${./qwenimage21-serve.sh} ${../../../frontends/qwenimage21/index.html}
             touch "$out"
           '';
     };

@@ -19,6 +19,7 @@ let
         }
         qwenimage21_sd_server=${sdServer}/bin/sd-server
         qwenimage21_sd_missing_hint=""
+        qwenimage21_ui_html=${../../../frontends/qwenimage21/index.html}
         ${builtins.readFile ./qwenimage21-serve.sh}
       '';
     };

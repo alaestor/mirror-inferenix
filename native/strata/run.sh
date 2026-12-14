@@ -148,6 +148,8 @@ if [[ $target_model == qwenimage21 ]]; then
   require_target_build images "$img_build"
   qwenimage21_sd_server="$img_build/sd/bin/sd-server"
   qwenimage21_sd_missing_hint='Run native/strata/build.sh images.'
+  # shellcheck disable=SC2034
+  qwenimage21_ui_html="$repo/frontends/qwenimage21/index.html"
   native_check_runtime "$qwenimage21_sd_server"
   qwenimage21_run() {
     export_gpu_env

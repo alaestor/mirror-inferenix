@@ -1,0 +1,958 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>qif — Qwen-Image Frontend</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0f1115;
+      --panel: #161920;
+      --panel-2: #1d212b;
+      --border: #2a303d;
+      --text: #e6e9ef;
+      --muted: #939bb0;
+      --accent: #6ea8fe;
+      --accent-hover: #8bb9fe;
+      --danger: #f07178;
+      --ok: #7bd88f;
+      --warn: #f7c96e;
+      --radius: 8px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 14px/1.45 var(--sans);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      font-family: var(--mono);
+      margin-right: 6px;
+      color: var(--accent);
+    }
+
+    .conn-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      min-width: 260px;
+    }
+
+    .conn-group input,
+    .conn-group select {
+      height: 32px;
+    }
+
+    #baseUrl { flex: 1 1 200px; min-width: 170px; font-family: var(--mono); font-size: 12.5px; }
+    #modelName { flex: 1 1 180px; min-width: 150px; font-family: var(--mono); font-size: 12.5px; }
+    #apiKey { flex: 0 1 150px; min-width: 110px; font-family: var(--mono); font-size: 12.5px; }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-family: var(--mono);
+      color: var(--muted);
+      margin-left: auto;
+      white-space: nowrap;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+      display: inline-block;
+    }
+    .dot.ok { background: var(--ok); }
+    .dot.busy { background: var(--warn); animation: pulse 1.1s infinite ease-in-out; }
+    .dot.err { background: var(--danger); }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 14px;
+      padding: 14px;
+      max-width: 1600px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    @media (max-width: 900px) {
+      main { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .tab {
+      background: transparent;
+      border: 0;
+      color: var(--muted);
+      padding: 7px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 13px;
+    }
+    .tab.active {
+      background: var(--panel);
+      color: var(--text);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    input, select, textarea, button {
+      font: inherit;
+      color: var(--text);
+    }
+
+    input[type="text"],
+    input[type="password"],
+    input[type="number"],
+    select,
+    textarea {
+      width: 100%;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 9px;
+      outline: none;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--accent);
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 96px;
+      line-height: 1.4;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .row-3 {
+      display: grid;
+      grid-template-columns: 1.4fr 0.7fr 0.9fr;
+      gap: 8px;
+    }
+
+    button {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 12px;
+      cursor: pointer;
+      font-size: 13px;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    button:hover:not(:disabled) {
+      border-color: #424b60;
+      background: #252b38;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #0b101a;
+      font-weight: 600;
+    }
+    button.primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    button.danger {
+      border-color: rgba(240, 113, 120, 0.45);
+      color: var(--danger);
+    }
+
+    .actions {
+      display: flex;
+      gap: 8px;
+    }
+    .actions .primary { flex: 1; }
+
+    .dropzone {
+      border: 1px dashed var(--border);
+      border-radius: 6px;
+      padding: 12px;
+      text-align: center;
+      color: var(--muted);
+      background: var(--panel-2);
+      cursor: pointer;
+      font-size: 12.5px;
+      transition: border-color 0.12s, background 0.12s;
+    }
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(110, 168, 254, 0.08);
+      color: var(--text);
+    }
+
+    .ref-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .ref-item {
+      position: relative;
+      width: 68px;
+      height: 68px;
+      border-radius: 6px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #0a0c10;
+    }
+    .ref-item img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .ref-item button {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      padding: 0 5px;
+      line-height: 18px;
+      font-size: 12px;
+      background: rgba(15, 17, 21, 0.85);
+      border-color: var(--border);
+    }
+
+    details {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      background: rgba(29, 33, 43, 0.45);
+    }
+    summary {
+      cursor: pointer;
+      font-size: 12.5px;
+      color: var(--muted);
+      user-select: none;
+    }
+    details[open] summary { margin-bottom: 10px; color: var(--text); }
+
+    .error-box {
+      display: none;
+      padding: 9px 10px;
+      border-radius: 6px;
+      border: 1px solid rgba(240, 113, 120, 0.5);
+      background: rgba(240, 113, 120, 0.1);
+      color: #ffadb2;
+      font-family: var(--mono);
+      font-size: 12px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .error-box.show { display: block; }
+
+    .stage {
+      min-height: 460px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .viewer {
+      flex: 1;
+      min-height: 360px;
+      background: #0a0c10;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      padding: 8px;
+    }
+
+    .viewer img {
+      max-width: 100%;
+      max-height: 70vh;
+      object-fit: contain;
+      border-radius: 4px;
+      display: block;
+    }
+
+    .placeholder {
+      color: var(--muted);
+      text-align: center;
+      font-size: 13px;
+      padding: 24px;
+    }
+
+    .meta-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      font-family: var(--mono);
+    }
+
+    .meta-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .history-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .history {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+
+    .thumb {
+      flex: 0 0 auto;
+      width: 72px;
+      height: 72px;
+      border-radius: 6px;
+      overflow: hidden;
+      border: 2px solid var(--border);
+      cursor: pointer;
+      padding: 0;
+      background: #0a0c10;
+    }
+    .thumb.active { border-color: var(--accent); }
+    .thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .hidden { display: none !important; }
+    .hint { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <span class="brand">qif</span>
+    <div class="conn-group">
+      <input id="baseUrl" type="text" placeholder="http://127.0.0.1:8080" title="Server base URL">
+      <input id="modelName" type="text" list="modelList" placeholder="qwen-image-2.1-turbo" title="Model ID">
+      <datalist id="modelList"></datalist>
+      <input id="apiKey" type="password" placeholder="Bearer token (optional)" autocomplete="off" title="Optional Authorization Bearer token (kept in memory only)">
+      <button id="refreshModels" type="button" title="Fetch GET /v1/models">Models</button>
+    </div>
+    <div class="status" id="statusWrap">
+      <span class="dot" id="statusDot"></span>
+      <span id="statusText">idle</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <div class="tabs" role="tablist">
+        <button class="tab active" id="tabGen" type="button" role="tab" aria-selected="true">Generate</button>
+        <button class="tab" id="tabEdit" type="button" role="tab" aria-selected="false">Edit</button>
+      </div>
+
+      <div id="editInputs" class="hidden">
+        <label>Reference image(s) — drop, click, or paste (Ctrl+V)</label>
+        <div id="dropzone" class="dropzone" tabindex="0">
+          Drop image(s) here or click to choose
+        </div>
+        <input id="fileInput" type="file" accept="image/*" multiple class="hidden">
+        <div id="refList" class="ref-list"></div>
+      </div>
+
+      <div>
+        <label for="prompt">Prompt</label>
+        <textarea id="prompt" placeholder="Describe the image (Ctrl+Enter to run)…"></textarea>
+      </div>
+
+      <div class="row-3">
+        <div>
+          <label for="sizePreset">Size</label>
+          <select id="sizePreset">
+            <option value="1024x1024">1024×1024</option>
+            <option value="768x1024">768×1024</option>
+            <option value="1024x768">1024×768</option>
+            <option value="512x512">512×512</option>
+            <option value="1280x720">1280×720</option>
+            <option value="720x1280">720×1280</option>
+            <option value="auto" id="optMatchInput" class="hidden">Match input</option>
+            <option value="custom">Custom…</option>
+          </select>
+        </div>
+        <div>
+          <label for="count">Count</label>
+          <input id="count" type="number" min="1" max="4" value="1">
+        </div>
+        <div>
+          <label for="outputFormat">Format</label>
+          <select id="outputFormat">
+            <option value="png">png</option>
+            <option value="jpeg">jpeg</option>
+            <option value="webp">webp</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="customSizeRow" class="row hidden">
+        <div>
+          <label for="customW">Width</label>
+          <input id="customW" type="number" min="64" max="2048" step="16" value="1024">
+        </div>
+        <div>
+          <label for="customH">Height</label>
+          <input id="customH" type="number" min="64" max="2048" step="16" value="1024">
+        </div>
+      </div>
+
+      <details>
+        <summary>Advanced (sd-server extra args)</summary>
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <div class="row">
+            <div>
+              <label for="seed">Seed (blank = random)</label>
+              <input id="seed" type="number" placeholder="random">
+            </div>
+            <div>
+              <label for="strength">Strength (edit, 0–1)</label>
+              <input id="strength" type="number" min="0" max="1" step="0.05" placeholder="default">
+            </div>
+          </div>
+          <div>
+            <label for="negPrompt">Negative prompt</label>
+            <input id="negPrompt" type="text" placeholder="optional">
+          </div>
+          <div class="hint">
+            Only sent via <code>&lt;sd_cpp_extra_args&gt;</code> when non-empty.
+          </div>
+        </div>
+      </details>
+
+      <div class="actions">
+        <button id="runBtn" class="primary" type="button">Generate</button>
+        <button id="cancelBtn" class="danger hidden" type="button">Cancel</button>
+      </div>
+
+      <div id="errorBox" class="error-box"></div>
+    </section>
+
+    <section class="card stage">
+      <div class="viewer" id="viewer">
+        <div class="placeholder">No image yet. Enter a prompt and press Generate (or Ctrl+Enter).</div>
+      </div>
+
+      <div class="meta-bar">
+        <span id="metaText">—</span>
+        <div class="meta-actions">
+          <button id="downloadBtn" type="button" disabled>Download</button>
+          <button id="sendEditBtn" type="button" disabled>Send to Edit</button>
+          <button id="openTabBtn" type="button" disabled>Open</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="history-head">
+          <span>Session history (<span id="histCount">0</span>)</span>
+          <button id="clearHistBtn" type="button" style="padding:3px 8px; font-size:12px;">Clear</button>
+        </div>
+        <div id="history" class="history"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      const $ = (id) => document.getElementById(id);
+
+      const state = {
+        mode: "gen",          // "gen" | "edit"
+        refs: [],             // [{ file, url }]
+        history: [],          // [{ url, blob, ext, prompt, size, elapsed, mode, width, height }]
+        activeIdx: -1,
+        controller: null,
+        timer: null,
+        startedAt: 0,
+      };
+
+      const defaultBase = (location.protocol === "http:" || location.protocol === "https:")
+        ? location.origin
+        : "http://127.0.0.1:8080";
+
+      $("baseUrl").value = localStorage.getItem("qif.baseUrl") || defaultBase;
+      $("modelName").value = localStorage.getItem("qif.modelName") || "qwen-image-2.1-turbo";
+
+      function baseUrl() {
+        return $("baseUrl").value.trim().replace(/\/+$/, "");
+      }
+
+      function authHeaders() {
+        const key = $("apiKey").value.trim();
+        return key ? { Authorization: `Bearer ${key}` } : {};
+      }
+
+      function setStatus(kind, text) {
+        $("statusDot").className = "dot" + (kind ? ` ${kind}` : "");
+        $("statusText").textContent = text;
+      }
+
+      function showError(msg) {
+        const box = $("errorBox");
+        if (!msg) {
+          box.textContent = "";
+          box.classList.remove("show");
+          return;
+        }
+        box.textContent = msg;
+        box.classList.add("show");
+      }
+
+      function setBusy(busy) {
+        $("runBtn").disabled = busy;
+        $("cancelBtn").classList.toggle("hidden", !busy);
+        if (busy) {
+          state.startedAt = performance.now();
+          setStatus("busy", "running 0.0s");
+          state.timer = setInterval(() => {
+            const s = ((performance.now() - state.startedAt) / 1000).toFixed(1);
+            setStatus("busy", `running ${s}s`);
+          }, 100);
+        } else {
+          if (state.timer) {
+            clearInterval(state.timer);
+            state.timer = null;
+          }
+        }
+      }
+
+      function setMode(mode) {
+        state.mode = mode;
+        const isEdit = mode === "edit";
+        $("tabGen").classList.toggle("active", !isEdit);
+        $("tabEdit").classList.toggle("active", isEdit);
+        $("tabGen").setAttribute("aria-selected", String(!isEdit));
+        $("tabEdit").setAttribute("aria-selected", String(isEdit));
+        $("editInputs").classList.toggle("hidden", !isEdit);
+        $("optMatchInput").classList.toggle("hidden", !isEdit);
+        if (!isEdit && $("sizePreset").value === "auto") {
+          $("sizePreset").value = "1024x1024";
+        }
+        $("runBtn").textContent = isEdit ? "Edit image" : "Generate";
+      }
+
+      function renderRefs() {
+        const list = $("refList");
+        list.innerHTML = "";
+        state.refs.forEach((ref, i) => {
+          const item = document.createElement("div");
+          item.className = "ref-item";
+          const img = document.createElement("img");
+          img.src = ref.url;
+          img.alt = ref.file.name || `ref-${i + 1}`;
+          const rm = document.createElement("button");
+          rm.type = "button";
+          rm.textContent = "×";
+          rm.title = "Remove";
+          rm.onclick = () => {
+            URL.revokeObjectURL(ref.url);
+            state.refs.splice(i, 1);
+            renderRefs();
+          };
+          item.append(img, rm);
+          list.append(item);
+        });
+      }
+
+      function addRefFiles(fileList) {
+        for (const file of fileList) {
+          if (!file.type.startsWith("image/")) continue;
+          state.refs.push({ file, url: URL.createObjectURL(file) });
+        }
+        renderRefs();
+      }
+
+      function getSizeString() {
+        const v = $("sizePreset").value;
+        if (v === "auto") return "";
+        if (v === "custom") {
+          const w = parseInt($("customW").value, 10) || 1024;
+          const h = parseInt($("customH").value, 10) || 1024;
+          return `${w}x${h}`;
+        }
+        return v;
+      }
+
+      function buildPromptWithExtraArgs(rawPrompt) {
+        const extra = {};
+        const seedVal = $("seed").value.trim();
+        if (seedVal !== "") {
+          const n = Number(seedVal);
+          if (Number.isInteger(n)) extra.seed = n;
+        }
+        const neg = $("negPrompt").value.trim();
+        if (neg) extra.negative_prompt = neg;
+        const strVal = $("strength").value.trim();
+        if (state.mode === "edit" && strVal !== "") {
+          const f = Number(strVal);
+          if (!Number.isNaN(f)) extra.strength = f;
+        }
+        if (Object.keys(extra).length === 0) return rawPrompt;
+        return `${rawPrompt} <sd_cpp_extra_args>${JSON.stringify(extra)}</sd_cpp_extra_args>`;
+      }
+
+      function b64ToBlob(b64, fmt) {
+        const mime = fmt === "jpeg" ? "image/jpeg" : fmt === "webp" ? "image/webp" : "image/png";
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return new Blob([bytes], { type: mime });
+      }
+
+      function showHistoryItem(idx) {
+        state.activeIdx = idx;
+        const viewer = $("viewer");
+        const item = state.history[idx];
+        viewer.innerHTML = "";
+        if (!item) {
+          viewer.innerHTML = '<div class="placeholder">No image yet. Enter a prompt and press Generate (or Ctrl+Enter).</div>';
+          $("metaText").textContent = "—";
+          $("downloadBtn").disabled = true;
+          $("sendEditBtn").disabled = true;
+          $("openTabBtn").disabled = true;
+        } else {
+          const img = document.createElement("img");
+          img.src = item.url;
+          img.alt = item.prompt;
+          img.onload = () => {
+            item.width = img.naturalWidth;
+            item.height = img.naturalHeight;
+            if (state.activeIdx === idx) {
+              $("metaText").textContent = `${item.mode} · ${item.width}×${item.height} · ${item.ext} · ${item.elapsed}s`;
+            }
+          };
+          viewer.append(img);
+          const dims = item.width ? `${item.width}×${item.height}` : (item.size || "auto");
+          $("metaText").textContent = `${item.mode} · ${dims} · ${item.ext} · ${item.elapsed}s`;
+          $("downloadBtn").disabled = false;
+          $("sendEditBtn").disabled = false;
+          $("openTabBtn").disabled = false;
+        }
+        renderHistory();
+      }
+
+      function renderHistory() {
+        $("histCount").textContent = String(state.history.length);
+        const wrap = $("history");
+        wrap.innerHTML = "";
+        state.history.forEach((item, i) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "thumb" + (i === state.activeIdx ? " active" : "");
+          btn.title = item.prompt;
+          const img = document.createElement("img");
+          img.src = item.url;
+          img.alt = "";
+          btn.append(img);
+          btn.onclick = () => showHistoryItem(i);
+          wrap.append(btn);
+        });
+      }
+
+      async function fetchModels() {
+        showError("");
+        const url = `${baseUrl()}/v1/models`;
+        setStatus("busy", "checking…");
+        try {
+          const res = await fetch(url, { headers: authHeaders() });
+          if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+          const data = await res.json();
+          const ids = (data.data || []).map((m) => m.id).filter(Boolean);
+          const dl = $("modelList");
+          dl.innerHTML = "";
+          for (const id of ids) {
+            const opt = document.createElement("option");
+            opt.value = id;
+            dl.append(opt);
+          }
+          if (ids.length > 0 && !ids.includes($("modelName").value.trim())) {
+            $("modelName").value = ids[0];
+            localStorage.setItem("qif.modelName", ids[0]);
+          }
+          setStatus("ok", ids.length ? `ready (${ids.length})` : "ready");
+        } catch (err) {
+          setStatus("err", "unreachable");
+          showError(`GET ${url}\n${err.message}`);
+        }
+      }
+
+      async function runRequest() {
+        showError("");
+        const rawPrompt = $("prompt").value.trim();
+        if (!rawPrompt) {
+          showError("Prompt is required.");
+          return;
+        }
+        if (state.mode === "edit" && state.refs.length === 0) {
+          showError("Add at least one reference image for Edit mode.");
+          return;
+        }
+
+        const base = baseUrl();
+        const model = $("modelName").value.trim() || "qwen-image-2.1-turbo";
+        const size = getSizeString();
+        const n = Math.max(1, Math.min(4, parseInt($("count").value, 10) || 1));
+        const fmt = $("outputFormat").value;
+        const prompt = buildPromptWithExtraArgs(rawPrompt);
+
+        localStorage.setItem("qif.baseUrl", base);
+        localStorage.setItem("qif.modelName", model);
+
+        state.controller = new AbortController();
+        setBusy(true);
+
+        try {
+          let res;
+          if (state.mode === "gen") {
+            const payload = {
+              model,
+              prompt,
+              n,
+              response_format: "b64_json",
+              output_format: fmt,
+            };
+            if (size) payload.size = size;
+            res = await fetch(`${base}/v1/images/generations`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json", ...authHeaders() },
+              body: JSON.stringify(payload),
+              signal: state.controller.signal,
+            });
+          } else {
+            const fd = new FormData();
+            fd.append("model", model);
+            fd.append("prompt", prompt);
+            fd.append("n", String(n));
+            fd.append("response_format", "b64_json");
+            fd.append("output_format", fmt);
+            if (size) fd.append("size", size);
+            for (const ref of state.refs) {
+              fd.append("image[]", ref.file, ref.file.name || "input.png");
+            }
+            res = await fetch(`${base}/v1/images/edits`, {
+              method: "POST",
+              headers: authHeaders(),
+              body: fd,
+              signal: state.controller.signal,
+            });
+          }
+
+          const elapsed = ((performance.now() - state.startedAt) / 1000).toFixed(1);
+          if (!res.ok) {
+            const text = await res.text();
+            throw new Error(`HTTP ${res.status}: ${text.slice(0, 600)}`);
+          }
+
+          const data = await res.json();
+          const items = data.data || [];
+          if (items.length === 0) throw new Error("Server returned no images.");
+
+          let firstNewIdx = -1;
+          for (const entry of items) {
+            if (!entry.b64_json) continue;
+            const blob = b64ToBlob(entry.b64_json, fmt);
+            const url = URL.createObjectURL(blob);
+            state.history.unshift({
+              url,
+              blob,
+              ext: fmt === "jpeg" ? "jpg" : fmt,
+              prompt: rawPrompt,
+              size,
+              elapsed,
+              mode: state.mode,
+              width: 0,
+              height: 0,
+            });
+            if (firstNewIdx === -1) firstNewIdx = 0;
+          }
+
+          if (firstNewIdx === -1) throw new Error("Response had no b64_json image payload.");
+          showHistoryItem(0);
+          setStatus("ok", `done in ${elapsed}s`);
+        } catch (err) {
+          if (err.name === "AbortError") {
+            setStatus("", "cancelled");
+          } else {
+            setStatus("err", "error");
+            showError(err.message);
+          }
+        } finally {
+          state.controller = null;
+          setBusy(false);
+        }
+      }
+
+      // Wire events
+      $("tabGen").onclick = () => setMode("gen");
+      $("tabEdit").onclick = () => setMode("edit");
+      $("refreshModels").onclick = fetchModels;
+      $("runBtn").onclick = runRequest;
+      $("cancelBtn").onclick = () => state.controller?.abort();
+
+      $("baseUrl").onchange = () => localStorage.setItem("qif.baseUrl", baseUrl());
+      $("modelName").onchange = () => localStorage.setItem("qif.modelName", $("modelName").value.trim());
+
+      $("sizePreset").onchange = () => {
+        $("customSizeRow").classList.toggle("hidden", $("sizePreset").value !== "custom");
+      };
+
+      $("prompt").addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !state.controller) {
+          e.preventDefault();
+          runRequest();
+        }
+      });
+
+      const dz = $("dropzone");
+      dz.onclick = () => $("fileInput").click();
+      dz.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") $("fileInput").click(); };
+      dz.ondragover = (e) => { e.preventDefault(); dz.classList.add("dragover"); };
+      dz.ondragleave = () => dz.classList.remove("dragover");
+      dz.ondrop = (e) => {
+        e.preventDefault();
+        dz.classList.remove("dragover");
+        if (e.dataTransfer?.files?.length) addRefFiles(e.dataTransfer.files);
+      };
+      $("fileInput").onchange = (e) => {
+        if (e.target.files?.length) addRefFiles(e.target.files);
+        e.target.value = "";
+      };
+
+      window.addEventListener("paste", (e) => {
+        const files = [];
+        for (const item of e.clipboardData?.items || []) {
+          if (item.type.startsWith("image/")) {
+            const f = item.getAsFile();
+            if (f) files.push(f);
+          }
+        }
+        if (files.length) {
+          setMode("edit");
+          addRefFiles(files);
+        }
+      });
+
+      $("downloadBtn").onclick = () => {
+        const item = state.history[state.activeIdx];
+        if (!item) return;
+        const a = document.createElement("a");
+        a.href = item.url;
+        a.download = `qif-${Date.now()}.${item.ext}`;
+        a.click();
+      };
+
+      $("openTabBtn").onclick = () => {
+        const item = state.history[state.activeIdx];
+        if (item) window.open(item.url, "_blank", "noopener");
+      };
+
+      $("sendEditBtn").onclick = () => {
+        const item = state.history[state.activeIdx];
+        if (!item) return;
+        const file = new File([item.blob], `generated.${item.ext}`, { type: item.blob.type });
+        setMode("edit");
+        state.refs.forEach((r) => URL.revokeObjectURL(r.url));
+        state.refs = [{ file, url: URL.createObjectURL(file) }];
+        renderRefs();
+        $("sizePreset").value = "auto";
+        $("customSizeRow").classList.add("hidden");
+      };
+
+      $("clearHistBtn").onclick = () => {
+        state.history.forEach((h) => URL.revokeObjectURL(h.url));
+        state.history = [];
+        showHistoryItem(-1);
+      };
+
+      // Probe /v1/models on load when served over http(s)
+      if (location.protocol === "http:" || location.protocol === "https:") {
+        fetchModels();
+      }
+    })();
+  </script>
+</body>
+</html>

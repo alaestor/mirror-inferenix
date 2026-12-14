@@ -3,6 +3,7 @@ set -euo pipefail
 
 common=$1
 serve_script=$2
+ui_html=$3
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -28,6 +29,7 @@ run_serve() {
     qwenimage21_run() { "$@"; }
     qwenimage21_sd_server=${FAKE_SD_SERVER}
     qwenimage21_sd_missing_hint=""
+    qwenimage21_ui_html=${UI_HTML}
     serve_script=$2
     shift 2
     source "$serve_script"
@@ -38,7 +40,7 @@ run_serve() {
 cat > "$tmp/default.env" <<EOF
 INFERENIX_IMAGE_MODEL=$dit
 EOF
-out=$(FAKE_SD_SERVER=$fake_sd run_serve "$tmp/default.env")
+out=$(FAKE_SD_SERVER=$fake_sd UI_HTML=$ui_html run_serve "$tmp/default.env")
 grep -Fx -- '--listen-ip' <<< "$out" >/dev/null
 grep -Fx -- '127.0.0.1' <<< "$out" >/dev/null
 grep -Fx -- '--listen-port' <<< "$out" >/dev/null
@@ -56,6 +58,15 @@ if grep -Fx -- '--vae-tiling' <<< "$out" >/dev/null; then
   echo 'expected --vae-tiling off by default' >&2
   exit 1
 fi
+if grep -Fx -- '--serve-html-path' <<< "$out" >/dev/null; then
+  echo 'expected --serve-html-path off by default' >&2
+  exit 1
+fi
+
+# 1b. Opt-in --ui serves the bundled frontend HTML.
+out=$(FAKE_SD_SERVER=$fake_sd UI_HTML=$ui_html run_serve "$tmp/default.env" --ui)
+grep -Fx -- '--serve-html-path' <<< "$out" >/dev/null
+grep -Fx -- "$ui_html" <<< "$out" >/dev/null
 
 # 2. Family-specific overrides beat shared settings, and CLI overrides both.
 alt_vae="$tmp/alt-vae.safetensors"
@@ -76,7 +87,7 @@ INFERENIX_IMAGE_MMAP_QWENIMAGE21=0
 INFERENIX_IMAGE_VAE_TILING_QWENIMAGE21=1
 INFERENIX_IMAGE_MODEL_NAME_QWENIMAGE21=custom-turbo
 EOF
-out=$(FAKE_SD_SERVER=$fake_sd run_serve "$tmp/override.env" --steps 12 --width 512 --height 768 -- --threads 8)
+out=$(FAKE_SD_SERVER=$fake_sd UI_HTML=$ui_html run_serve "$tmp/override.env" --steps 12 --width 512 --height 768 -- --threads 8)
 grep -Fx -- '100.64.0.9' <<< "$out" >/dev/null
 grep -Fx -- '9090' <<< "$out" >/dev/null
 grep -Fx -- 'custom-turbo' <<< "$out" >/dev/null
@@ -101,9 +112,9 @@ if grep -Fx -- '--sigmas' <<< "$out" >/dev/null; then
   exit 1
 fi
 
-# 3. Negative cases: missing model, missing sibling VAE, invalid port, missing binary.
+# 3. Negative cases: missing model, missing sibling VAE, invalid port, missing binary, missing UI.
 : > "$tmp/empty.env"
-if FAKE_SD_SERVER=$fake_sd run_serve "$tmp/empty.env" 2>/dev/null; then
+if FAKE_SD_SERVER=$fake_sd UI_HTML=$ui_html run_serve "$tmp/empty.env" 2>/dev/null; then
   echo 'expected failure without INFERENIX_IMAGE_MODEL' >&2
   exit 1
 fi
@@ -113,17 +124,22 @@ printf 'dit' > "$tmp/incomplete/qwen-image-2.1-turbo-Q4_K.gguf"
 cat > "$tmp/incomplete.env" <<EOF
 INFERENIX_IMAGE_MODEL=$tmp/incomplete/qwen-image-2.1-turbo-Q4_K.gguf
 EOF
-if FAKE_SD_SERVER=$fake_sd run_serve "$tmp/incomplete.env" 2>/dev/null; then
+if FAKE_SD_SERVER=$fake_sd UI_HTML=$ui_html run_serve "$tmp/incomplete.env" 2>/dev/null; then
   echo 'expected failure with missing sibling VAE/LLM' >&2
   exit 1
 fi
 
-if FAKE_SD_SERVER=$fake_sd run_serve "$tmp/default.env" --port 70000 2>/dev/null; then
+if FAKE_SD_SERVER=$fake_sd UI_HTML=$ui_html run_serve "$tmp/default.env" --port 70000 2>/dev/null; then
   echo 'expected failure on out-of-range port' >&2
   exit 1
 fi
 
-if FAKE_SD_SERVER=/nonexistent/sd-server run_serve "$tmp/default.env" 2>/dev/null; then
+if FAKE_SD_SERVER=/nonexistent/sd-server UI_HTML=$ui_html run_serve "$tmp/default.env" 2>/dev/null; then
   echo 'expected failure when sd-server binary is absent' >&2
+  exit 1
+fi
+
+if FAKE_SD_SERVER=$fake_sd UI_HTML=/nonexistent/index.html run_serve "$tmp/default.env" --ui 2>/dev/null; then
+  echo 'expected failure when bundled UI file is absent' >&2
   exit 1
 fi

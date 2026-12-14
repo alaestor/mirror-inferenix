@@ -150,7 +150,9 @@ discovers them automatically; otherwise set `INFERENIX_IMAGE_VAE` and
   `GET /v1/models`, `POST /v1/images/generations`, and `POST /v1/images/edits`).
   It shares the same `INFERENIX_IMAGE_*` settings (with `_QWENIMAGE21`
   overrides, plus `INFERENIX_IMAGE_STEPS`, `INFERENIX_IMAGE_WIDTH`,
-  `INFERENIX_IMAGE_HEIGHT`).
+  `INFERENIX_IMAGE_HEIGHT`). Pass `--ui` (or set `INFERENIX_IMAGE_UI=1`) to
+  serve the bundled zero-dependency web UI (`frontends/qwenimage21/index.html`)
+  at `/`.
 - **NixOS modules:** Image support is off by default so chat-only hosts skip
   building `sd-cli`. Set `enableImages = true` on `services.inferenix.qwen4` or
   `services.inferenix.qwen38` (uses the module's `backend` and `gpuArch`), or

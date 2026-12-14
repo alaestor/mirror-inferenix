@@ -32,6 +32,8 @@ Options:
   --steps N                   Default sampling steps (default: 8, with Turbo sigmas)
   --width PX                  Default output width (default: 1024)
   --height PX                 Default output height (default: 1024)
+  --ui                        Serve the bundled local web UI at / (off by default)
+  --no-ui                     Disable the bundled web UI (default)
   -h, --help                  Show this help and exit
 
 Settings resolve from CLI flags -> INFERENIX_<SETTING>_QWENIMAGE21 -> INFERENIX_<SETTING> -> defaults.
@@ -76,6 +78,7 @@ inferenix_apply QWENIMAGE21 IMAGE_VAE_TILING Q21_VAE_TILING
 inferenix_apply QWENIMAGE21 IMAGE_STEPS Q21_STEPS
 inferenix_apply QWENIMAGE21 IMAGE_WIDTH Q21_WIDTH
 inferenix_apply QWENIMAGE21 IMAGE_HEIGHT Q21_HEIGHT
+inferenix_apply QWENIMAGE21 IMAGE_UI Q21_UI
 
 extra_args=()
 while [[ $# -gt 0 ]]; do
@@ -106,6 +109,8 @@ while [[ $# -gt 0 ]]; do
     --width=*) Q21_WIDTH=${1#*=}; shift ;;
     --height) [[ $# -ge 2 ]] || qwenimage21_fail "--height requires a value"; Q21_HEIGHT=$2; shift 2 ;;
     --height=*) Q21_HEIGHT=${1#*=}; shift ;;
+    --ui) Q21_UI=1; shift ;;
+    --no-ui) Q21_UI=0; shift ;;
     --) shift; extra_args=("$@"); break ;;
     -h|--help) qwenimage21_usage; exit 0 ;;
     *) qwenimage21_fail "Unknown option: $1 (pass extra sd-server flags after --)" ;;
@@ -121,6 +126,7 @@ Q21_VAE_TILING=$(qwenimage21_bool "${Q21_VAE_TILING:-0}" INFERENIX_IMAGE_VAE_TIL
 Q21_STEPS=${Q21_STEPS:-8}
 Q21_WIDTH=${Q21_WIDTH:-1024}
 Q21_HEIGHT=${Q21_HEIGHT:-1024}
+Q21_UI=$(qwenimage21_bool "${Q21_UI:-0}" INFERENIX_IMAGE_UI)
 
 qwenimage21_uint "$Q21_PORT" INFERENIX_PORT
 if (( Q21_PORT > 65535 )); then
@@ -179,6 +185,12 @@ if [[ $Q21_MMAP == 1 ]]; then
 fi
 if [[ $Q21_VAE_TILING == 1 ]]; then
   args+=(--vae-tiling --vae-tile-overlap 0.25)
+fi
+if [[ $Q21_UI == 1 ]]; then
+  if [[ -z ${qwenimage21_ui_html:-} || ! -f $qwenimage21_ui_html || ! -r $qwenimage21_ui_html ]]; then
+    qwenimage21_fail "Bundled UI file is missing or unreadable: ${qwenimage21_ui_html:-<unset>}"
+  fi
+  args+=(--serve-html-path "$qwenimage21_ui_html")
 fi
 
 qwenimage21_run "$qwenimage21_sd_server" "${args[@]}" "${extra_args[@]}"
