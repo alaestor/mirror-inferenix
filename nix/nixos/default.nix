@@ -119,6 +119,7 @@ in
         assert q4Unit.serviceConfig.MemorySwapMax == "0";
         assert q4Unit.serviceConfig.LimitMEMLOCK == "infinity";
         assert q4Unit.serviceConfig.RuntimeDirectory == "inferenix-qwen4";
+        assert q4Unit.serviceConfig.PrivateTmp == true;
         assert lib.hasInfix "--env-file ${q4EnvPath}" q4ExecStart;
         assert q4ImagesConfig.services.inferenix.qwen4.sdCliPackage.backend == "hip";
         assert q4ImagesConfig.services.inferenix.qwen4.sdCliPackage.gpuArch == "gfx1100";
@@ -143,6 +144,7 @@ in
         assert hipUnit.serviceConfig.MemorySwapMax == "0";
         assert hipUnit.serviceConfig.LimitMEMLOCK == "infinity";
         assert hipUnit.serviceConfig.RuntimeDirectory == "inferenix-qwen38";
+        assert hipUnit.serviceConfig.PrivateTmp == true;
         assert hipUnit.environment.STRATA_DENSE_F32 == "1";
         assert lib.hasInfix "--env-file ${envPathCheck}" execStartCheck;
         assert customUnit.wantedBy == [ "multi-user.target" ];

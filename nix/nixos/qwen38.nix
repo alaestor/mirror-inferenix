@@ -219,6 +219,7 @@ in
         SupplementaryGroups = cfg.supplementaryGroups;
         RuntimeDirectory = cfg.unitName;
         RuntimeDirectoryMode = "0700";
+        PrivateTmp = lib.mkDefault true;
         ExecStart = lib.escapeShellArgs (
           [
             (lib.getExe cfg.package)
