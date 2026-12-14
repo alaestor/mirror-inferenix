@@ -21,6 +21,7 @@ Options:
   --model, --image-model PATH Path to Qwen-Image-2.1-Turbo denoiser GGUF (required)
   --image-vae PATH            Path to qwen_image_2.1_vae_bf16.safetensors (auto-discovered)
   --image-llm PATH            Path to Qwen3-VL-8B text encoder GGUF (auto-discovered)
+  --image-llm-vision PATH     Path to Qwen3-VL-8B vision mmproj GGUF (optional; needed for /v1/images/edits)
   --model-name, --image-model-name NAME
                               Model ID reported by /v1/models (default: qwen-image-2.1-turbo)
   --image-offload             Stage weights in RAM via --offload-to-cpu (default)
@@ -68,6 +69,7 @@ inferenix_apply QWENIMAGE21 PORT Q21_PORT
 inferenix_apply QWENIMAGE21 IMAGE_MODEL Q21_MODEL
 inferenix_apply QWENIMAGE21 IMAGE_VAE Q21_VAE
 inferenix_apply QWENIMAGE21 IMAGE_LLM Q21_LLM
+inferenix_apply QWENIMAGE21 IMAGE_LLM_VISION Q21_LLM_VISION
 inferenix_apply QWENIMAGE21 IMAGE_MODEL_NAME Q21_MODEL_NAME
 if [[ -z $Q21_MODEL_NAME ]]; then
   inferenix_apply QWENIMAGE21 MODEL_NAME Q21_MODEL_NAME
@@ -95,6 +97,8 @@ while [[ $# -gt 0 ]]; do
     --image-vae=*) Q21_VAE=${1#*=}; shift ;;
     --image-llm) [[ $# -ge 2 ]] || qwenimage21_fail "--image-llm requires a value"; Q21_LLM=$2; shift 2 ;;
     --image-llm=*) Q21_LLM=${1#*=}; shift ;;
+    --image-llm-vision) [[ $# -ge 2 ]] || qwenimage21_fail "--image-llm-vision requires a value"; Q21_LLM_VISION=$2; shift 2 ;;
+    --image-llm-vision=*) Q21_LLM_VISION=${1#*=}; shift ;;
     --model-name|--image-model-name) [[ $# -ge 2 ]] || qwenimage21_fail "$1 requires a value"; Q21_MODEL_NAME=$2; shift 2 ;;
     --model-name=*|--image-model-name=*) Q21_MODEL_NAME=${1#*=}; shift ;;
     --image-offload) Q21_OFFLOAD=1; shift ;;
@@ -157,6 +161,9 @@ Q21_LLM=${Q21_LLM:-$image_dir/Qwen3-VL-8B-Instruct-UD-Q4_K_XL.gguf}
 if [[ ! -f $Q21_LLM || ! -r $Q21_LLM || ! -s $Q21_LLM ]]; then
   qwenimage21_fail "Image text encoder GGUF is missing, unreadable, or empty: $Q21_LLM (set INFERENIX_IMAGE_LLM or place Qwen3-VL-8B-Instruct-UD-Q4_K_XL.gguf beside $Q21_MODEL)."
 fi
+if [[ -n ${Q21_LLM_VISION:-} && ( ! -f $Q21_LLM_VISION || ! -r $Q21_LLM_VISION || ! -s $Q21_LLM_VISION ) ]]; then
+  qwenimage21_fail "Image vision mmproj GGUF is missing, unreadable, or empty: $Q21_LLM_VISION"
+fi
 
 turbo_sigmas="1.0,0.978453,0.95418,0.926626,0.89508,0.845148,0.704534,0.414568,0.0"
 
@@ -174,6 +181,9 @@ args=(
   -H "$Q21_HEIGHT"
   --diffusion-fa
 )
+if [[ -n ${Q21_LLM_VISION:-} ]]; then
+  args+=(--llm_vision "$Q21_LLM_VISION")
+fi
 if [[ $Q21_STEPS == 8 ]]; then
   args+=(--sigmas "$turbo_sigmas")
 fi

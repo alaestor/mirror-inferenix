@@ -62,6 +62,10 @@ if grep -Fx -- '--serve-html-path' <<< "$out" >/dev/null; then
   echo 'expected --serve-html-path off by default' >&2
   exit 1
 fi
+if grep -Fx -- '--llm_vision' <<< "$out" >/dev/null; then
+  echo 'expected --llm_vision omitted by default' >&2
+  exit 1
+fi
 
 # 1b. Opt-in --ui serves the bundled frontend HTML.
 out=$(FAKE_SD_SERVER=$fake_sd UI_HTML=$ui_html run_serve "$tmp/default.env" --ui)
@@ -71,8 +75,10 @@ grep -Fx -- "$ui_html" <<< "$out" >/dev/null
 # 2. Family-specific overrides beat shared settings, and CLI overrides both.
 alt_vae="$tmp/alt-vae.safetensors"
 alt_llm="$tmp/alt-llm.gguf"
+alt_vision="$tmp/alt-mmproj.gguf"
 printf 'alt-vae' > "$alt_vae"
 printf 'alt-llm' > "$alt_llm"
+printf 'alt-vision' > "$alt_vision"
 cat > "$tmp/override.env" <<EOF
 INFERENIX_HOST=0.0.0.0
 INFERENIX_HOST_QWENIMAGE21=100.64.0.9
@@ -81,6 +87,7 @@ INFERENIX_PORT_QWENIMAGE21=9090
 INFERENIX_IMAGE_MODEL=$dit
 INFERENIX_IMAGE_VAE=$alt_vae
 INFERENIX_IMAGE_LLM=$alt_llm
+INFERENIX_IMAGE_LLM_VISION_QWENIMAGE21=$alt_vision
 INFERENIX_IMAGE_OFFLOAD=1
 INFERENIX_IMAGE_OFFLOAD_QWENIMAGE21=0
 INFERENIX_IMAGE_MMAP_QWENIMAGE21=0
@@ -93,6 +100,8 @@ grep -Fx -- '9090' <<< "$out" >/dev/null
 grep -Fx -- 'custom-turbo' <<< "$out" >/dev/null
 grep -Fx -- "$alt_vae" <<< "$out" >/dev/null
 grep -Fx -- "$alt_llm" <<< "$out" >/dev/null
+grep -Fx -- '--llm_vision' <<< "$out" >/dev/null
+grep -Fx -- "$alt_vision" <<< "$out" >/dev/null
 grep -Fx -- '--vae-tiling' <<< "$out" >/dev/null
 grep -Fx -- '0.25' <<< "$out" >/dev/null
 grep -Fx -- '12' <<< "$out" >/dev/null
@@ -141,5 +150,10 @@ fi
 
 if FAKE_SD_SERVER=$fake_sd UI_HTML=/nonexistent/index.html run_serve "$tmp/default.env" --ui 2>/dev/null; then
   echo 'expected failure when bundled UI file is absent' >&2
+  exit 1
+fi
+
+if FAKE_SD_SERVER=$fake_sd UI_HTML=$ui_html run_serve "$tmp/default.env" --image-llm-vision /nonexistent/mmproj.gguf 2>/dev/null; then
+  echo 'expected failure when --image-llm-vision file is absent' >&2
   exit 1
 fi

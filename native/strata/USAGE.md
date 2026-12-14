@@ -80,8 +80,9 @@ compile `sd-cli` and `sd-server` for the same GPU target, then set `INFERENIX_IM
 `_QWEN4` / `_QWEN38` / `_QWENIMAGE21`, or `--image-model`) to a local Qwen-Image-2.1-Turbo GGUF.
 To serve Qwen-Image-2.1-Turbo standalone without a chat LLM (exposing `/v1/models`,
 `/v1/images/generations`, and `/v1/images/edits`), run `native/strata/run.sh qwenimage21`
-(pass `--ui` or set `INFERENIX_IMAGE_UI=1` to also serve the bundled local web UI
-from `frontends/qwenimage21/index.html` at `/`).
+(set `INFERENIX_IMAGE_LLM_VISION` for `/v1/images/edits` with a separate Qwen3-VL
+`mmproj` GGUF, and pass `--ui` or set `INFERENIX_IMAGE_UI=1` to also serve the
+bundled local web UI from `frontends/qwenimage21/index.html` at `/`).
 Place `qwen_image_2.1_vae_bf16.safetensors` and
 `Qwen3-VL-8B-Instruct-UD-Q4_K_XL.gguf` in the same directory for automatic
 discovery, or set `INFERENIX_IMAGE_VAE` and `INFERENIX_IMAGE_LLM` explicitly
