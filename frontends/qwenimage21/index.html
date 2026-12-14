@@ -491,11 +491,11 @@
             </div>
             <div>
               <label for="cfgScale">CFG</label>
-              <input id="cfgScale" type="number" min="0" max="20" step="0.5" placeholder="1.0">
+              <input id="cfgScale" type="number" min="1" max="20" step="0.5" value="1.0">
             </div>
             <div>
               <label for="strength">Strength (edit)</label>
-              <input id="strength" type="number" min="0" max="1" step="0.05" placeholder="1.0">
+              <input id="strength" type="number" min="0.05" max="1" step="0.05" value="1.0">
             </div>
           </div>
           <div>
@@ -676,14 +676,14 @@
         const cfgVal = $("cfgScale").value.trim();
         if (cfgVal !== "") {
           const c = Number(cfgVal);
-          if (!Number.isNaN(c) && c >= 0) {
+          if (!Number.isNaN(c) && c >= 1 && c !== 1) {
             extra.sample_params = { guidance: { txt_cfg: c } };
           }
         }
         const strVal = $("strength").value.trim();
         if (state.mode === "edit" && strVal !== "") {
           const f = Number(strVal);
-          if (!Number.isNaN(f)) extra.strength = f;
+          if (!Number.isNaN(f) && f !== 1) extra.strength = f;
         }
         if (Object.keys(extra).length === 0) return rawPrompt;
         return `${rawPrompt} <sd_cpp_extra_args>${JSON.stringify(extra)}</sd_cpp_extra_args>`;
