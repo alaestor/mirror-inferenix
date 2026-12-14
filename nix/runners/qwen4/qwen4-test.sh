@@ -263,16 +263,27 @@ FAKE_SD_BACKEND=cuda run_serve "$tmp/images.env" \
   --image-llm="$tmp/qwen-image/alt-llm.gguf" \
   --image-gpu-policy shrink \
   --image-reload=lazy \
-  --no-image-offload >/dev/null
+  --no-image-offload \
+  --image-vae-tiling >/dev/null
 jq -e --arg vae "$tmp/qwen-image/alt.safetensors" --arg llm "$tmp/qwen-image/alt-llm.gguf" '
   .images.backend == "cuda"
   and .images.vae == $vae
   and .images.llm == $llm
-  and .images.args == ["--diffusion-fa"]
+  and .images.args == ["--diffusion-fa", "--vae-tiling", "--vae-tile-overlap", "0.25"]
   and .images.gpu_policy == "shrink"
   and .images.reload == "lazy"
 ' "$cfg" >/dev/null
 jq -e '.args | index("--vram-elastic") != null' "$cfg" >/dev/null
+
+# Vulkan defaults to VAE tiling on, and --no-image-vae-tiling / INFERENIX_IMAGE_VAE_TILING=0 disables it
+FAKE_SD_BACKEND=vulkan run_serve "$tmp/images.env" >/dev/null
+jq -e '.images.args == ["--diffusion-fa", "--offload-to-cpu", "--vae-tiling", "--vae-tile-overlap", "0.25"]' "$cfg" >/dev/null
+FAKE_SD_BACKEND=vulkan run_serve "$tmp/images.env" --no-image-vae-tiling >/dev/null
+jq -e '.images.args == ["--diffusion-fa", "--offload-to-cpu"]' "$cfg" >/dev/null
+INFERENIX_IMAGE_VAE_TILING=1 run_serve "$tmp/images.env" >/dev/null
+jq -e '.images.args == ["--diffusion-fa", "--offload-to-cpu", "--vae-tiling", "--vae-tile-overlap", "0.25"]' "$cfg" >/dev/null
+INFERENIX_IMAGE_VAE_TILING=1 run_serve "$tmp/images.env" --no-image-vae-tiling >/dev/null
+jq -e '.images.args == ["--diffusion-fa", "--offload-to-cpu"]' "$cfg" >/dev/null
 
 hip_shrink_err=$(run_serve "$tmp/images.env" --image-gpu-policy shrink 2>&1 >/dev/null)
 grep -Fq 'NVIDIA CUDA only' <<< "$hip_shrink_err"
@@ -289,6 +300,10 @@ if run_serve "$tmp/images.env" --image-reload bogus 2>/dev/null; then
 fi
 if INFERENIX_IMAGE_OFFLOAD=bogus run_serve "$tmp/images.env" 2>/dev/null; then
   echo 'serve should have failed on invalid INFERENIX_IMAGE_OFFLOAD' >&2
+  exit 1
+fi
+if INFERENIX_IMAGE_VAE_TILING=bogus run_serve "$tmp/images.env" 2>/dev/null; then
+  echo 'serve should have failed on invalid INFERENIX_IMAGE_VAE_TILING' >&2
   exit 1
 fi
 if run_serve "$tmp/base.env" --image-vae "$tmp/qwen-image/alt.safetensors" 2>/dev/null; then

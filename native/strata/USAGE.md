@@ -90,6 +90,10 @@ and restored; `shrink` is NVIDIA CUDA only). `INFERENIX_IMAGE_RELOAD` defaults
 to `lazy` (`eager` reloads immediately after generation). `INFERENIX_IMAGE_OFFLOAD`
 defaults to `1` (`--offload-to-cpu`, staging one model onto the GPU at a time
 to preserve VRAM headroom; set `0` to keep all weights resident).
+`INFERENIX_IMAGE_VAE_TILING` defaults to `0` on HIP/CUDA (`1` on Vulkan); set
+`1` (or `--image-vae-tiling`) to pass `--vae-tiling --vae-tile-overlap 0.25`
+and keep `wan_vae` decode under 500 MiB VRAM (needed for 1024×1024 on 16 GiB
+CUDA).
 
 ## Inkling 2 Mini
 

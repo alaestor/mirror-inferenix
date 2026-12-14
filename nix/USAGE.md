@@ -136,6 +136,11 @@ discovers them automatically; otherwise set `INFERENIX_IMAGE_VAE` and
   passes `--offload-to-cpu` to `sd-cli` so text encoder, denoiser, and VAE
   stage through RAM one at a time instead of holding all weights in VRAM at
   once (~11 GiB peak vs ~24 GiB on 1024×1024 `Q6_K`).
+- **`INFERENIX_IMAGE_VAE_TILING`** (`0` default on HIP/CUDA, `1` on Vulkan;
+  `--image-vae-tiling` / `--no-image-vae-tiling`): passes
+  `--vae-tiling --vae-tile-overlap 0.25` (256×256 tiles) to `sd-cli`, cutting
+  the 1024×1024 VAE compute buffer from ~7.8 GiB to ~486 MiB. Required for
+  1024×1024 on 16 GiB CUDA GPUs (such as Quadro P5000) to avoid `wan_vae` OOM.
 - **NixOS modules:** Image support is off by default so chat-only hosts skip
   building `sd-cli`. Set `enableImages = true` on `services.inferenix.qwen4` or
   `services.inferenix.qwen38` (uses the module's `backend` and `gpuArch`).

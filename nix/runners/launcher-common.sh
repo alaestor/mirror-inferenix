@@ -85,7 +85,7 @@ inferenix_apply_qwen() {
 
 inferenix_apply_images() {
   local key
-  for key in IMAGE_MODEL IMAGE_VAE IMAGE_LLM IMAGE_GPU_POLICY IMAGE_RELOAD IMAGE_OFFLOAD IMAGE_MODEL_NAME IMAGE_OUT_DIR; do
+  for key in IMAGE_MODEL IMAGE_VAE IMAGE_LLM IMAGE_GPU_POLICY IMAGE_RELOAD IMAGE_OFFLOAD IMAGE_VAE_TILING IMAGE_MODEL_NAME IMAGE_OUT_DIR; do
     inferenix_apply "$1" "$key"
   done
   STRATA_IMAGE_GPU_POLICY=${STRATA_IMAGE_GPU_POLICY:-auto}
@@ -327,9 +327,22 @@ strata_images_build_json() {
       return
       ;;
   esac
-  if [[ $backend == vulkan ]]; then
-    sd_args+=(--vae-tiling --vae-tile-overlap 0.25)
+  local vae_tiling=${STRATA_IMAGE_VAE_TILING:-}
+  if [[ -z $vae_tiling ]]; then
+    if [[ $backend == vulkan ]]; then
+      vae_tiling=1
+    else
+      vae_tiling=0
+    fi
   fi
+  case ${vae_tiling,,} in
+    1|true|yes|on) sd_args+=(--vae-tiling --vae-tile-overlap 0.25) ;;
+    0|false|no|off) ;;
+    *)
+      "$fail_fn" "Invalid INFERENIX_IMAGE_VAE_TILING value: '$vae_tiling'. Use 1/0 (or on/off)."
+      return
+      ;;
+  esac
   local sd_args_json
   sd_args_json=$(printf '%s\0' "${sd_args[@]}" | jq -Rs 'split("\u0000")[:-1]')
   strata_images_json=$(jq -cn \

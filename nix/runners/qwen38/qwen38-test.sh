@@ -254,8 +254,19 @@ jq -e '
 [[ ! -s stderr ]]
 INFERENIX_IMAGE_MODEL='qwen image/qwen-image-2.1-turbo-Q6_K.gguf' \
 INFERENIX_IMAGE_OFFLOAD=0 \
+INFERENIX_IMAGE_VAE_TILING=1 \
   run_serve 'model shard.gguf' 'prepared data' > stdout 2> stderr
-jq -e '.images.args == ["--diffusion-fa"]' "$cfg" >/dev/null
+jq -e '.images.args == ["--diffusion-fa", "--vae-tiling", "--vae-tile-overlap", "0.25"]' "$cfg" >/dev/null
+INFERENIX_IMAGE_MODEL='qwen image/qwen-image-2.1-turbo-Q6_K.gguf' \
+INFERENIX_IMAGE_VAE_TILING=1 \
+  run_serve 'model shard.gguf' 'prepared data' --no-image-vae-tiling > stdout 2> stderr
+jq -e '.images.args == ["--diffusion-fa", "--offload-to-cpu"]' "$cfg" >/dev/null
+status=0
+INFERENIX_IMAGE_MODEL='qwen image/qwen-image-2.1-turbo-Q6_K.gguf' \
+INFERENIX_IMAGE_VAE_TILING=bogus \
+  run_serve 'model shard.gguf' 'prepared data' > stdout 2> stderr || status=$?
+[[ $status != 0 ]]
+grep -F 'Invalid INFERENIX_IMAGE_VAE_TILING value' stderr
 INFERENIX_IMAGE_MODEL='qwen image/qwen-image-2.1-turbo-Q6_K.gguf' \
 INFERENIX_IMAGE_MODEL_QWEN38='' \
   run_serve 'model shard.gguf' 'prepared data' > stdout 2> stderr
