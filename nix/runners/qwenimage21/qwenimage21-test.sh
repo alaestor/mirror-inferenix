@@ -51,6 +51,8 @@ grep -Fx -- "$dit" <<< "$out" >/dev/null
 grep -Fx -- "$vae" <<< "$out" >/dev/null
 grep -Fx -- "$llm" <<< "$out" >/dev/null
 grep -Fx -- '--diffusion-fa' <<< "$out" >/dev/null
+grep -Fx -- '--strength' <<< "$out" >/dev/null
+grep -Fx -- '1.0' <<< "$out" >/dev/null
 grep -Fx -- '--offload-to-cpu' <<< "$out" >/dev/null
 grep -Fx -- '--mmap' <<< "$out" >/dev/null
 grep -Fx -- '--sigmas' <<< "$out" >/dev/null
