@@ -22,6 +22,7 @@ Native scripts auto-detect AMD GPUs.
 | `qwen36` | [UnbiasedStrata](pkgs/strata-unbiased/) (`strata-poly`) | Qwen3.6-35B-A3B GGUF, optional `mmproj` |
 | `inkling2mini`, `inkling2mini-maya` | [Maya `maya-ik2` PR #25](pkgs/maya/) + CPU `maya-vision` *(default)* | Unsloth Inkling 2 Mini GGUF (`UD-Q4_K_M`, `UD-Q4_K_XL`), optional `mmproj` |
 | `inkling2mini-strata` | [Niko Strata `0.1.67`](pkgs/strata/) + UnbiasedStrata frontend *(fallback)* | Inkling 2 Mini GGUF (Unsloth `UD-*` and `Swift` quants) |
+| `qwenimage21` | [stable-diffusion.cpp `sd-server`](pkgs/stable-diffusion-cpp/) + optional local [web UI](frontends/qwenimage21/index.html) | Qwen-Image-2.1-Turbo denoiser GGUF, VAE, Qwen3-VL-8B text encoder GGUF, optional vision `mmproj` (for edits) |
 
 ## Quick start (Nix)
 
@@ -41,7 +42,7 @@ Native scripts auto-detect AMD GPUs.
 3. **Launch a model** and check readiness on `127.0.0.1:8080`:
 
    ```sh
-   nix run .#inkling2mini     # or: .#qwen4, .#qwen38, .#qwen36
+   nix run .#inkling2mini     # or: .#qwen4, .#qwen38, .#qwen36, .#qwenimage21
    curl --fail http://127.0.0.1:8080/health
    ```
 

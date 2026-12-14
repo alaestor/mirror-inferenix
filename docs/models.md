@@ -58,16 +58,26 @@ Supported by the `qwen36` launcher (`strata-poly`, direct foreground process)
 for single-file GGUFs such as `UD-Q4_K_XL` and optional `mmproj`; no formal
 benchmark sweep is recorded in [`docs/benchmarks.md`](benchmarks.md) yet.
 
-### Qwen-Image-2.1-Turbo *(optional on `qwen4` / `qwen38`)*
+### Qwen-Image-2.1-Turbo *(standalone `qwenimage21` or optional on `qwen4` / `qwen38`)*
 
-Enabled via `INFERENIX_IMAGE_MODEL` (plus optional `_QWEN4` / `_QWEN38`
-overrides) using [`sd-cli`](../pkgs/stable-diffusion-cpp/) through Strata's
-`POST /v1/images/generations` endpoint. Place all three files in one directory
-for automatic sibling discovery (or set `INFERENIX_IMAGE_VAE` and
-`INFERENIX_IMAGE_LLM` explicitly).
+Enabled via `INFERENIX_IMAGE_MODEL` (plus optional `_QWEN4`, `_QWEN38`, or
+`_QWENIMAGE21` overrides):
+
+- **Standalone (`qwenimage21`):** runs [`sd-server`](../pkgs/stable-diffusion-cpp/)
+  without a chat LLM, exposing `GET /v1/models`, `POST /v1/images/generations`,
+  and `POST /v1/images/edits` (plus an opt-in local web UI via `--ui` /
+  `INFERENIX_IMAGE_UI=1`).
+- **Alongside chat (`qwen4` / `qwen38`):** invokes `sd-cli` through Strata's
+  `POST /v1/images/generations` endpoint.
+
+Place the denoiser, VAE, and text encoder in one directory for automatic
+sibling discovery (or set `INFERENIX_IMAGE_VAE` and `INFERENIX_IMAGE_LLM`
+explicitly). Image editing (`/v1/images/edits`) also requires a Qwen3-VL-8B
+vision `mmproj` via `INFERENIX_IMAGE_LLM_VISION` (or `--image-llm-vision`).
 
 | Role | Repository | Expected filename(s) | Notes |
 | --- | --- | --- | --- |
-| **Denoiser** (`INFERENIX_IMAGE_MODEL`) | [unsloth/Qwen-Image-2.1-Turbo-GGUF](https://huggingface.co/unsloth/Qwen-Image-2.1-Turbo-GGUF) | `qwen-image-2.1-turbo-Q4_K_M.gguf` (~4.2 GB), `-Q6_K.gguf` (~6.3 GB), or `-Q8_0.gguf` (~7.6 GB) | Distributed under the **Qwen Research License** (non-commercial research; review upstream license terms before use). |
+| **Denoiser** (`INFERENIX_IMAGE_MODEL`) | [unsloth/Qwen-Image-2.1-Turbo-GGUF](https://huggingface.co/unsloth/Qwen-Image-2.1-Turbo-GGUF) or [AtomicChat/Qwen-Image-2.1-Turbo-GGUF](https://huggingface.co/AtomicChat/Qwen-Image-2.1-Turbo-GGUF) | `qwen-image-2.1-turbo-Q4_K_M.gguf` (~4.2 GB), `-Q6_K.gguf` (~6.3 GB), `-Q8_0.gguf` (~7.6 GB), or AtomicChat `AD-Q4_K` / `AD-Q6_K` | Distributed under the **Qwen Research License** (non-commercial research; review upstream license terms before use). |
 | **VAE** (`INFERENIX_IMAGE_VAE`) | [unsloth/Qwen-Image-2.1-FP8](https://huggingface.co/unsloth/Qwen-Image-2.1-FP8) | `qwen_image_2.1_vae_bf16.safetensors` (~0.7 GB) | Auto-discovered beside the denoiser GGUF. |
-| **Text encoder** (`INFERENIX_IMAGE_LLM`) | [unsloth/Qwen3-VL-8B-Instruct-GGUF](https://huggingface.co/unsloth/Qwen3-VL-8B-Instruct-GGUF) | `Qwen3-VL-8B-Instruct-UD-Q4_K_XL.gguf` (~5.1 GB) | Auto-discovered beside the denoiser GGUF. |
+| **Text encoder** (`INFERENIX_IMAGE_LLM`) | [unsloth/Qwen3-VL-8B-Instruct-GGUF](https://huggingface.co/unsloth/Qwen3-VL-8B-Instruct-GGUF) or [AtomicChat/Qwen-Image-2.1-Turbo-Uncensored-GGUF](https://huggingface.co/AtomicChat/Qwen-Image-2.1-Turbo-Uncensored-GGUF) | `Qwen3-VL-8B-Instruct-UD-Q4_K_XL.gguf` (~5.1 GB), or AtomicChat `Qwen-Image-2.1-Turbo-Uncensored-AD-Q4_K.gguf` / `-AD-Q6_K.gguf` | Auto-discovered as `Qwen3-VL-8B-Instruct-UD-Q4_K_XL.gguf` beside the denoiser, or set `INFERENIX_IMAGE_LLM` explicitly. |
+| **Vision `mmproj`** (`INFERENIX_IMAGE_LLM_VISION`) | Same repo as your text encoder (`unsloth/Qwen3-VL-8B-Instruct-GGUF` or `AtomicChat/Qwen-Image-2.1-Turbo-Uncensored-GGUF`) | `mmproj-BF16.gguf` / `mmproj-Qwen-Image-2.1-Turbo-Uncensored-BF16.gguf` (~1.2 GB) | Optional; required only for standalone `qwenimage21` `/v1/images/edits` (not needed for text-to-image). |
