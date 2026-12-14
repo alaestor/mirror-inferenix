@@ -241,7 +241,7 @@ jq -e --arg dit "$tmp/qwen-image/qwen-image-2.1-turbo-Q8_0.gguf" \
   and .images.diffusion_model == $dit
   and .images.vae == $vae
   and .images.llm == $llm
-  and .images.args == ["--diffusion-fa", "--offload-to-cpu"]
+  and .images.args == ["--diffusion-fa", "--offload-to-cpu", "--mmap"]
   and .images.gpu_policy == "unload"
   and .images.reload == "eager"
   and .images.uma == false
@@ -269,7 +269,7 @@ jq -e --arg vae "$tmp/qwen-image/alt.safetensors" --arg llm "$tmp/qwen-image/alt
   .images.backend == "cuda"
   and .images.vae == $vae
   and .images.llm == $llm
-  and .images.args == ["--diffusion-fa", "--vae-tiling", "--vae-tile-overlap", "0.25"]
+  and .images.args == ["--diffusion-fa", "--mmap", "--vae-tiling", "--vae-tile-overlap", "0.25"]
   and .images.gpu_policy == "shrink"
   and .images.reload == "lazy"
 ' "$cfg" >/dev/null
@@ -277,13 +277,15 @@ jq -e '.args | index("--vram-elastic") != null' "$cfg" >/dev/null
 
 # Vulkan defaults to VAE tiling on, and --no-image-vae-tiling / INFERENIX_IMAGE_VAE_TILING=0 disables it
 FAKE_SD_BACKEND=vulkan run_serve "$tmp/images.env" >/dev/null
-jq -e '.images.args == ["--diffusion-fa", "--offload-to-cpu", "--vae-tiling", "--vae-tile-overlap", "0.25"]' "$cfg" >/dev/null
+jq -e '.images.args == ["--diffusion-fa", "--offload-to-cpu", "--mmap", "--vae-tiling", "--vae-tile-overlap", "0.25"]' "$cfg" >/dev/null
 FAKE_SD_BACKEND=vulkan run_serve "$tmp/images.env" --no-image-vae-tiling >/dev/null
-jq -e '.images.args == ["--diffusion-fa", "--offload-to-cpu"]' "$cfg" >/dev/null
+jq -e '.images.args == ["--diffusion-fa", "--offload-to-cpu", "--mmap"]' "$cfg" >/dev/null
 INFERENIX_IMAGE_VAE_TILING=1 run_serve "$tmp/images.env" >/dev/null
-jq -e '.images.args == ["--diffusion-fa", "--offload-to-cpu", "--vae-tiling", "--vae-tile-overlap", "0.25"]' "$cfg" >/dev/null
-INFERENIX_IMAGE_VAE_TILING=1 run_serve "$tmp/images.env" --no-image-vae-tiling >/dev/null
+jq -e '.images.args == ["--diffusion-fa", "--offload-to-cpu", "--mmap", "--vae-tiling", "--vae-tile-overlap", "0.25"]' "$cfg" >/dev/null
+INFERENIX_IMAGE_VAE_TILING=1 run_serve "$tmp/images.env" --no-image-vae-tiling --no-image-mmap >/dev/null
 jq -e '.images.args == ["--diffusion-fa", "--offload-to-cpu"]' "$cfg" >/dev/null
+INFERENIX_IMAGE_MMAP=0 run_serve "$tmp/images.env" --image-mmap >/dev/null
+jq -e '.images.args == ["--diffusion-fa", "--offload-to-cpu", "--mmap"]' "$cfg" >/dev/null
 
 hip_shrink_err=$(run_serve "$tmp/images.env" --image-gpu-policy shrink 2>&1 >/dev/null)
 grep -Fq 'NVIDIA CUDA only' <<< "$hip_shrink_err"
@@ -300,6 +302,10 @@ if run_serve "$tmp/images.env" --image-reload bogus 2>/dev/null; then
 fi
 if INFERENIX_IMAGE_OFFLOAD=bogus run_serve "$tmp/images.env" 2>/dev/null; then
   echo 'serve should have failed on invalid INFERENIX_IMAGE_OFFLOAD' >&2
+  exit 1
+fi
+if INFERENIX_IMAGE_MMAP=bogus run_serve "$tmp/images.env" 2>/dev/null; then
+  echo 'serve should have failed on invalid INFERENIX_IMAGE_MMAP' >&2
   exit 1
 fi
 if INFERENIX_IMAGE_VAE_TILING=bogus run_serve "$tmp/images.env" 2>/dev/null; then

@@ -247,20 +247,27 @@ jq -e '
   and .images.diffusion_model == "qwen image/qwen-image-2.1-turbo-Q6_K.gguf"
   and .images.vae == "qwen image/qwen_image_2.1_vae_bf16.safetensors"
   and .images.llm == "qwen image/Qwen3-VL-8B-Instruct-UD-Q4_K_XL.gguf"
-  and .images.args == ["--diffusion-fa", "--offload-to-cpu"]
+  and .images.args == ["--diffusion-fa", "--offload-to-cpu", "--mmap"]
   and .images.gpu_policy == "auto"
   and .images.reload == "lazy"
 ' "$cfg" >/dev/null
 [[ ! -s stderr ]]
 INFERENIX_IMAGE_MODEL='qwen image/qwen-image-2.1-turbo-Q6_K.gguf' \
 INFERENIX_IMAGE_OFFLOAD=0 \
+INFERENIX_IMAGE_MMAP=0 \
 INFERENIX_IMAGE_VAE_TILING=1 \
   run_serve 'model shard.gguf' 'prepared data' > stdout 2> stderr
 jq -e '.images.args == ["--diffusion-fa", "--vae-tiling", "--vae-tile-overlap", "0.25"]' "$cfg" >/dev/null
 INFERENIX_IMAGE_MODEL='qwen image/qwen-image-2.1-turbo-Q6_K.gguf' \
 INFERENIX_IMAGE_VAE_TILING=1 \
-  run_serve 'model shard.gguf' 'prepared data' --no-image-vae-tiling > stdout 2> stderr
+  run_serve 'model shard.gguf' 'prepared data' --no-image-vae-tiling --no-image-mmap > stdout 2> stderr
 jq -e '.images.args == ["--diffusion-fa", "--offload-to-cpu"]' "$cfg" >/dev/null
+status=0
+INFERENIX_IMAGE_MODEL='qwen image/qwen-image-2.1-turbo-Q6_K.gguf' \
+INFERENIX_IMAGE_MMAP=bogus \
+  run_serve 'model shard.gguf' 'prepared data' > stdout 2> stderr || status=$?
+[[ $status != 0 ]]
+grep -F 'Invalid INFERENIX_IMAGE_MMAP value' stderr
 status=0
 INFERENIX_IMAGE_MODEL='qwen image/qwen-image-2.1-turbo-Q6_K.gguf' \
 INFERENIX_IMAGE_VAE_TILING=bogus \

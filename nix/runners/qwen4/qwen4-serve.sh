@@ -26,6 +26,8 @@ ${gpu_opt}  --env-file PATH             Source PATH instead of .env (overrides I
   --image-reload MODE         Reload policy after unload: lazy|eager (default: lazy)
   --image-offload             Stage sd-cli weights in RAM via --offload-to-cpu (default)
   --no-image-offload          Keep all sd-cli weights resident in VRAM simultaneously
+  --image-mmap                Memory-map sd-cli weights via --mmap (default)
+  --no-image-mmap             Load sd-cli weights into anonymous RAM instead of --mmap
   --image-vae-tiling          Decode VAE in 256x256 tiles (--vae-tiling --vae-tile-overlap 0.25)
   --no-image-vae-tiling       Decode VAE untiled (default on HIP/CUDA)
   -h, --help                  Show this help and exit
@@ -153,6 +155,10 @@ while (( $# )); do
     STRATA_IMAGE_OFFLOAD=1
   elif [[ $arg == --no-image-offload ]]; then
     STRATA_IMAGE_OFFLOAD=0
+  elif [[ $arg == --image-mmap ]]; then
+    STRATA_IMAGE_MMAP=1
+  elif [[ $arg == --no-image-mmap ]]; then
+    STRATA_IMAGE_MMAP=0
   elif [[ $arg == --image-vae-tiling ]]; then
     STRATA_IMAGE_VAE_TILING=1
   elif [[ $arg == --no-image-vae-tiling ]]; then

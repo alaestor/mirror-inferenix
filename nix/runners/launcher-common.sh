@@ -85,7 +85,7 @@ inferenix_apply_qwen() {
 
 inferenix_apply_images() {
   local key
-  for key in IMAGE_MODEL IMAGE_VAE IMAGE_LLM IMAGE_GPU_POLICY IMAGE_RELOAD IMAGE_OFFLOAD IMAGE_VAE_TILING IMAGE_MODEL_NAME IMAGE_OUT_DIR; do
+  for key in IMAGE_MODEL IMAGE_VAE IMAGE_LLM IMAGE_GPU_POLICY IMAGE_RELOAD IMAGE_OFFLOAD IMAGE_MMAP IMAGE_VAE_TILING IMAGE_MODEL_NAME IMAGE_OUT_DIR; do
     inferenix_apply "$1" "$key"
   done
   STRATA_IMAGE_GPU_POLICY=${STRATA_IMAGE_GPU_POLICY:-auto}
@@ -324,6 +324,15 @@ strata_images_build_json() {
     0|false|no|off) ;;
     *)
       "$fail_fn" "Invalid INFERENIX_IMAGE_OFFLOAD value: '$offload'. Use 1/0 (or on/off)."
+      return
+      ;;
+  esac
+  local mmap=${STRATA_IMAGE_MMAP:-1}
+  case ${mmap,,} in
+    1|true|yes|on) sd_args+=(--mmap) ;;
+    0|false|no|off) ;;
+    *)
+      "$fail_fn" "Invalid INFERENIX_IMAGE_MMAP value: '$mmap'. Use 1/0 (or on/off)."
       return
       ;;
   esac

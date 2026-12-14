@@ -136,6 +136,10 @@ discovers them automatically; otherwise set `INFERENIX_IMAGE_VAE` and
   passes `--offload-to-cpu` to `sd-cli` so text encoder, denoiser, and VAE
   stage through RAM one at a time instead of holding all weights in VRAM at
   once (~11 GiB peak vs ~24 GiB on 1024×1024 `Q6_K`).
+- **`INFERENIX_IMAGE_MMAP`** (`1` default; `--image-mmap` / `--no-image-mmap`):
+  passes `--mmap` to `sd-cli` so GGUF weights stay in reclaimable page cache
+  instead of anonymous RAM (~8 GiB RAM savings and faster tensor loading on
+  both HIP and CUDA).
 - **`INFERENIX_IMAGE_VAE_TILING`** (`0` default on HIP/CUDA, `1` on Vulkan;
   `--image-vae-tiling` / `--no-image-vae-tiling`): passes
   `--vae-tiling --vae-tile-overlap 0.25` (256×256 tiles) to `sd-cli`, cutting
