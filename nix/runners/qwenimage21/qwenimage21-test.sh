@@ -53,6 +53,8 @@ grep -Fx -- "$llm" <<< "$out" >/dev/null
 grep -Fx -- '--diffusion-fa' <<< "$out" >/dev/null
 grep -Fx -- '--strength' <<< "$out" >/dev/null
 grep -Fx -- '1.0' <<< "$out" >/dev/null
+grep -Fx -- '--seed' <<< "$out" >/dev/null
+grep -Fx -- '-1' <<< "$out" >/dev/null
 grep -Fx -- '--offload-to-cpu' <<< "$out" >/dev/null
 grep -Fx -- '--mmap' <<< "$out" >/dev/null
 grep -Fx -- '--sigmas' <<< "$out" >/dev/null

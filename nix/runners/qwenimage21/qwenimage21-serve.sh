@@ -177,6 +177,7 @@ args=(
   --steps "$Q21_STEPS"
   --cfg-scale 1.0
   --strength 1.0
+  --seed -1
   --sampling-method euler
   -W "$Q21_WIDTH"
   -H "$Q21_HEIGHT"
