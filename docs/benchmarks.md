@@ -37,7 +37,7 @@ The same workload and host memory policy used a shared RadixArk `q4_0-selq4` DFl
 | armatus | ISTA IQ3_XXS | 46.6; 1,024 | 49.3; 1,024 | 8,512 | 98.8%, 99.4% |
 | armatus | ISTA IQ3_S | 49.7; 1,024 | 48.5; 1,024 | 7,809 | 98.4%, 99.1% |
 
-Swift IQ3_S's APC DFlash2 spread is large (draft acceptance rose from 71% to 80%). Neither this arm nor the MTP baseline reproduced the historical 212.9 tok/s figure. Keep per-run rates and output lengths visible rather than ranking the models by a single peak.
+Swift IQ3_S's APC DFlash2 spread is large (draft acceptance rose from 71% to 80%). Neither this arm nor the MTP baseline reproduced the historical 212.9 tok/s figure. Keep per-run rates and output lengths visible rather than ranking the models by a single peak. ISTA IQ3_S with DFlash2 was the strongest *greedy-decode* APC arm in this small sample; ISTA IQ3_XXS trades some speed for about 1.1 GiB more free VRAM. On armatus, DFlash2 did not clearly beat XXS MTP, so retain the simpler MTP policy until sampled, repeated testing justifies a change. The [next protocol](benchmark-methodology.md#next-protocol-sampled-use-and-repeatability) will measure that variance before revising defaults again.
 
 ## Controlled baseline (Qwen3.8 Flash-Next v1, 2026-12-15)
 

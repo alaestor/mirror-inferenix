@@ -90,3 +90,36 @@ host-specific VRAM reserves as the validated local policy: 5 GiB on APC and
 1 GiB on armatus. Do not add `STRATA_DENSE_F32` or lossy routing shortcuts.
 The Qwen3.8 results are a separate family protocol, not a speed comparison
 against Qwen4.
+
+## Next protocol: sampled use and repeatability
+
+The v1 baselines above are **greedy throughput probes**, not estimates of
+typical interactive use. Do not reinterpret them as sampled results or change
+their payloads in place. Before the next tuning decision, version a new
+protocol and its exact requests in the harness. Run both a greedy control and
+a sampled arm using each model family's published sampling guidance where
+available. Record the chosen `temperature`, `top_p`, `top_k`, `min_p`, thinking
+mode, and any seed explicitly in every request; do not rely on an undocumented
+server default. Include a separate omitted-sampling-fields smoke test to
+verify configured defaults, but do not mix it with explicit-policy scores.
+
+Use at least three fixed, representative prompts per family: a code task, a
+conversational answer, and a longer-context retrieval task. Keep prompt bytes,
+context, output cap, and request order identical across candidates on a host.
+Sampled text need not match; report actual output length and stop reason so a
+short answer is not mistaken for a faster model. Check answer quality and
+format, not just needle recall. Include time to first token and end-to-end
+latency alongside decode and prefill rates, expert hit rate, draft acceptance,
+and peak RAM/VRAM. Separate warm-cache and cold-start measurements.
+
+For each candidate, use at least three independent server starts and three
+scored requests per workload and sampling policy per start, after an unscored
+warm-up. Balance candidate order across starts to reduce drift from thermals,
+page cache, and background activity. If the API supports reproducible seeds,
+pair the same seeds across candidates; otherwise record that sampling variance
+is uncontrolled. Publish every run, including failures and early stops, plus
+per-start medians and the overall median, interquartile range, and full range.
+Treat requests within one server process as correlated; do not present them as
+nine independent trials or claim a winner from overlapping spreads. Record
+system load and GPU clocks/temperature when available. A new default should
+also survive a longer interactive smoke test at its intended sampling policy.

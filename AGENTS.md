@@ -50,5 +50,8 @@ when launching a runner. Do not add runtime routing.
   runtime sandbox when network or filesystem isolation is required.
 - Run `nix flake check --offline` after packaging or runner changes.
   Benchmark pin or tuning changes on the target GPU before changing
-  defaults. Compare the same quant, context and prompts; check output
-  quality, latency, decode rate and peak memory. Say what was not tested.
+  defaults. Use versioned protocols in `docs/benchmark-methodology.md` and
+  retain per-run results. Compare the same quant, context and prompts; include
+  sampled workloads and independent repetitions before claiming a stable
+  winner. Check output quality, latency, decode rate and peak memory. Say what
+  was not tested.
