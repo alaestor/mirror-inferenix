@@ -35,6 +35,19 @@ Validated local inference measurements on `apc` and `armatus` (recorded 2026-12-
 - **Vision (Qwen4):** 128×128 RGBY four-quadrant PNG via CPU `strata-vision` (`mmproj-BF16.gguf`, 0 VRAM), expecting `Red, Green, Blue, Yellow`.
 - Rates are engine-reported `timings.predicted_per_second` and `timings.prompt_per_second`.
 
+### ISTA Qwen4 GSQ-RCO IQ3_XXS vs IQ3_S (2026-12-15)
+
+Both quantizations are from the same [ISTA-DASLab Qwen4 GSQ-RCO release](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF), paired with its existing BF16 n-gram file. Strata `q4_lite` `v0.2.29` used MTP packed from each model's embedded draft, `ctx=180224`, `int8` KV, `prefill=4096`, `spec=3`, `spec_min_p=0.5`, cost-aware speculation, and `ple_io=direct`. The prompt was “Write an efficient producer-consumer example in Rust, with a two-paragraph explainer,” at temperature 0 and a 1,024-token limit. Each cell shows two runs of the same prompt. These are decode measurements only, not a quality or prefill comparison.
+
+| Host | Quant | Decode (tok/s) | Decode expert hit | Expert slots / 10,240 |
+| --- | --- | ---: | ---: | ---: |
+| `apc` (4 GiB VRAM reserve) | IQ3_XXS | 150.8, 143.5 | — | — |
+| `apc` (4 GiB VRAM reserve) | IQ3_S | 152.7, 145.2 | — | — |
+| `armatus` (1 GiB VRAM reserve) | IQ3_XXS | 48.4, 46.6 | 98.0%, 99.4% | 8,246 |
+| `armatus` (1 GiB VRAM reserve) | IQ3_S | 45.2, 47.6 | 97.4%, 98.9% | 7,562 |
+
+On `armatus`, the smaller quant fits 684 additional experts within the same GPU budget; both left about 1.1 GiB VRAM free because automatic caching consumed the saved space. Decode differences are small relative to run-to-run variation. The repeated requests reused 36 prompt tokens, but decode was measured over 1,024 generated tokens in every run.
+
 ## Qwen4-35B-A3B on `armatus` (Quadro P5000 16 GiB, CUDA 12.8)
 
 All arms ran at `ctx = 180224` (`int8`/`q8_0` KV, 1 GiB VRAM reserve). Strata used `--ple-io direct`, `--spec 4`, `--vram-reserve-mib 1024`, and CPU `strata-vision` (`4` threads). All arms returned `AMBER-7741`; CPU vision returned `Red, green, blue, yellow` in ~1 s.
