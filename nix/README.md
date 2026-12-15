@@ -10,7 +10,7 @@ deployment, see [nix/USAGE.md](USAGE.md).
   for forks, e.g. `pkgs/strata-unbiased/`). Keep source pins, build flags, and
   ordered patches in the recipe; use a package override if only one runner
   needs a build flag or patch.
-- **Runners:** Named for the model family (`qwen4`, `qwen38`, `qwen36`,
+- **Runners:** Named for the model family (`qwen4`, `qwen38`,
   `qwenimage21`). Each lives under `runners/<family>/`, is imported in
   [`runners/default.nix`](runners/default.nix), and owns backend selection,
   tuning, pack preparation, and service policy. Shared Python policy lives in

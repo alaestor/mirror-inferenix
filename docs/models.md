@@ -45,12 +45,6 @@ drops to 80.7%.
 | --- | --- | --- | --- | --- |
 | **Swift-1.5 GSQ-RCO** | [ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF](https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF) | `IQ3_XXS` (2 shards), `IQ3_S` (2 shards), `mmproj-Swift-Qwen3.8-Flash-Next-BF16.gguf` | Optional `Q2_0` MTP draft pack from [robertkarl/UnbiasedStrataPacks](https://huggingface.co/robertkarl/UnbiasedStrataPacks) | Keep both shards in the same directory. On 24 GiB (`apc`), `IQ3_S` + `Q2_0` MTP via Strata `flash_next` `v0.2.29` (`k8v4`, `KV_RESIDENT=20480`, `Q6_PACKED=0`, `SPEC_COST=1`, `SPEC=4`, `VRAM_RESERVE_MIB=5120`, CPU vision) hits **53.3–54.7 tok/s** within `21.1 GiB` VRAM. On 16 GiB (`armatus`), the same `IQ3_S` stack with `VRAM_RESERVE_MIB=1024`, `STRATA_DENSE_F32=1`, and `STRATA_ADAPT_MID=0` hits **20.5–20.8 tok/s** exact (0 skipped experts). |
 
-### Qwen3.6-35B-A3B (`qwen36`)
-
-Supported by the `qwen36` launcher (`strata-poly`, direct foreground process)
-for single-file GGUFs such as `UD-Q4_K_XL` and optional `mmproj`; no formal
-benchmark sweep is recorded in [`docs/benchmarks.md`](benchmarks.md) yet.
-
 ### Qwen-Image-2.1-Turbo *(standalone `qwenimage21` or optional on `qwen4` / `qwen38`)*
 
 Enabled via `images.model` (or a `qwen4.images.model` / `qwen38.images.model` override):

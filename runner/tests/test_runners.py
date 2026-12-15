@@ -1,4 +1,4 @@
-"""Tests for all model family runners (qwen4, qwen38, qwen36, qwenimage21)."""
+"""Tests for all model family runners (qwen4, qwen38, qwenimage21)."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 from inferenix import CONFIG_VERSION
-from inferenix.runners import RunnerError, qwen4, qwen36, qwen38, qwenimage21
+from inferenix.runners import qwen4, qwen38, qwenimage21
 
 
 def _touch(path: Path, data: str = "ok", executable: bool = False) -> Path:
@@ -120,29 +120,6 @@ memory_max = "60G"
         self.assertNotIn("--resident-budget-gib", strata_cfg["args"])
         self.assertEqual(strata_cfg["env"]["STRATA_RESIDENT_HEADROOM_GIB"], "1.5")
         self.assertEqual(props, ["MemoryMax=60G", "MemorySwapMax=0"])
-
-    def test_qwen36_command_and_engine_rejection(self) -> None:
-        cfg_file = _touch(
-            self.tmp / "q36.toml",
-            f'''config_version = "{CONFIG_VERSION}"
-[qwen36]
-model = "/models/qwen36.gguf"
-model_name = "qwen36-custom"
-ctx = 16384
-temperature = 0.7
-''',
-        )
-        rt = qwen36.Qwen36Runtime(unbiased_strata="/fake/unbiased-strata")
-        cmd = qwen36.build_command(["--config", str(cfg_file), "--", "--lookup", "0"], rt)
-        self.assertIn("--alias", cmd)
-        self.assertIn("qwen36-custom", cmd)
-        self.assertIn("--temp", cmd)
-        self.assertIn("--max-context", cmd)
-        self.assertIn("16384", cmd)
-        self.assertEqual(cmd[-2:], ["--lookup", "0"])
-
-        with self.assertRaises(RunnerError):
-            qwen36.build_command(["--config", str(cfg_file), "--engine", "other"], rt)
 
     def test_qwenimage21_standalone_and_ui(self) -> None:
         sd_srv = _touch(self.tmp / "bin/sd-server", "#!/bin/sh\n", executable=True)

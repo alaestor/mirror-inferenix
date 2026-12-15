@@ -1,13 +1,13 @@
 # UnbiasedStrata
 
-Builds the Qwen3.6 / Qwen3.8 HIP (or CUDA) engines and HTTP frontend from
+Builds the Qwen3.8 HIP (or CUDA) engine and HTTP frontend from
 [`sources.json`](sources.json) (`robertkarl/UnbiasedStrata` @ `9f75192` + its
 pinned `llama.cpp` gitlink). Nix and [`native/strata/`](../../native/strata/)
 share the same pins and ordered patch series.
 
 ## Build modes (`default.nix`)
 
-- **Default (HIP):** Qwen HIP engines (`strata`, `strata-poly`) + HTTP frontend
+- **Default (HIP):** Qwen HIP engine (`strata`) + HTTP frontend
   (`unbiased-strata`) + packing tools.
 - **CUDA override:** `backend = "cuda"` (e.g. `cudaPackages_12_8`,
   `gpuArch = "61"`, `experimentalSm60 = true` for Pascal).

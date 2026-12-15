@@ -69,7 +69,7 @@ class SystemdAndMkdocsTests(unittest.TestCase):
 
             # Every family resolves cleanly against the generated example template
             tpl_path = str(root / "inferenix.toml.example")
-            for fam in ("qwen4", "qwen38", "qwen36", "qwenimage21"):
+            for fam in ("qwen4", "qwen38", "qwenimage21"):
                 cfg, _, _ = resolve_family_config(fam, tpl_path)
                 self.assertEqual(cfg["host"], "127.0.0.1")
 

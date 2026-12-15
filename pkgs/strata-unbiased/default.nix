@@ -26,7 +26,6 @@ let
   ]
   ++ lib.optionals (!frontendOnly) [
     "strata"
-    "strata-poly"
     "strata-device"
     "native_expert_parity"
   ];

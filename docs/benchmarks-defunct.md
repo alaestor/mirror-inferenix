@@ -1,4 +1,10 @@
-# Defunct benchmarks: Inkling 2 Mini
+# Defunct benchmarks and backends
+
+## Qwen3.6-35B-A3B
+
+The `qwen36` runner and its `strata-poly` build target were removed because this project no longer maintains or validates that stack. There was no formal Qwen3.6 benchmark sweep to archive. For historical context, it used [UnbiasedStrata](https://github.com/robertkarl/UnbiasedStrata) and its pinned [llama.cpp](https://github.com/ggml-org/llama.cpp) frontend; the model family comes from [Qwen](https://huggingface.co/Qwen). This is not a supported launch recipe.
+
+## Inkling 2 Mini
 
 Inkling support was removed from InfereNix because it is no longer maintained here. These historical measurements and checksums are retained for comparison, not as supported launch instructions. The old backends were [Maya `maya-ik2` PR #25](https://github.com/alesha-pro/maya-inkling-mini/pull/25) (with [llama.cpp](https://github.com/ggml-org/llama.cpp)) and [Niko Strata](https://github.com/Niko1221/Strata) through the [UnbiasedStrata frontend](https://github.com/robertkarl/UnbiasedStrata). Model sources: [Unsloth GGUF](https://huggingface.co/unsloth/Inkling-2-Mini-GGUF), [Swift GGUF](https://huggingface.co/ukisai/Swift-Inkling-2-Mini-GGUF), and [Thinking Machines](https://huggingface.co/thinkingmachines/Inkling-2-Mini).
 

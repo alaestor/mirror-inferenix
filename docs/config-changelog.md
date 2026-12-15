@@ -6,6 +6,11 @@ Semver history for `inferenix.toml` (`config_version`).
 - **Minor (`X.Y.0`)**: backwards-compatible new keys or sections.
 - **Patch (`X.Y.Z`)**: default or documentation clarifications without schema changes.
 
+## 3.0.0
+
+- Removed the `[qwen36]` section and Qwen3.6 launcher. Delete any `[qwen36]` table before changing `config_version` to `3.0.0`. Use a supported model family or a separate Qwen3.6 server; inferenix no longer packages `strata-poly`.
+- Removed shared `presence_penalty` and `repeat_penalty`, which were only consumed by the Qwen3.6 runner. Remove those keys from `[shared]` before upgrading. Other shared sampling keys remain available.
+
 ## 2.0.0
 
 - Removed the `[inkling2mini]` section and the Inkling launchers. Remove any `[inkling2mini]` table and select a supported family before changing `config_version` to `2.0.0`.

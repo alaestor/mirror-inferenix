@@ -57,10 +57,10 @@ class ConfigTests(unittest.TestCase):
         with self.assertRaises(ConfigError):
             resolve_family_config("qwen4", no_ver)
 
-        bad_major = self._write("major.toml", 'config_version = "1.0.0"\n')
+        bad_major = self._write("major.toml", 'config_version = "2.0.0"\n')
         with self.assertRaises(ConfigError) as error:
             resolve_family_config("qwen4", bad_major)
-        self.assertIn("2.0.0", str(error.exception))
+        self.assertIn("3.0.0", str(error.exception))
         self.assertIn(CONFIG_VERSION, str(error.exception))
         self.assertIn("docs/config-changelog.md", str(error.exception))
         self.assertIn("update the config", str(error.exception))
@@ -144,6 +144,21 @@ enabled = false
         )
         with self.assertRaises(ConfigError):
             resolve_family_config("qwen4", old)
+
+    def test_removed_qwen36_section_and_sampling_keys_rejected(self) -> None:
+        old = self._write(
+            "qwen36.toml",
+            f'config_version = "{CONFIG_VERSION}"\n[qwen36]\nmodel = "/models/qwen36.gguf"\n',
+        )
+        with self.assertRaises(ConfigError):
+            resolve_family_config("qwen4", old)
+
+        old_sampling = self._write(
+            "qwen36-sampling.toml",
+            f'config_version = "{CONFIG_VERSION}"\n[shared]\npresence_penalty = 0.5\n',
+        )
+        with self.assertRaises(ConfigError):
+            resolve_family_config("qwen4", old_sampling)
 
     def test_memory_max_normalization(self) -> None:
         self.assertEqual(normalize_memory_max(None), "48G")

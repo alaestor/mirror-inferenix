@@ -57,7 +57,6 @@ remain unambiguous without encoding hostnames.
 | --- | ---: | --- | --- | --- |
 | `qwen4` | `180224` | `int8` | CPU `strata-vision` | User service (`48G` cap, 0 swap) |
 | `qwen38` | `8192` | `k8v4` (`20480` resident) | CPU `strata-vision` | User service (`48G` cap, 0 swap) |
-| `qwen36` | `32768` | `q8_0` | Built-in | Direct foreground process |
 
 ## Pack preparation & user services (`qwen4`, `qwen38`)
 

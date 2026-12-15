@@ -130,18 +130,6 @@ SHARED_FIELDS: tuple[FieldSpec, ...] = (
         max_value=1.0,
         doc="Default `min_p` sampling threshold.",
     ),
-    FieldSpec(
-        name="presence_penalty",
-        kind="float",
-        example=0.0,
-        doc="Default presence penalty (`qwen36`).",
-    ),
-    FieldSpec(
-        name="repeat_penalty",
-        kind="float",
-        example=1.0,
-        doc="Default repeat penalty (`qwen36`).",
-    ),
 )
 
 IMAGES_FIELDS: tuple[FieldSpec, ...] = (
@@ -575,44 +563,6 @@ QWEN38_FIELDS: tuple[FieldSpec, ...] = (
     ),
 )
 
-QWEN36_FIELDS: tuple[FieldSpec, ...] = (
-    FieldSpec(
-        name="model",
-        kind="path",
-        example="~/Downloads/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
-        doc="Path to local Qwen3.6 GGUF.",
-    ),
-    FieldSpec(
-        name="ctx",
-        kind="int",
-        default=32768,
-        min_value=1,
-        cli="--ctx",
-        doc="Context window in tokens.",
-    ),
-    FieldSpec(
-        name="kv",
-        kind="str",
-        default="q8_0",
-        doc="KV cache format.",
-    ),
-    FieldSpec(
-        name="mmproj",
-        kind="path",
-        example="~/Downloads/Qwen3.6-35B-A3B-vision-mmproj-BF16.gguf",
-        cli="--mmproj",
-        doc="Optional vision projector GGUF.",
-    ),
-    FieldSpec(
-        name="vision_tokens",
-        kind="int",
-        default=1024,
-        min_value=1,
-        cli="--image-max-tokens",
-        doc="Maximum vision tokens per image.",
-    ),
-)
-
 QWENIMAGE21_FIELDS: tuple[FieldSpec, ...] = (
     FieldSpec(
         name="steps",
@@ -678,13 +628,6 @@ SECTIONS: tuple[SectionSpec, ...] = (
         fields=QWEN38_FIELDS,
         inherits=("shared",),
         allow_images_override=True,
-    ),
-    SectionSpec(
-        name="qwen36",
-        title="Qwen3.6 (`[qwen36]`)",
-        doc="Settings for `qwen36` (UnbiasedStrata `strata-poly`). Inherits `[shared]`.",
-        fields=QWEN36_FIELDS,
-        inherits=("shared",),
     ),
     SectionSpec(
         name="qwenimage21",

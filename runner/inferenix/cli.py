@@ -11,7 +11,7 @@ import sys
 
 from . import mkdocs
 from .config import ConfigError, parse_config_args, resolve_family_config
-from .runners import RunnerError, qwen4, qwen36, qwen38, qwenimage21
+from .runners import RunnerError, qwen4, qwen38, qwenimage21
 from .systemd import ServiceError, check_memory_controller, dispatch_service_action
 
 
@@ -34,7 +34,6 @@ def main(argv: list[str] | None = None) -> int:
             "Subcommands:\n"
             "  qwen4 | prepare-qwen4\n"
             "  qwen38 | prepare-qwen38\n"
-            "  qwen36\n"
             "  qwenimage21\n"
             "  service-dispatch <unit> <foreground_service:0|1> <target_cmd...> -- [user_args...]\n"
             "  memory-preflight -- <cmd...>\n"
@@ -150,15 +149,6 @@ def main(argv: list[str] | None = None) -> int:
                 data_dir=_rt_env("DATA_DIR"),
             )
             return qwen38.prepare(rest, rt)
-
-        if cmd == "qwen36":
-            rt = qwen36.Qwen36Runtime(
-                unbiased_strata=_rt_env("UNBIASED_STRATA"),
-                service_mode=os.environ.get("INFERENIX_SERVICE_MODE", "foreground"),
-                systemd_mode=_rt_env("SYSTEMD_MODE", "nix"),
-                usage_cmd=_rt_env("USAGE_CMD", "strata-qwen36"),
-            )
-            return qwen36.serve(rest, rt)
 
         if cmd == "qwenimage21":
             rt = qwenimage21.QwenImage21Runtime(

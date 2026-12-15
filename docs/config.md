@@ -2,7 +2,7 @@
 
 # Configuration reference
 
-inferenix reads a single TOML configuration file (`config_version = "2.0.0"`).
+inferenix reads a single TOML configuration file (`config_version = "3.0.0"`).
 
 ## File selection & precedence
 
@@ -38,8 +38,6 @@ Base settings inherited by all model families unless overridden in the family se
 | `top_p` | float | *(unset)* | — | Default nucleus sampling `top_p`. |
 | `top_k` | integer | *(unset)* | — | Default `top_k` sampling cutoff. |
 | `min_p` | float | *(unset)* | — | Default `min_p` sampling threshold. |
-| `presence_penalty` | float | *(unset)* | — | Default presence penalty (`qwen36`). |
-| `repeat_penalty` | float | *(unset)* | — | Default repeat penalty (`qwen36`). |
 
 ## Qwen-Image-2.1-Turbo (`[images]`)
 
@@ -123,18 +121,6 @@ Settings for `qwen38` and `prepare-qwen38` (Strata `flash`). Inherits `[shared]`
 | `mmproj` | path | *(unset)* | — | Optional vision projector GGUF for CPU `strata-vision` (0 VRAM). |
 | `vision_tokens` | integer | `1024` | — | Maximum vision tokens per image. |
 | `vision_threads` | integer | *(unset)* | — | CPU thread count for `strata-vision` (defaults to `threads` or `4`). |
-
-## Qwen3.6 (`[qwen36]`)
-
-Settings for `qwen36` (UnbiasedStrata `strata-poly`). Inherits `[shared]`.
-
-| Key | Type | Default | CLI | Description |
-| --- | --- | --- | --- | --- |
-| `model` | path | *(unset)* | — | Path to local Qwen3.6 GGUF. |
-| `ctx` | integer | `32768` | `--ctx` | Context window in tokens. |
-| `kv` | string | `"q8_0"` | — | KV cache format. |
-| `mmproj` | path | *(unset)* | `--mmproj` | Optional vision projector GGUF. |
-| `vision_tokens` | integer | `1024` | `--image-max-tokens` | Maximum vision tokens per image. |
 
 ## Standalone Qwen-Image-2.1-Turbo (`[qwenimage21]`)
 

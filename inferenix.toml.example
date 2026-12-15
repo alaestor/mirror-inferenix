@@ -6,7 +6,7 @@
 # Setting resolution: CLI flags -> [<family>] -> [shared] (or [images]) -> runner defaults.
 # Full reference: docs/config.md | Schema changelog: docs/config-changelog.md
 
-config_version = "2.0.0"
+config_version = "3.0.0"
 
 # --- Shared defaults (`[shared]`) ---
 # Base settings inherited by all model families unless overridden in the family section or on the CLI.
@@ -23,8 +23,6 @@ port = 8080  # TCP port for the HTTP server.
 # top_p = 0.95  # Default nucleus sampling `top_p`.
 # top_k = 40  # Default `top_k` sampling cutoff.
 # min_p = 0.05  # Default `min_p` sampling threshold.
-# presence_penalty = 0.0  # Default presence penalty (`qwen36`).
-# repeat_penalty = 1.0  # Default repeat penalty (`qwen36`).
 
 # --- Qwen-Image-2.1-Turbo (`[images]`) ---
 # Shared image generation settings used by `qwen4`, `qwen38`, and standalone `qwenimage21`. Override per family in `[qwen4.images]`, `[qwen38.images]`, or `[qwenimage21]`.
@@ -106,15 +104,6 @@ port = 8080  # TCP port for the HTTP server.
 # [qwen38.images]
 # enabled = true  # set false to disable shared [images] for this family
 # gpu_policy = "auto"  # any [images] key can be overridden here
-
-# --- Qwen3.6 (`[qwen36]`) ---
-# Settings for `qwen36` (UnbiasedStrata `strata-poly`). Inherits `[shared]`.
-[qwen36]
-# model = "~/Downloads/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf"  # Path to local Qwen3.6 GGUF.
-# ctx = 32768  # Context window in tokens.
-# kv = "q8_0"  # KV cache format.
-# mmproj = "~/Downloads/Qwen3.6-35B-A3B-vision-mmproj-BF16.gguf"  # Optional vision projector GGUF.
-# vision_tokens = 1024  # Maximum vision tokens per image.
 
 # --- Standalone Qwen-Image-2.1-Turbo (`[qwenimage21]`) ---
 # Settings for standalone `qwenimage21` (`sd-server`). Inherits `[shared]` and `[images]`.
