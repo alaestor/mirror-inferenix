@@ -94,6 +94,7 @@ let
         qwen4_backend=${strata.backend or "hip"}
         qwen4_vision=${vision}/bin/strata-vision
         qwen4_python=${strataPython}/bin/strata-qwen4-python
+        qwen4_data=${runtimeAssets}/terminal/data
         qwen4_sd_cli=${if sdCli != null then "${sdCli}/bin/sd-cli" else ""}
         qwen4_sd_backend=${if sdCli != null then sdCli.backend else "hip"}
         qwen4_sd_missing_hint=${

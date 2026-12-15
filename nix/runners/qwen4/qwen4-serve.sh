@@ -173,6 +173,49 @@ if declare -F qwen4_preflight >/dev/null; then qwen4_preflight; fi
 strata_images_build_json qwen4_fail qwen4_warn \
   "${qwen4_sd_cli:-}" "${qwen4_sd_backend:-hip}" "${qwen4_sd_missing_hint:-}"
 
+dflash2_active=false
+dflash2_pack=''
+want_dflash2=false
+if [[ -n ${STRATA_QWEN4_USE_DFLASH2:-} ]]; then
+  if qwen4_is_truthy "$STRATA_QWEN4_USE_DFLASH2"; then
+    want_dflash2=true
+  fi
+elif [[ -n ${STRATA_QWEN4_DFLASH2_MODEL:-} ]]; then
+  want_dflash2=true
+fi
+
+if [[ $want_dflash2 == true ]]; then
+  if [[ -n ${STRATA_QWEN4_DFLASH2_MODEL:-} ]]; then
+    if [[ ! -f $STRATA_QWEN4_DFLASH2_MODEL || ! -r $STRATA_QWEN4_DFLASH2_MODEL || ! -s $STRATA_QWEN4_DFLASH2_MODEL ]]; then
+      qwen4_fail "DFlash2 pack is missing or unreadable: $STRATA_QWEN4_DFLASH2_MODEL"
+    fi
+    dflash2_pack=$STRATA_QWEN4_DFLASH2_MODEL
+    dflash2_active=true
+  elif [[ -f $STRATA_PREPARED_DIR/dflash2/dflash2.pack && -r $STRATA_PREPARED_DIR/dflash2/dflash2.pack && -s $STRATA_PREPARED_DIR/dflash2/dflash2.pack ]]; then
+    dflash2_pack=$STRATA_PREPARED_DIR/dflash2/dflash2.pack
+    dflash2_active=true
+  else
+    dflash2_matches=()
+    if [[ -d $STRATA_PREPARED_DIR/dflash2 ]]; then
+      shopt -s nullglob
+      dflash2_matches=("$STRATA_PREPARED_DIR"/dflash2/*.pack)
+      shopt -u nullglob
+    fi
+    if (( ${#dflash2_matches[@]} == 1 )) && [[ -f ${dflash2_matches[0]} && -r ${dflash2_matches[0]} && -s ${dflash2_matches[0]} ]]; then
+      dflash2_pack=${dflash2_matches[0]}
+      dflash2_active=true
+    else
+      qwen4_warn "INFERENIX_USE_DFLASH2_QWEN4 is enabled, but no DFlash2 pack exists under $STRATA_PREPARED_DIR/dflash2. Serving without DFlash2."
+    fi
+  fi
+fi
+
+if [[ $dflash2_active == true ]]; then
+  STRATA_QWEN4_SPEC=${STRATA_QWEN4_SPEC:-5}
+else
+  STRATA_QWEN4_SPEC=${STRATA_QWEN4_SPEC:-4}
+fi
+
 engine_args=(
   --pack "$pack"
   --native "$trunk"
@@ -198,7 +241,31 @@ if [[ -n ${STRATA_QWEN4_CONVERSATION_CACHE_MIB:-} ]]; then
   engine_args+=(--conversation-cache-mib "$STRATA_QWEN4_CONVERSATION_CACHE_MIB")
 fi
 
-if qwen4_is_truthy "$STRATA_QWEN4_USE_MTP"; then
+drafting_mode=''
+if [[ $dflash2_active == true ]]; then
+  drafting_mode=manual
+  draft_conf=${STRATA_QWEN4_DRAFT_CONF:-0.5}
+  engine_args+=(
+    --draft dflash2
+    --draft-model "$dflash2_pack"
+    --draft-tap block-input
+    --draft-fallback none
+    --draft-conf "$draft_conf"
+  )
+  draft_vocab=''
+  for candidate in \
+    "$STRATA_PREPARED_DIR/dflash2/draft_vocab.bin" \
+    "$mtp/draft_vocab.bin" \
+    "${qwen4_data:+$qwen4_data/draft_vocab.bin}"; do
+    if [[ -n $candidate && -f $candidate && -r $candidate && -s $candidate ]]; then
+      draft_vocab=$candidate
+      break
+    fi
+  done
+  if [[ -n $draft_vocab ]]; then
+    engine_args+=(--mtp-draft-vocab "$draft_vocab")
+  fi
+elif qwen4_is_truthy "$STRATA_QWEN4_USE_MTP"; then
   if [[ -d $mtp ]]; then
     qwen4_check_pack mtp "$mtp" ||
       qwen4_warn 'Trying the supplied draft pack anyway.'
@@ -259,8 +326,25 @@ spec_cost=0
 if qwen4_is_truthy "${STRATA_QWEN4_SPEC_COST:-}"; then
   spec_cost=1
 fi
-env_json=$(jq -cn --argjson spec_cost "$spec_cost" \
-  '{ STRATA_NO_ARENA_THP: "1" } + (if $spec_cost == 1 then { STRATA_SPEC_COST: "1" } else {} end)')
+rdna23=0
+rdna23_exact=0
+if [[ ${qwen4_backend:-} == hip ]]; then
+  rdna23_setting=${STRATA_QWEN4_RDNA23:-1}
+  if qwen4_is_truthy "$rdna23_setting"; then
+    rdna23=1
+    if qwen4_is_truthy "${STRATA_QWEN4_RDNA23_EXACT:-}"; then
+      rdna23_exact=1
+    fi
+  fi
+fi
+env_json=$(jq -cn \
+  --argjson spec_cost "$spec_cost" \
+  --argjson rdna23 "$rdna23" \
+  --argjson rdna23_exact "$rdna23_exact" \
+  '{ STRATA_NO_ARENA_THP: "1" }
+   + (if $spec_cost == 1 then { STRATA_SPEC_COST: "1" } else {} end)
+   + (if $rdna23 == 1 then { STRATA_RDNA23: "1" } else {} end)
+   + (if $rdna23_exact == 1 then { STRATA_RDNA23_EXACT: "1" } else {} end)')
 
 runtime_dir=${RUNTIME_DIRECTORY:-${XDG_RUNTIME_DIR:-/tmp}}
 mkdir -p -- "$runtime_dir"
@@ -270,6 +354,7 @@ jq -n \
   --arg exe "$qwen4_engine" \
   --arg backend "${qwen4_backend:-}" \
   --arg model_name "$STRATA_QWEN4_MODEL_NAME" \
+  --arg drafting "$drafting_mode" \
   --argjson args "$args_json" \
   --argjson env "$env_json" \
   --argjson vision "$vision_json" \
@@ -283,6 +368,7 @@ jq -n \
     env: $env
   }
   + (if $backend != "" then { backend: $backend } else {} end)
+  + (if $drafting != "" then { drafting: $drafting } else {} end)
   + (if $vision != null then { vision: $vision } else {} end)
   + (if $images != null then { images: $images } else {} end)
   + (if ($sampling | length) > 0 then { sampling: $sampling } else {} end)

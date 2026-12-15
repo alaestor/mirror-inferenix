@@ -20,9 +20,11 @@ if [[ -z $STRATA_PREPARED_DIR ]]; then qwen4_fail 'Output directory must not be 
 
 out=$STRATA_PREPARED_DIR
 draft=$STRATA_QWEN4_MTP_SOURCE
+dflash2_src=${STRATA_QWEN4_DFLASH2_SOURCE:-}
 want_trunk=true
 want_pack=true
 want_mtp=true
+want_dflash2=true
 
 if [[ -e $out/trunk40.gguf || -L $out/trunk40.gguf ]]; then
   want_trunk=false
@@ -47,8 +49,23 @@ if [[ $want_mtp == true ]]; then
     qwen4_fail "MTP source is not a readable, nonempty file: $draft"
   fi
 fi
+if [[ -e $out/dflash2 || -L $out/dflash2 ]]; then
+  want_dflash2=false
+fi
+if [[ $want_dflash2 == true ]]; then
+  if [[ -z $dflash2_src ]]; then
+    want_dflash2=false
+  elif [[ -d $dflash2_src ]]; then
+    if [[ ! -f $dflash2_src/model.safetensors || ! -r $dflash2_src/model.safetensors || ! -s $dflash2_src/model.safetensors ||
+          ! -f $dflash2_src/config.json || ! -r $dflash2_src/config.json || ! -s $dflash2_src/config.json ]]; then
+      qwen4_fail "DFlash2 source directory must contain readable model.safetensors and config.json: $dflash2_src"
+    fi
+  elif [[ ! -f $dflash2_src || ! -r $dflash2_src || ! -s $dflash2_src ]]; then
+    qwen4_fail "DFlash2 source is not a readable directory or .pack file: $dflash2_src"
+  fi
+fi
 
-if [[ $want_trunk == false && $want_pack == false && $want_mtp == false ]]; then
+if [[ $want_trunk == false && $want_pack == false && $want_mtp == false && $want_dflash2 == false ]]; then
   echo "No packs to prepare in $out."
   exit 0
 fi
@@ -116,4 +133,25 @@ if [[ $want_mtp == true ]]; then
   qwen4_check_pack mtp "$work/mtp"
   publish_entry "$work/mtp" "$out/mtp"
   echo "Prepared $out/mtp"
+fi
+
+if [[ $want_dflash2 == true ]]; then
+  mkdir -p -- "$work/dflash2"
+  if [[ -d $dflash2_src ]]; then
+    "$qwen4_python" "$qwen4_tools/dflash2_pack.py" \
+      "$dflash2_src/model.safetensors" \
+      "$dflash2_src/config.json" \
+      "$work/dflash2/dflash2.pack" \
+      --q4_0 --q4_0-selector
+  else
+    cp -- "$dflash2_src" "$work/dflash2/dflash2.pack"
+  fi
+  if [[ -n ${qwen4_data:-} && -f $qwen4_data/draft_vocab.bin ]]; then
+    cp -- "$qwen4_data/draft_vocab.bin" "$work/dflash2/draft_vocab.bin"
+  fi
+  if [[ ! -f $work/dflash2/dflash2.pack || ! -s $work/dflash2/dflash2.pack ]]; then
+    qwen4_fail "DFlash2 pack output is missing or empty: $work/dflash2/dflash2.pack"
+  fi
+  publish_entry "$work/dflash2" "$out/dflash2"
+  echo "Prepared $out/dflash2"
 fi

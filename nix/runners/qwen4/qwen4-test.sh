@@ -74,7 +74,7 @@ jq -e --arg ple "$tmp/models/Qwen4-35B-A3B-UD-Q6_K_XL-00002-of-00002.gguf" '.arg
 jq -e '.args | index("--spec") != null' "$cfg" >/dev/null
 jq -e '.args | index("--spec-min-p") == null' "$cfg" >/dev/null
 jq -e '.args | index("int8") != null' "$cfg" >/dev/null
-jq -e '.env == { STRATA_NO_ARENA_THP: "1" }' "$cfg" >/dev/null
+jq -e '.env == { STRATA_NO_ARENA_THP: "1", STRATA_RDNA23: "1" }' "$cfg" >/dev/null
 jq -e 'has("allowed_hosts") | not' "$cfg" >/dev/null
 jq -e 'has("images") | not' "$cfg" >/dev/null
 
@@ -164,7 +164,7 @@ EOF
 run_serve "$tmp/mtp.env" >/dev/null
 jq -e --arg mtp "$tmp/prepared/mtp" '.args | index("--mtp") != null and index($mtp) != null' "$cfg" >/dev/null
 jq -e '.args | index("--spec-min-p") as $i | $i != null and .[$i + 1] == "0.5"' "$cfg" >/dev/null
-jq -e '.env == { STRATA_NO_ARENA_THP: "1", STRATA_SPEC_COST: "1" }' "$cfg" >/dev/null
+jq -e '.env == { STRATA_NO_ARENA_THP: "1", STRATA_SPEC_COST: "1", STRATA_RDNA23: "1" }' "$cfg" >/dev/null
 
 # With USE_MTP=0, --spec-min-p is omitted; SPEC_COST=0 leaves STRATA_SPEC_COST unset
 cp "$tmp/base.env" "$tmp/nomtp-spec.env"
@@ -176,7 +176,72 @@ EOF
 run_serve "$tmp/nomtp-spec.env" >/dev/null
 jq -e '.args | index("--mtp") == null' "$cfg" >/dev/null
 jq -e '.args | index("--spec-min-p") == null' "$cfg" >/dev/null
+jq -e '.env == { STRATA_NO_ARENA_THP: "1", STRATA_RDNA23: "1" }' "$cfg" >/dev/null
+
+# RDNA23 opt-out, EXACT mode, and CUDA default (off)
+cp "$tmp/base.env" "$tmp/rdna23-off.env"
+echo 'INFERENIX_RDNA23_QWEN4=0' >> "$tmp/rdna23-off.env"
+run_serve "$tmp/rdna23-off.env" >/dev/null
 jq -e '.env == { STRATA_NO_ARENA_THP: "1" }' "$cfg" >/dev/null
+
+cp "$tmp/base.env" "$tmp/rdna23-exact.env"
+echo 'INFERENIX_RDNA23_EXACT_QWEN4=1' >> "$tmp/rdna23-exact.env"
+run_serve "$tmp/rdna23-exact.env" >/dev/null
+jq -e '.env == { STRATA_NO_ARENA_THP: "1", STRATA_RDNA23: "1", STRATA_RDNA23_EXACT: "1" }' "$cfg" >/dev/null
+
+FAKE_SD_BACKEND=cuda run_serve "$tmp/base.env" >/dev/null
+jq -e '.env == { STRATA_NO_ARENA_THP: "1" }' "$cfg" >/dev/null
+
+# DFlash2 via explicit INFERENIX_DFLASH2_MODEL_QWEN4 sets drafting=manual, --spec 5, --draft-conf 0.5, suppresses --mtp
+printf 'df2pack' > "$tmp/models/qwen4-dflash2.pack"
+printf 'vocab' > "$tmp/prepared/mtp/draft_vocab.bin"
+cp "$tmp/base.env" "$tmp/df2-explicit.env"
+cat >> "$tmp/df2-explicit.env" <<EOF
+INFERENIX_USE_MTP_QWEN4=1
+INFERENIX_DFLASH2_MODEL_QWEN4=$tmp/models/qwen4-dflash2.pack
+EOF
+run_serve "$tmp/df2-explicit.env" >/dev/null
+[[ $(jq -r '.drafting' "$cfg") == manual ]]
+jq -e '.args | index("--draft") as $i | $i != null and .[$i + 1] == "dflash2"' "$cfg" >/dev/null
+jq -e --arg p "$tmp/models/qwen4-dflash2.pack" '.args | index("--draft-model") as $i | $i != null and .[$i + 1] == $p' "$cfg" >/dev/null
+jq -e '.args | index("--draft-tap") as $i | $i != null and .[$i + 1] == "block-input"' "$cfg" >/dev/null
+jq -e '.args | index("--draft-fallback") as $i | $i != null and .[$i + 1] == "none"' "$cfg" >/dev/null
+jq -e '.args | index("--draft-conf") as $i | $i != null and .[$i + 1] == "0.5"' "$cfg" >/dev/null
+jq -e '.args | index("--spec") as $i | $i != null and .[$i + 1] == "5"' "$cfg" >/dev/null
+jq -e --arg v "$tmp/prepared/mtp/draft_vocab.bin" '.args | index("--mtp-draft-vocab") as $i | $i != null and .[$i + 1] == $v' "$cfg" >/dev/null
+jq -e '.args | index("--mtp") == null' "$cfg" >/dev/null
+
+# Explicit INFERENIX_USE_DFLASH2_QWEN4=0 disables DFlash2 even when DFLASH2_MODEL is set
+cp "$tmp/df2-explicit.env" "$tmp/df2-disabled.env"
+echo 'INFERENIX_USE_DFLASH2_QWEN4=0' >> "$tmp/df2-disabled.env"
+run_serve "$tmp/df2-disabled.env" >/dev/null
+jq -e 'has("drafting") | not' "$cfg" >/dev/null
+jq -e '.args | index("--draft") == null' "$cfg" >/dev/null
+jq -e '.args | index("--mtp") != null' "$cfg" >/dev/null
+
+# Auto-discovery from $STRATA_PREPARED_DIR/dflash2/dflash2.pack with custom spec/conf
+mkdir -p "$tmp/prepared/dflash2"
+printf 'df2auto' > "$tmp/prepared/dflash2/dflash2.pack"
+printf 'vocab2' > "$tmp/prepared/dflash2/draft_vocab.bin"
+cp "$tmp/base.env" "$tmp/df2-auto.env"
+cat >> "$tmp/df2-auto.env" <<'EOF'
+INFERENIX_USE_DFLASH2_QWEN4=1
+INFERENIX_SPEC_QWEN4=6
+INFERENIX_DRAFT_CONF_QWEN4=0.35
+EOF
+run_serve "$tmp/df2-auto.env" >/dev/null
+jq -e --arg p "$tmp/prepared/dflash2/dflash2.pack" '.args | index("--draft-model") as $i | $i != null and .[$i + 1] == $p' "$cfg" >/dev/null
+jq -e '.args | index("--spec") as $i | $i != null and .[$i + 1] == "6"' "$cfg" >/dev/null
+jq -e '.args | index("--draft-conf") as $i | $i != null and .[$i + 1] == "0.35"' "$cfg" >/dev/null
+jq -e --arg v "$tmp/prepared/dflash2/draft_vocab.bin" '.args | index("--mtp-draft-vocab") as $i | $i != null and .[$i + 1] == $v' "$cfg" >/dev/null
+
+# Negative test: unreadable explicit DFLASH2_MODEL fails
+cp "$tmp/base.env" "$tmp/df2-bad.env"
+echo "INFERENIX_DFLASH2_MODEL_QWEN4=$tmp/models/missing.pack" >> "$tmp/df2-bad.env"
+if run_serve "$tmp/df2-bad.env" 2>/dev/null; then
+  echo 'serve should have failed when INFERENIX_DFLASH2_MODEL_QWEN4 is missing' >&2
+  exit 1
+fi
 
 # Negative test: qwen4_check_pack mtp rejects a pack missing experts.txt
 mkdir -p "$tmp/bad-mtp"
@@ -340,6 +405,7 @@ if [[ -n ${FAKE_PYTHON_LOG:-} ]]; then
   for a in "$@"; do printf ' %s' "$a" >> "$FAKE_PYTHON_LOG"; done
   printf '\n' >> "$FAKE_PYTHON_LOG"
 fi
+args=("$@")
 out=""
 while (( $# )); do
   if [[ $1 == --out ]]; then out=$2; shift 2; else shift; fi
@@ -364,6 +430,9 @@ case $(basename "$script") in
     printf 'ok' > "$out/dense.txt"
     printf 'ok' > "$out/experts.bin"
     printf 'ok' > "$out/experts.txt"
+    ;;
+  dflash2_pack.py)
+    printf 'df2packed' > "${args[2]}"
     ;;
 esac
 EOF
@@ -439,6 +508,26 @@ if INFERENIX_MTP_EXPERTS_QWEN4=native run_prepare "$tmp/prep-bad-sf.log" \
   "$tmp/prep-bad-mtp" \
   "$tmp/models/mtp-head.safetensors" 2>/dev/null; then
   echo 'prepare should have rejected INFERENIX_MTP_EXPERTS_QWEN4=native for safetensors' >&2
+  exit 1
+fi
+
+# Prepare with INFERENIX_DFLASH2_SOURCE_QWEN4 directory packs --q4_0 --q4_0-selector and copies draft_vocab.bin
+mkdir -p "$tmp/models/dflash2-hf" "$tmp/prep-df2"
+printf 'weights' > "$tmp/models/dflash2-hf/model.safetensors"
+printf '{}' > "$tmp/models/dflash2-hf/config.json"
+INFERENIX_DFLASH2_SOURCE_QWEN4=$tmp/models/dflash2-hf run_prepare "$tmp/prep-df2.log" \
+  "$tmp/models/Qwen4-35B-A3B-UD-Q6_K_XL-00001-of-00002.gguf" \
+  "$tmp/prep-df2" >/dev/null
+[[ -s $tmp/prep-df2/dflash2/dflash2.pack ]]
+[[ -s $tmp/prep-df2/dflash2/draft_vocab.bin ]]
+grep -Eq "^dflash2_pack\\.py $tmp/models/dflash2-hf/model\\.safetensors $tmp/models/dflash2-hf/config\\.json .+ --q4_0 --q4_0-selector$" "$tmp/prep-df2.log"
+
+# Negative test: incomplete DFlash2 source directory fails
+mkdir -p "$tmp/models/dflash2-bad" "$tmp/prep-df2-bad"
+if INFERENIX_DFLASH2_SOURCE_QWEN4=$tmp/models/dflash2-bad run_prepare "$tmp/prep-df2-bad.log" \
+  "$tmp/models/Qwen4-35B-A3B-UD-Q6_K_XL-00001-of-00002.gguf" \
+  "$tmp/prep-df2-bad" 2>/dev/null; then
+  echo 'prepare should have rejected incomplete DFlash2 source directory' >&2
   exit 1
 fi
 
