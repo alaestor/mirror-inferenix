@@ -23,12 +23,17 @@ when launching a runner. Do not add runtime routing.
   `inferenix-<preset>.toml`. Keep settings in `runner/inferenix/schema.py` and
   regenerate `inferenix.toml.example` and `docs/config.md` with
   `nix run .#mkdocs`.
+- When changing config keys, types, defaults, or semantics, update
+  `docs/config-changelog.md` in the same change and bump `CONFIG_VERSION` in
+  `runner/inferenix/__init__.py` according to semver. Record migration steps
+  for breaking changes so users can update old configs; keep the changelog
+  current even when generated reference docs are refreshed.
 - Settings resolve from CLI flags to `[<family>]`, then `[shared]`, then runner
   defaults; image settings use `[<family>.images]`, then `[images]`. Accept
   host-local and Nix-store model paths without fetching missing weights.
 
 - Keep non-Nix build scripts and their user guide in `native/`. Reuse pins
-  and patch order from `pkgs/` and Bash runner policy from `nix/runners/`.
+  and patch order from `pkgs/` and Python runner policy from `runner/inferenix/`.
   The native fetch step verifies pinned Git commits; build, prepare, and serve
   use local inputs. Check for host dependencies without installing them.
 

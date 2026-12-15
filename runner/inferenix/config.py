@@ -168,8 +168,9 @@ def _validate_semver(raw: Any, path: Path) -> None:
     cur_minor = int(CONFIG_VERSION.split(".")[1])
     if major != CONFIG_MAJOR:
         raise ConfigError(
-            f"{path}: unsupported config_version {raw!r} (this runner supports {CONFIG_MAJOR}.x; "
-            "see docs/config-changelog.md)."
+            f"{path}: unsupported config_version {raw!r}; this runner uses {CONFIG_VERSION}. "
+            "Review the intervening versions in docs/config-changelog.md, update the config, "
+            "then set config_version to the version you migrated to."
         )
     if minor > cur_minor:
         print(
