@@ -11,11 +11,11 @@ Validated local inference measurements on `apc` and `armatus` (recorded 2026-12-
 | Host | Model | Backend | Quant & Policy | Decode (`tok/s`) | Prefill (`tok/s`) | VRAM / Free RAM |
 | --- | --- | --- | --- | ---: | ---: | --- |
 | `apc` | Swift-Qwen4-35B-A3B | Strata `q4_lite` `v0.2.29` (HIP) | `GSQ-RCO-IQ3_S`, in-file `Q4_K` MTP (`spec=3`, `min-p=0.5`, `SPEC_COST=1`), `prefill=8192`, `ctx=163840`, `kv=int8`, `vram_reserve=6144`, CPU vision | **116.3** | **2,537.7** (6.2K) / **3,075.3** (16K) | 21.1 / 40 GiB |
-| `apc` | Qwen4-35B-A3B | Strata `q4_lite` `v0.2.26` (HIP) | `UD-IQ4_XS`, `Q8_0` MTP on, `prefill=2048`, `ctx=163840`, `kv=int8`, `vram_reserve=6144`, CPU vision | **95.1** | 1,527.8 (4.5K) | 20.8 / 41 GiB |
+| `apc` | Qwen4-35B-A3B | Strata `q4_lite` `v0.2.29` (HIP) | `UD-IQ4_XS`, `IQ4_NL` MTP (497 MiB, `spec=3`, `min-p=0.5`, `SPEC_COST=1`), `prefill=8192`, `ctx=163840`, `kv=int8`, `vram_reserve=6144`, CPU vision | **109.0** | **2,186.7** (5.4K) | 21.4 / 35 GiB |
 | `apc` | Inkling-2-Mini | `maya-ik2` PR #25 (HIP) | `UD-Q4_K_XL`, `kv=fp8`, `ctx=163840`, DSpark off | **101.1** | 2,445.2 (4.5K) | 20.3 / ~52 GiB |
 | `apc` | Swift-1.5 Qwen3.8-Flash-Next | Strata `flash_next` `v0.2.29` (HIP) | `GSQ-RCO-IQ3_S`, `Q2_0` MTP (`spec=4`, `SPEC_COST=1`, `Q6_PACKED=0`), `ctx=163840`, `kv=k8v4` (`20480` resident), `vram_reserve=5120`, `conv_cache=512`, CPU vision | **53.3–54.7** | **821.8** (6.2K) | 21.1 / 7.8 GiB |
 | `armatus` | Swift-Qwen4-35B-A3B | Strata `q4_lite` `v0.2.29` (CUDA `sm_61`) | `GSQ-RCO-IQ3_S`, in-file `Q4_K` MTP (`spec=3`, `min-p=0.5`, `SPEC_COST=1`), `prefill=4096`, `ctx=180224`, `kv=int8`, `vram_reserve=1024`, CPU vision | **54.1–55.0** | 342.8 (4.5K) | 14.8 / 42 GiB |
-| `armatus` | Qwen4-35B-A3B | Strata `q4_lite` (CUDA `sm_61`) | `UD-Q6_K_XL`, no MTP (`--spec 4`), `ctx=180224`, `kv=int8`, `vram_reserve=1024`, CPU vision | **32.3–38.2** | 404.6–411.3 (4.5K) | 15.3 / 26–30 GiB |
+| `armatus` | Qwen4-35B-A3B | Strata `q4_lite` `v0.2.29` (CUDA `sm_61`) | `UD-IQ4_XS`, `IQ4_NL` MTP (497 MiB, `spec=3`, `min-p=0.5`, `SPEC_COST=1`), `prefill=4096`, `ctx=180224`, `kv=int8`, `vram_reserve=1024`, CPU vision | **46.2** | 324.0 (5.4K) | 14.8 / 38 GiB |
 | `armatus` | Swift-1.5 Qwen3.8-Flash-Next | Strata `flash_next` `v0.2.29` (CUDA `sm_61`) | `GSQ-RCO-IQ3_S`, `Q2_0` MTP (`spec=4`, `SPEC_COST=1`, `Q6_PACKED=0`, `ADAPT_MID=0`, `DENSE_F32=1`), `ctx=180224`, `kv=k8v4` (`20480` resident), `vram_reserve=1024`, `conv_cache=512`, CPU vision | **20.5–20.8** | 233.1 (6.2K) | 15.1–15.5 / 11.0 GiB |
 
 ## Hosts & Engine Pins
@@ -49,6 +49,7 @@ All arms ran at `ctx = 180224` (`int8`/`q8_0` KV, 1 GiB VRAM reserve). Strata us
 | **Strata `v0.2.29`** | **`Swift IQ3_S`** | **+ `Q4_K` MTP (`spec=3`, `min-p=0.5`, `SPEC_COST=1`, `pf=4096`)** | **54.1** (1995 tok / 36.9 s, `stop`) | 342.8 (13.2 s) | **98.1%** (+0.8% PCIe) | **14.8 / 21.1 GiB** | 59 °C / 44.9 W |
 | Strata `v0.2.29` | `Swift IQ3_S` | No MTP (`pf=4096`) | 41.4 (1728 tok / 41.7 s, `stop`) | 345.0 (13.1 s) | 98.2% (+0.4% PCIe) | 14.8 / 21.1 GiB | 59 °C / 45.9 W |
 | Strata `v0.2.29` | `Swift IQ3_S` | No MTP (`pf=2048`) | 40.7 (1805 tok / 44.3 s, `stop`) | 320.8 (14.1 s) | **98.3%** (+0.4% PCIe) | 14.8 / 21.1 GiB | 60 °C / 46.2 W |
+| **Strata `v0.2.29`** | **`UD-IQ4_XS`** | **+ `IQ4_NL` MTP (497 MiB, `spec=3`, `min-p=0.5`, `SPEC_COST=1`, `pf=4096`)** | **46.2** (2000 tok / 44.0 s, `length`) | 324.0 (5.4K, 16.8 s) | 94.2% (+0.6% PCIe) | **14.8 / 24.0 GiB** | 48 °C / 65.5 W |
 | Strata `v0.2.26` | `UD-IQ4_XS` | No MTP | 41.5 (2000 tok / 48.6 s) | **445.7** (10.4 s) | 95.6% (+0.2% PCIe) | 15.3 / 24.8 GiB | 59 °C / 44.9 W |
 | Strata `v0.2.29` | `UD-IQ4_XS` | No MTP | 38.6 (1882 tok / 49.5 s, `stop`) | 439.3 (10.6 s) | **95.6%** (+0.2% PCIe) | 15.3 / 24.9 GiB | 61 °C / 44.0 W |
 | **Strata `v0.2.26`** | **`UD-Q6_K_XL`** | **No MTP (warm / cold)** | **38.2 / 32.3** (2000 tok) | **411.3 / 404.6** | 89.8% (+1.0% PCIe) | 15.3 / 32–37 GiB | 57–65 °C / 32–45 W |
@@ -58,17 +59,18 @@ All arms ran at `ctx = 180224` (`int8`/`q8_0` KV, 1 GiB VRAM reserve). Strata us
 | `llama.cpp` `66f43d51` | `UD-Q6_K_XL` | + MTP (`draft-mtp`) | 16.9–19.1 | 235.8 (18.9 s) | `blk.40` on CPU | 15.2 / 3.7 GiB RSS | 56 °C / 33.7 W |
 
 - **Quant choice:** `Swift GSQ-RCO-IQ3_S` with its in-file 497 MiB `Q4_K` MTP head hits **54.1–55.0 tok/s** decode on 16 GiB Pascal (+42% over `UD-IQ4_XS`, +51% over `UD-Q6_K_XL`), keeps **98.1–98.2%** of experts VRAM-resident, and trims host RAM to `21.1 GiB` (vs `33.6 GiB` for `UD-Q6_K_XL`). The trade-off on `sm_61` is ~16–22% slower 4.5K prefill (`342.8 tok/s` at `--prefill 4096` vs `408.2`/`439.3 tok/s` for `UD-Q6_K_XL`/`UD-IQ4_XS`). Between the two Unsloth quants without MTP, `UD-IQ4_XS` lifts decode and 4K prefill by ~8.5% (`41.5` vs `38.2 tok/s`) and saves ~10–12 GiB RAM.
-- **MTP & `v0.2.29` on Pascal:** On `UD-Q6_K_XL`, the 2.0 GiB `Q8_0` MTP sidecar evicts hot experts on 16 GiB VRAM and regresses decode (`32.3 → 27.3 tok/s`); leave `USE_MTP=0` with `--spec 4`. On `Swift IQ3_S`, the 497 MiB `Q4_K` MTP pack costs only ~0.1% expert hit rate (`98.3% → 98.2%`) and boosts decode by **+35%** (`40.7 → 55.0 tok/s`, 72–74% draft acceptance). Strata `v0.2.29`'s new NVIDIA fast paths (`Q4LITE_BW_Q4`, DFlash2, SealKV) require `sm_70..sm_120a`, so `sm_61` remains on the stock path while gaining empty-answer fixes and updated 2026-12-07 MTP support.
+- **MTP & `v0.2.29` on Pascal:** On `UD-Q6_K_XL`, the old 2.0 GiB `Q8_0` MTP sidecar pack evicted hot experts on 16 GiB VRAM and regressed decode (`32.3 → 27.3 tok/s`); leave `USE_MTP=0` with `--spec 4` for `UD-Q6_K_XL`. Re-packing Unsloth's `Q8_0` sidecar with `v0.2.29` and `INFERENIX_MTP_EXPERTS_QWEN4=iq4_nl` (`497 MiB` total + `draft_vocab.bin`, dropping the old `1.08 GiB` duplicated `token_embd`/`output` weights) lifts `UD-IQ4_XS` decode by **+19.7%** (`38.6 → 46.2 tok/s`, `94.2%` expert hit, `14.8 GiB` VRAM, RGBY vision in `2.14 s`). On `Swift IQ3_S`, the 497 MiB `Q4_K` MTP pack costs only ~0.1% expert hit rate (`98.3% → 98.2%`) and boosts decode by **+35%** (`40.7 → 55.0 tok/s`, 72–74% draft acceptance). Strata `v0.2.29`'s new NVIDIA fast paths (`Q4LITE_BW_Q4`, DFlash2, SealKV) require `sm_70..sm_120a`, so `sm_61` remains on the stock path while gaining empty-answer fixes and updated 2026-12-07 MTP support.
 - **vs `llama.cpp`:** Strata's hot-expert VRAM cache + RAM-resident overflow beats `llama.cpp`'s static per-layer CPU split by **1.7–2.0× on decode** and **1.6× on 4K prefill**.
 
 ## Qwen4-35B-A3B on `apc` (RX 7900 XTX 24 GiB, HIP)
 
 Measured on Strata `v0.2.26` `q4_lite` (`--kv int8`, `--ple-io direct`, `--spec 4`, `--resident-budget-gib 44`, CPU vision enabled). All arms returned `AMBER-7741`; CPU vision answered in 1.59 s (67.1 tok/s). Thermals: 63–69 °C, 73–76 W.
 
-| Quant | MTP | Context | `VRAM_RESERVE_MIB` | VRAM Used / Free | RAM Used (Avail) | Decode (`tok/s`) | 4K Prefill (`tok/s`) | Expert Hit |
+| Quant | MTP | Context | `VRAM_RESERVE_MIB` | VRAM Used / Free | RAM Used (Avail) | Decode (`tok/s`) | 4K–5K Prefill (`tok/s`) | Expert Hit |
 | --- | --- | ---: | ---: | --- | --- | ---: | ---: | ---: |
-| `UD-IQ4_XS` | On | 180,224 | 4096 | 22.8 / 1.2 GiB | 18 GiB (43 GiB) | **102.2** | 1,570.8 | 97.4% |
-| **`UD-IQ4_XS`** | **On** | **163,840** | **6144** | **20.8 / 3.2 GiB** | **21 GiB (41 GiB)** | **95.1** | **1,527.8** | **95.9%** |
+| **`UD-IQ4_XS` (`v0.2.29`)** | **On (`IQ4_NL` 497 MiB, `spec=3`, `SPEC_COST=1`, `pf=8192`)** | **163,840** | **6144** | **21.4 / 2.6 GiB** | **26 GiB (35 GiB)** | **109.0** | **2,186.7** (5.4K) | **96.5%** |
+| `UD-IQ4_XS` (`v0.2.26`) | On (`Q8_0` 2.0 GiB) | 180,224 | 4096 | 22.8 / 1.2 GiB | 18 GiB (43 GiB) | 102.2 | 1,570.8 | 97.4% |
+| `UD-IQ4_XS` (`v0.2.26`) | On (`Q8_0` 2.0 GiB) | 163,840 | 6144 | 20.8 / 3.2 GiB | 21 GiB (41 GiB) | 95.1 | 1,527.8 | 95.9% |
 | `UD-IQ4_XS` | Off | 180,224 | 3072 | 23.7 / 0.3 GiB | 16 GiB (46 GiB) | 88.4 | **1,606.5** | **99.3%** |
 | `UD-Q6_K_XL` | Off | 180,224 | 4096 | 22.8 / 1.2 GiB | 26 GiB (36 GiB) | **64.4** | 1,442.9 | 93.1% |
 | `UD-Q6_K_XL` | On | 180,224 | 4096 | 22.8 / 1.2 GiB | 28 GiB (33 GiB) | 56.8 | 1,228.2 | 89.9% |

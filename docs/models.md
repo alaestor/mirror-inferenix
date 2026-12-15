@@ -19,7 +19,8 @@ checksums, see [`docs/benchmarks.md`](benchmarks.md).
 | --- | --- | --- | --- | ---: | ---: | --- |
 | Swift-Qwen4-35B-A3B | `GSQ-RCO-IQ3_S` | `qwen4` | `apc` (RX 7900 XTX 24 GiB, HIP) | **116.3 tok/s** | **2,538** (6.2K) / **3,075** (16K) | [Swift Qwen4 on `apc`](benchmarks.md#swift-qwen4-35b-a3b-gsq-rco-iq3_s-on-apc-strata-v0229-hip) |
 | Swift-Qwen4-35B-A3B | `GSQ-RCO-IQ3_S` | `qwen4` | `armatus` (Quadro P5000 16 GiB, CUDA) | **54.1–55.0 tok/s** | 343 (4.5K) | [Qwen4 on `armatus`](benchmarks.md#qwen4-35b-a3b-on-armatus-quadro-p5000-16-gib-cuda-128) |
-| Qwen4-35B-A3B | `UD-IQ4_XS` | `qwen4` | `apc` (RX 7900 XTX 24 GiB, HIP) | **95.1–102.2 tok/s** | 1,528–1,607 (4.5K) | [Qwen4 on `apc`](benchmarks.md#qwen4-35b-a3b-on-apc-rx-7900-xtx-24-gib-hip) |
+| Qwen4-35B-A3B | `UD-IQ4_XS` | `qwen4` | `apc` (RX 7900 XTX 24 GiB, HIP) | **109.0 tok/s** | **2,187** (5.4K) | [Qwen4 on `apc`](benchmarks.md#qwen4-35b-a3b-on-apc-rx-7900-xtx-24-gib-hip) |
+| Qwen4-35B-A3B | `UD-IQ4_XS` | `qwen4` | `armatus` (Quadro P5000 16 GiB, CUDA) | **46.2 tok/s** | 324 (5.4K) | [Qwen4 on `armatus`](benchmarks.md#qwen4-35b-a3b-on-armatus-quadro-p5000-16-gib-cuda-128) |
 | Qwen4-35B-A3B | `UD-Q6_K_XL` | `qwen4` | `armatus` (Quadro P5000 16 GiB, CUDA) | **32.3–38.2 tok/s** | 405–411 (4.5K) | [Qwen4 on `armatus`](benchmarks.md#qwen4-35b-a3b-on-armatus-quadro-p5000-16-gib-cuda-128) |
 | Inkling-2-Mini | `UD-Q4_K_M` / `UD-Q4_K_XL` | `inkling2mini` (`maya-ik2`) | `apc` (RX 7900 XTX 24 GiB, HIP) | **101.1–105.6 tok/s** | **2,445** (`fp8`) / **4,179** (`fp16`) | [Inkling-2-Mini on `apc`](benchmarks.md#inkling-2-mini-on-apc-rx-7900-xtx-24-gib-hip) |
 | Swift-1.5 Qwen3.8-Flash-Next | `GSQ-RCO-IQ3_S` | `qwen38` (`strata-flash`) | `apc` (RX 7900 XTX 24 GiB, HIP) | **53.3–54.7 tok/s** | **822** (6.2K) | [Qwen3.8 on `apc`](benchmarks.md#swift-15-qwen38-flash-next-on-apc-rx-7900-xtx-24-gib-hip) |
@@ -37,7 +38,7 @@ drops to 80.7%.
 | Variant | Repository | Tested Quants / Files | Companion Inputs | Notes |
 | --- | --- | --- | --- | --- |
 | **Swift GSQ-RCO** *(fine-tune)* | [ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF](https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF) | `Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_S-00001-of-00002.gguf`, `mmproj-Qwen4-35B-A3B-BF16.gguf` | PLE table (`INFERENIX_PLE_MODEL_QWEN4`): `ngram/Qwen4-35B-A3B-ngram-BF16.gguf` (or `-Q8_0.gguf`) from [ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF) | Shard 1 embeds `blk.40` `Q4_K` MTP: set `INFERENIX_MTP_SOURCE_QWEN4="$INFERENIX_MODEL_QWEN4"` and `INFERENIX_USE_MTP_QWEN4=1`. Best on `apc`: `SPEC=3`, `SPEC_MIN_P=0.5`, `SPEC_COST=1`, `PREFILL=8192`. |
-| **Unsloth UD** *(base)* | [unsloth/Qwen4-35B-A3B-GGUF](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF) | `UD-IQ4_XS` (2 shards), `UD-Q6_K_XL` (2 shards), `mmproj-BF16.gguf` | Optional MTP sidecar: `MTP/mtp-Qwen4-35B-A3B-Q8_0.gguf` (same repo) | Keep both shards together for automatic PLE discovery. MTP speeds up `UD-IQ4_XS` on 24 GiB (`apc`), but regresses `UD-Q6_K_XL` on 16–24 GiB due to expert eviction. |
+| **Unsloth UD** *(base)* | [unsloth/Qwen4-35B-A3B-GGUF](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF) | `UD-IQ4_XS` (2 shards), `UD-Q6_K_XL` (2 shards), `mmproj-BF16.gguf` | Optional MTP sidecar: `MTP/mtp-Qwen4-35B-A3B-Q8_0.gguf` (same repo) | Keep both shards together for automatic PLE discovery. Pack the `Q8_0` sidecar with `INFERENIX_MTP_EXPERTS_QWEN4=iq4_nl` (`497 MiB` + `draft_vocab.bin`) to boost `UD-IQ4_XS` on both 24 GiB `apc` (**109.0 tok/s**) and 16 GiB `armatus` (**46.2 tok/s**); leave MTP off on `UD-Q6_K_XL`. |
 
 ### Inkling-2-Mini (`inkling2mini` / `inkling2mini-strata`)
 
