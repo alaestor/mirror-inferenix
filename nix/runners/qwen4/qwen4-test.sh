@@ -531,4 +531,23 @@ if INFERENIX_DFLASH2_SOURCE_QWEN4=$tmp/models/dflash2-bad run_prepare "$tmp/prep
   exit 1
 fi
 
+# RAM cap disable (0/none/off) omits --resident-budget-gib; RAM headroom forwards STRATA_RESIDENT_HEADROOM_GIB.
+cp "$tmp/base.env" "$tmp/ram-headroom.env"
+cat >> "$tmp/ram-headroom.env" <<'EOF'
+INFERENIX_RAM_CAP_GIB_QWEN4=none
+INFERENIX_RAM_HEADROOM_GIB_QWEN4=0
+EOF
+run_serve "$tmp/ram-headroom.env" >/dev/null
+jq -e '.args | index("--resident-budget-gib") == null' "$cfg" >/dev/null
+jq -e '.env.STRATA_RESIDENT_HEADROOM_GIB == "0"' "$cfg" >/dev/null
+
+cp "$tmp/base.env" "$tmp/ram-headroom-off.env"
+cat >> "$tmp/ram-headroom-off.env" <<'EOF'
+INFERENIX_RAM_CAP_GIB_QWEN4=56
+INFERENIX_RAM_HEADROOM_GIB_QWEN4=off
+EOF
+run_serve "$tmp/ram-headroom-off.env" >/dev/null
+jq -e '.args | index("--resident-budget-gib") != null and .[index("--resident-budget-gib") + 1] == "56"' "$cfg" >/dev/null
+jq -e '.env.STRATA_RESIDENT_HEADROOM_GIB == "0"' "$cfg" >/dev/null
+
 echo 'qwen4-test: all checks passed'

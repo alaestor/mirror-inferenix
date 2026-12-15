@@ -199,7 +199,7 @@ if [[ $target_model == qwen4 ]]; then
   qwen4_run() {
     export_gpu_env
     strata_service_run_local strata-qwen4.service \
-      -p "MemoryMax=${STRATA_QWEN4_MEMORY_MAX:-48G}" -p MemorySwapMax=0 \
+      -p "MemoryMax=$(inferenix_memory_max_value "${STRATA_QWEN4_MEMORY_MAX:-}")" -p MemorySwapMax=0 \
       env "PYTHONPATH=$strata_v2_src/terminal${PYTHONPATH:+:$PYTHONPATH}" "$@"
   }
   qwen4_serve() {
@@ -239,7 +239,7 @@ qwen38_preflight() {
 qwen38_run() {
   export_gpu_env
   strata_service_run_local strata-qwen38.service \
-    -p "MemoryMax=${STRATA_QWEN38_MEMORY_MAX:-48G}" -p MemorySwapMax=0 \
+    -p "MemoryMax=$(inferenix_memory_max_value "${STRATA_QWEN38_MEMORY_MAX:-}")" -p MemorySwapMax=0 \
     "$BASH" "$runners/qwen38/memory-preflight.sh" \
     env "PYTHONPATH=$strata_v2_src/terminal${PYTHONPATH:+:$PYTHONPATH}" "$@"
 }

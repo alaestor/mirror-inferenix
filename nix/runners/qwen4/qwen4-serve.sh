@@ -232,7 +232,10 @@ engine_args=(
 )
 
 if [[ -n ${STRATA_RAM_CAP_GIB:-} ]]; then
-  engine_args+=(--resident-budget-gib "$STRATA_RAM_CAP_GIB")
+  case ${STRATA_RAM_CAP_GIB,,} in
+    0|none|off) ;;
+    *) engine_args+=(--resident-budget-gib "$STRATA_RAM_CAP_GIB") ;;
+  esac
 fi
 if [[ -n ${STRATA_THREADS:-} ]]; then
   engine_args+=(--pool-workers "$STRATA_THREADS")
@@ -337,14 +340,17 @@ if [[ ${qwen4_backend:-} == hip ]]; then
     fi
   fi
 fi
+ram_headroom=$(inferenix_ram_headroom_value "${STRATA_QWEN4_RAM_HEADROOM_GIB:-}")
 env_json=$(jq -cn \
   --argjson spec_cost "$spec_cost" \
   --argjson rdna23 "$rdna23" \
   --argjson rdna23_exact "$rdna23_exact" \
+  --arg ram_headroom "$ram_headroom" \
   '{ STRATA_NO_ARENA_THP: "1" }
    + (if $spec_cost == 1 then { STRATA_SPEC_COST: "1" } else {} end)
    + (if $rdna23 == 1 then { STRATA_RDNA23: "1" } else {} end)
-   + (if $rdna23_exact == 1 then { STRATA_RDNA23_EXACT: "1" } else {} end)')
+   + (if $rdna23_exact == 1 then { STRATA_RDNA23_EXACT: "1" } else {} end)
+   + (if $ram_headroom != "" then { STRATA_RESIDENT_HEADROOM_GIB: $ram_headroom } else {} end)')
 
 runtime_dir=${RUNTIME_DIRECTORY:-${XDG_RUNTIME_DIR:-/tmp}}
 mkdir -p -- "$runtime_dir"

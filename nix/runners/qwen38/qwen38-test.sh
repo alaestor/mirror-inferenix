@@ -295,3 +295,9 @@ printf '{"source_shards":[{"name":"some other model.gguf","size":1}]}' > 'prepar
 run_serve 'model shard.gguf' 'prepared data' > stdout 2> stderr
 grep -F 'Pack was prepared for some other model.gguf' stderr
 grep -Fx '/fake/python' stdout
+
+# RAM cap disable (0/none/off) omits --resident-budget-gib; RAM headroom forwards STRATA_RESIDENT_HEADROOM_GIB.
+INFERENIX_RAM_CAP_GIB_QWEN38=0 INFERENIX_RAM_HEADROOM_GIB_QWEN38=none \
+  run_serve 'model shard.gguf' 'prepared data' > stdout 2> stderr
+jq -e '.args | index("--resident-budget-gib") == null' "$cfg" >/dev/null
+jq -e '.env.STRATA_RESIDENT_HEADROOM_GIB == "0"' "$cfg" >/dev/null

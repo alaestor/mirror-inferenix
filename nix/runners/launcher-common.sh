@@ -53,6 +53,26 @@ inferenix_source_env() {
   fi
 }
 
+# Normalize systemd MemoryMax values; default 48G, none/off/infinity -> infinity.
+inferenix_memory_max_value() {
+  local raw=${1:-}
+  case ${raw,,} in
+    '') printf '%s' '48G' ;;
+    none|off|infinity) printf '%s' 'infinity' ;;
+    *) printf '%s' "$raw" ;;
+  esac
+}
+
+# Normalize STRATA_RESIDENT_HEADROOM_GIB values; empty stays unset, none/off -> 0.
+inferenix_ram_headroom_value() {
+  local raw=${1:-}
+  case ${raw,,} in
+    '') printf '%s' '' ;;
+    none|off) printf '%s' '0' ;;
+    *) printf '%s' "$raw" ;;
+  esac
+}
+
 # The family override wins over the shared key, including an explicit empty
 # value. Clear the internal value when neither key is set.
 inferenix_apply() {
@@ -107,6 +127,7 @@ load_qwen38_env() {
   inferenix_apply_images QWEN38
   inferenix_apply QWEN38 PREPARED_DIR
   inferenix_apply QWEN38 RAM_CAP_GIB
+  inferenix_apply QWEN38 RAM_HEADROOM_GIB STRATA_QWEN38_RAM_HEADROOM_GIB
   inferenix_apply QWEN38 MTP_SOURCE STRATA_QWEN38_MTP_SOURCE
   inferenix_apply QWEN38 USE_MTP STRATA_QWEN38_USE_MTP
   inferenix_apply QWEN38 MEMORY_MAX STRATA_QWEN38_MEMORY_MAX
@@ -136,6 +157,7 @@ load_qwen4_env() {
   inferenix_apply QWEN4 PLE_MODEL STRATA_QWEN4_PLE_MODEL
   inferenix_apply QWEN4 PREPARED_DIR
   inferenix_apply QWEN4 RAM_CAP_GIB
+  inferenix_apply QWEN4 RAM_HEADROOM_GIB STRATA_QWEN4_RAM_HEADROOM_GIB
   inferenix_apply QWEN4 MTP_SOURCE STRATA_QWEN4_MTP_SOURCE
   inferenix_apply QWEN4 MTP_EXPERTS STRATA_QWEN4_MTP_EXPERTS
   inferenix_apply QWEN4 USE_MTP STRATA_QWEN4_USE_MTP
@@ -195,7 +217,10 @@ strata_configure_args() {
   fi
   strata_engine_args=(--max-context "${STRATA_CTX:-32768}" --kv "$kv")
   if [[ $kind == flash && -n ${STRATA_RAM_CAP_GIB:-} ]]; then
-    strata_engine_args+=(--resident-budget-gib "$STRATA_RAM_CAP_GIB")
+    case ${STRATA_RAM_CAP_GIB,,} in
+      0|none|off) ;;
+      *) strata_engine_args+=(--resident-budget-gib "$STRATA_RAM_CAP_GIB") ;;
+    esac
   fi
   if [[ -n ${STRATA_MMPROJ:-} ]]; then
     strata_server_args+=(--mmproj "$STRATA_MMPROJ" --image-max-tokens "${STRATA_VISION_TOKENS:-1024}")

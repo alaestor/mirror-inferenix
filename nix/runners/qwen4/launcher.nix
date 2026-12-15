@@ -78,7 +78,7 @@ let
                 source ${serviceCommon}
                 export STRATA_SERVICE_ROOT="''${STRATA_SERVICE_ROOT:-''${0%/bin/*}}"
                 strata_service_run strata-qwen4.service \
-                  -p "MemoryMax=''${STRATA_QWEN4_MEMORY_MAX:-48G}" -p MemorySwapMax=0 \
+                  -p "MemoryMax=$(inferenix_memory_max_value "''${STRATA_QWEN4_MEMORY_MAX:-}")" -p MemorySwapMax=0 \
                   "$@"
               ''
             else

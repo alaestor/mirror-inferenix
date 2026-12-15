@@ -213,7 +213,10 @@ if [[ -n $kv_resident && $kv_resident != 0 ]]; then
   engine_args+=(--kv-resident "$kv_resident")
 fi
 if [[ -n ${STRATA_RAM_CAP_GIB:-} ]]; then
-  engine_args+=(--resident-budget-gib "$STRATA_RAM_CAP_GIB")
+  case ${STRATA_RAM_CAP_GIB,,} in
+    0|none|off) ;;
+    *) engine_args+=(--resident-budget-gib "$STRATA_RAM_CAP_GIB") ;;
+  esac
 fi
 if [[ -n ${STRATA_THREADS:-} ]]; then
   engine_args+=(--pool-workers "$STRATA_THREADS")
@@ -287,9 +290,14 @@ q6_packed=0
 if qwen38_is_truthy "${STRATA_QWEN38_Q6_PACKED:-0}"; then
   q6_packed=1
 fi
-env_json=$(jq -cn --argjson spec_cost "$spec_cost" --argjson q6_packed "$q6_packed" \
+ram_headroom=$(inferenix_ram_headroom_value "${STRATA_QWEN38_RAM_HEADROOM_GIB:-}")
+env_json=$(jq -cn \
+  --argjson spec_cost "$spec_cost" \
+  --argjson q6_packed "$q6_packed" \
+  --arg ram_headroom "$ram_headroom" \
   '{ STRATA_NO_ARENA_THP: "1", STRATA_Q6_PACKED: ($q6_packed | tostring) }
-   + (if $spec_cost == 1 then { STRATA_SPEC_COST: "1" } else {} end)')
+   + (if $spec_cost == 1 then { STRATA_SPEC_COST: "1" } else {} end)
+   + (if $ram_headroom != "" then { STRATA_RESIDENT_HEADROOM_GIB: $ram_headroom } else {} end)')
 
 runtime_dir=${RUNTIME_DIRECTORY:-${XDG_RUNTIME_DIR:-/tmp}}
 mkdir -p -- "$runtime_dir"

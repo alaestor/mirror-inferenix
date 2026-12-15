@@ -184,4 +184,15 @@ CONFIG
     [[ $STRATA_IMAGE_VAE_TILING == 1 ]]
   )
 )
+# Memory cap and headroom normalization helpers.
+[[ $(inferenix_memory_max_value '') == 48G ]]
+[[ $(inferenix_memory_max_value '60G') == 60G ]]
+[[ $(inferenix_memory_max_value 'none') == infinity ]]
+[[ $(inferenix_memory_max_value 'OFF') == infinity ]]
+[[ $(inferenix_memory_max_value 'infinity') == infinity ]]
+[[ $(inferenix_ram_headroom_value '') == '' ]]
+[[ $(inferenix_ram_headroom_value '0') == 0 ]]
+[[ $(inferenix_ram_headroom_value 'none') == 0 ]]
+[[ $(inferenix_ram_headroom_value 'OFF') == 0 ]]
+[[ $(inferenix_ram_headroom_value '1.5') == 1.5 ]]
 echo 'PASS: engine routing, images, sampling, config selection, invalid values/config'

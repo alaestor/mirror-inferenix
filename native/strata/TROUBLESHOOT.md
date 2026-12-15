@@ -34,8 +34,16 @@ ROCm path, library, and `/dev/kfd` notes apply to both `native/strata/` and
   user. Sign in directly rather than through `sudo` or `su`.
 - **Missing cgroup memory files:** Confirm cgroup v2 memory accounting and
   delegation are enabled for user services.
-- **Lower-RAM hosts:** Qwen4 and Qwen3.8 run inside a user service even in the
-  foreground so the memory cap (`48G`) and `MemorySwapMax=0` apply. On hosts
-  with less RAM, lower `INFERENIX_MEMORY_MAX_<FAMILY>` (with suffix, e.g.
-  `32G`) and `INFERENIX_RAM_CAP_GIB_<FAMILY>` (integer GiB, kept below the
+- **Memory cap / `FileExpertSource` clamping:** Qwen4 and Qwen3.8 run inside a
+  user service even in the foreground so the default cgroup cap
+  (`MemoryMax=48G`) and `MemorySwapMax=0` apply. Strata's `FileExpertSource`
+  checks `min(MemAvailable, cgroup memory.max)` and then reserves 4 GiB of
+  safety headroom (`STRATA_RESIDENT_HEADROOM_GIB`), so a 64 GiB+ host still
+  reports ~46.6 GiB available unless `INFERENIX_MEMORY_MAX_<FAMILY>` is raised
+  (e.g. `60G`) or disabled (`infinity`, `none`, or `off`). On headless hosts,
+  you can also lower or disable the 4 GiB headroom with
+  `INFERENIX_RAM_HEADROOM_GIB_<FAMILY>` (e.g. `1` or `0`/`none`), and unset
+  `--resident-budget-gib` with `INFERENIX_RAM_CAP_GIB_<FAMILY>=0` (or `none`).
+  On hosts with less RAM, lower `INFERENIX_MEMORY_MAX_<FAMILY>` (with suffix,
+  e.g. `32G`) and `INFERENIX_RAM_CAP_GIB_<FAMILY>` (integer GiB, kept below the
   service cap) together.
