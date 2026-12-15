@@ -87,16 +87,28 @@ if [[ $want_pack == true ]]; then
 fi
 
 if [[ $want_mtp == true ]]; then
+  mtp_experts=${STRATA_QWEN4_MTP_EXPERTS:-}
+  if [[ -n $mtp_experts ]]; then
+    case $mtp_experts in
+      native|iq4_nl|q4_0|q8_0) ;;
+      *) qwen4_fail "INFERENIX_MTP_EXPERTS_QWEN4 must be one of: native, iq4_nl, q4_0, q8_0. Got: $mtp_experts" ;;
+    esac
+  fi
   if [[ $draft == *.safetensors ]]; then
+    mtp_experts=${mtp_experts:-q8_0}
+    if [[ $mtp_experts == native ]]; then
+      qwen4_fail 'INFERENIX_MTP_EXPERTS_QWEN4=native is only supported for GGUF MTP sources; use q8_0, iq4_nl, or q4_0 for safetensors.'
+    fi
     "$qwen4_python" "$qwen4_tools/qwen4_mtp_rt.py" \
       --safetensors "$draft" \
       --out "$work/mtp" \
-      --experts q8_0
+      --experts "$mtp_experts"
   else
+    mtp_experts=${mtp_experts:-native}
     "$qwen4_python" "$qwen4_tools/qwen4_mtp_rt.py" \
       --gguf "$draft" \
       --out "$work/mtp" \
-      --experts native
+      --experts "$mtp_experts"
   fi
   if [[ -n ${qwen4_data:-} && -f $qwen4_data/draft_vocab.bin ]]; then
     cp -- "$qwen4_data/draft_vocab.bin" "$work/mtp/draft_vocab.bin"

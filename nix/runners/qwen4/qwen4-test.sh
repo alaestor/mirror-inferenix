@@ -417,4 +417,29 @@ run_prepare "$tmp/prep-sf-mtp.log" \
 [[ -s $tmp/prep-sf-mtp/mtp/draft_vocab.bin ]]
 grep -Eq "^qwen4_mtp_rt\\.py --safetensors $tmp/models/mtp-head\\.safetensors --out .+ --experts q8_0$" "$tmp/prep-sf-mtp.log"
 
+# Prepare with explicit INFERENIX_MTP_EXPERTS_QWEN4=iq4_nl re-quantizes GGUF MTP experts
+mkdir -p "$tmp/prep-iq4nl-mtp"
+INFERENIX_MTP_EXPERTS_QWEN4=iq4_nl run_prepare "$tmp/prep-iq4nl-mtp.log" \
+  "$tmp/models/Qwen4-35B-A3B-UD-Q6_K_XL-00001-of-00002.gguf" \
+  "$tmp/prep-iq4nl-mtp" \
+  "$tmp/models/Qwen4-35B-A3B-UD-Q6_K_XL-00001-of-00002.gguf" >/dev/null
+grep -Eq "^qwen4_mtp_rt\\.py --gguf $tmp/models/Qwen4-35B-A3B-UD-Q6_K_XL-00001-of-00002\\.gguf --out .+ --experts iq4_nl$" "$tmp/prep-iq4nl-mtp.log"
+
+# Negative test: invalid INFERENIX_MTP_EXPERTS_QWEN4 or native on safetensors fails
+mkdir -p "$tmp/prep-bad-mtp"
+if INFERENIX_MTP_EXPERTS_QWEN4=bogus run_prepare "$tmp/prep-bad.log" \
+  "$tmp/models/Qwen4-35B-A3B-UD-Q6_K_XL-00001-of-00002.gguf" \
+  "$tmp/prep-bad-mtp" \
+  "$tmp/models/Qwen4-35B-A3B-UD-Q6_K_XL-00001-of-00002.gguf" 2>/dev/null; then
+  echo 'prepare should have rejected bogus INFERENIX_MTP_EXPERTS_QWEN4' >&2
+  exit 1
+fi
+if INFERENIX_MTP_EXPERTS_QWEN4=native run_prepare "$tmp/prep-bad-sf.log" \
+  "$tmp/models/Qwen4-35B-A3B-UD-Q6_K_XL-00001-of-00002.gguf" \
+  "$tmp/prep-bad-mtp" \
+  "$tmp/models/mtp-head.safetensors" 2>/dev/null; then
+  echo 'prepare should have rejected INFERENIX_MTP_EXPERTS_QWEN4=native for safetensors' >&2
+  exit 1
+fi
+
 echo 'qwen4-test: all checks passed'
