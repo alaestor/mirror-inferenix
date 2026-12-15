@@ -4,14 +4,14 @@ include_toc: true
 
 # Benchmarks
 
-Validated local inference measurements on `apc` and `armatus` (recorded 2026-12-04, updated 2026-12-14).
+Validated local inference measurements on `apc` and `armatus` (recorded 2026-12-04, updated 2026-12-15).
 
 ## Validated Defaults
 
 | Host | Model | Backend | Quant & Policy | Decode (`tok/s`) | Prefill (`tok/s`) | VRAM / Free RAM |
 | --- | --- | --- | --- | ---: | ---: | --- |
-| `apc` | Swift-Qwen4-35B-A3B | Strata `q4_lite` `v0.2.29` (HIP) | `GSQ-RCO-IQ3_S`, in-file `Q4_K` MTP (`spec=3`, `min-p=0.5`, `SPEC_COST=1`), `prefill=8192`, `ctx=163840`, `kv=int8`, `vram_reserve=6144`, CPU vision | **116.3** | **2,537.7** (6.2K) / **3,075.3** (16K) | 21.1 / 40 GiB |
-| `apc` | Qwen4-35B-A3B | Strata `q4_lite` `v0.2.29` (HIP) | `UD-IQ4_XS`, `IQ4_NL` MTP (497 MiB, `spec=3`, `min-p=0.5`, `SPEC_COST=1`), `prefill=8192`, `ctx=163840`, `kv=int8`, `vram_reserve=6144`, CPU vision | **109.0** | **2,186.7** (5.4K) | 21.4 / 35 GiB |
+| `apc` | Swift-Qwen4-35B-A3B | Strata `q4_lite` `v0.2.29` (HIP, `RDNA23=1`) | `GSQ-RCO-IQ3_S`, `q4_0-selq4` DFlash2 (213 MiB, `spec=5`, `conf=0.5`, `SPEC_COST=1`), `prefill=8192`, `ctx=163840`, `kv=int8`, `vram_reserve=4096` (all-resident), CPU vision | **212.9** | **2,848.4** (5.4K) | 20.0 / 42 GiB |
+| `apc` | Qwen4-35B-A3B | Strata `q4_lite` `v0.2.29` (HIP, `RDNA23=1`) | `UD-IQ4_XS`, `q4_0-selq4` DFlash2 (213 MiB, `spec=5`, `conf=0.5`, `SPEC_COST=1`), `prefill=8192`, `ctx=163840`, `kv=int8`, `vram_reserve=6144`, CPU vision | **135.7–153.8** | **3,638.6** (5.4K) | 19.4 / 38 GiB |
 | `apc` | Inkling-2-Mini | `maya-ik2` PR #25 (HIP) | `UD-Q4_K_XL`, `kv=fp8`, `ctx=163840`, DSpark off | **101.1** | 2,445.2 (4.5K) | 20.3 / ~52 GiB |
 | `apc` | Swift-1.5 Qwen3.8-Flash-Next | Strata `flash_next` `v0.2.29` (HIP) | `GSQ-RCO-IQ3_S`, `Q2_0` MTP (`spec=4`, `SPEC_COST=1`, `Q6_PACKED=0`), `ctx=163840`, `kv=k8v4` (`20480` resident), `vram_reserve=5120`, `conv_cache=512`, CPU vision | **53.3–54.7** | **821.8** (6.2K) | 21.1 / 7.8 GiB |
 | `armatus` | Swift-Qwen4-35B-A3B | Strata `q4_lite` `v0.2.29` (CUDA `sm_61`) | `GSQ-RCO-IQ3_S`, in-file `Q4_K` MTP (`spec=3`, `min-p=0.5`, `SPEC_COST=1`), `prefill=4096`, `ctx=180224`, `kv=int8`, `vram_reserve=1024`, CPU vision | **54.1–55.0** | 342.8 (4.5K) | 14.8 / 42 GiB |
@@ -79,6 +79,27 @@ Measured on Strata `v0.2.26` `q4_lite` (`--kv int8`, `--ple-io direct`, `--spec 
 - **ROCm `VRAM_RESERVE_MIB`:** `hipMemGetInfo` ignores desktop VRAM (~2.3 GiB), so `--vram-reserve-mib` acts as `desktop_vram + free_headroom`. `6144` leaves ~2.8–3.2 GiB truly free VRAM while holding full decode speed.
 - **KV cache precision (`int8` / `q8_0`):** Keep `--kv int8` on Qwen4 quants. Independent KLD evaluation on `GSQ-RCO-IQ3_S` at 256K context ([ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF#35](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/discussions/35)) shows `q8_0/q8_0` preserves **99.55%** precision vs the BF16 floor (`+0.000159` mean KLD excess), whereas `q4_0/q4_0` degrades sharply (**80.7%**) and `q8_0/q4_0` (`k8v4`) drops to **88.8%**. Because Qwen4 only has 10 full-attention layers (2 KV heads × 256), `int8` KV stays small even at 164K–180K context.
 
+### DFlash2 & `STRATA_RDNA23=1` on `apc` (`UD-IQ4_XS`, `v0.2.29` HIP)
+
+Measured on `UD-IQ4_XS` (`ctx=163840`, `--kv int8`, `--prefill 8192`, `--ple-io direct`, `--vram-reserve-mib 6144`, `--resident-budget-gib 44`, `STRATA_SPEC_COST=1`, CPU `strata-vision`). `STRATA_RDNA23=1` on RX 7900 XTX uses [`0003-rdna23-allow-7900-xtx.patch`](../pkgs/strata/patches/0003-rdna23-allow-7900-xtx.patch) widening the `gfx1100` card guard (`mp == 48 || 96`, `vram <= 26 GiB`, dropping the `"7900 XTX"` exclusion), and is enabled by default on HIP (`INFERENIX_RDNA23_QWEN4=1`). All arms passed `AMBER-7741` needle recall, identified all four RGBY vision quadrants accurately, and generated coherent Rust code.
+
+| Configuration | Decode (Rust ~2K tok, `tok/s`) | 5.4K Prefill (`tok/s`) | RGBY Vision (wall) | Expert Hit | VRAM Used | Draft Pack (disk) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Stock `v0.2.29` + `IQ4_NL` MTP (baseline) | 109.0 | 2,186.7 | 1.39 s | 96.5% | 21.40 GiB | 497 MiB |
+| Stock `v0.2.29` + DFlash2 (`spec=6`, `conf=0.35`) | 112.7 (+3.4%) | 2,223.9 | 1.44 s | 97.0% | 20.15 GiB | 213 MiB |
+| Stock `v0.2.29` + DFlash2 (`spec=5`, `conf=0.5`) | 113.3 (+3.9%) | 2,225.3 | 1.33 s | 96.7% | 20.10 GiB | 213 MiB |
+| Patched `RDNA23=1` (`EXACT=1`) + `IQ4_NL` MTP | 122.9 (+12.8%) | 2,201.1 | 1.46 s | 96.7% | 19.68 GiB | 497 MiB |
+| Patched `RDNA23=1` (`FAST`) + `IQ4_NL` MTP | 124.8 (+14.5%) | 3,612.2 (+65.2%) | 1.10 s | 96.8% | 19.68 GiB | 497 MiB |
+| Patched `RDNA23=1` (`FAST` + `KEEP_PCIE=1`) + `IQ4_NL` MTP | 129.5 (+18.8%) | 3,604.7 (+64.8%) | 1.16 s | 96.8% | 20.24 GiB | 497 MiB |
+| **Patched `RDNA23=1` (`FAST`) + DFlash2 (`spec=5`, `conf=0.5`)** | **135.7** (+24.5%) | **3,638.6** (+66.4%) | **1.02 s** | 96.8% | **19.44 GiB** | **213 MiB** |
+| Patched `RDNA23=1` (`FAST` + `KEEP_PCIE=1`, warm) + DFlash2 | 141.2 (+29.5%) | 3,635.1 (+66.2%) | 0.98 s | 96.9% | 20.00 GiB | 213 MiB |
+| Patched `RDNA23=1` (`FAST` + `ADAPT_OVERLAP=0`) + DFlash2 | 153.8 (+41.1%) | 3,603.5 (+64.8%) | 0.79 s | 96.5% | 19.99 GiB | 213 MiB |
+| Patched `RDNA23=1` (`EXACT=1`) + DFlash2 (`spec=5`, `conf=0.5`) | 148.1 (+35.9%) | 2,227.1 | 1.34 s | 96.8% | 19.41 GiB | 213 MiB |
+
+- **Deterministic greedy A/B (`temperature=0.0`, 1024 tok):** Eliminating `temp=0.2` thinking-vs-code length variance shows all `STRATA_RDNA23=1` + DFlash2 arms tie in the answering phase at **~166 tok/s** (vs **107.4 tok/s** stock MTP): stock MTP `96.0 tok/s` overall (`107.4` answering); `EXACT=1` + DFlash2 `132.4 tok/s` (`165.7` answering, 77.4% accept); `FAST` + DFlash2 `126.7 tok/s` (`166.2` answering, 77.0% accept); `FAST + ADAPT_OVERLAP=0` + DFlash2 `126.2 tok/s` (`165.8` answering, 77.0% accept); `FAST + KEEP_PCIE=1` + DFlash2 `121.5 tok/s` (`120.5` with `ADAPT_OVERLAP=0`, 74.9% accept). Neither `STRATA_RDNA23_KEEP_PCIE=1` (PCIe only served 2–8 experts out of >500k routed at 96.8% VRAM hit rate) nor `STRATA_ADAPT_OVERLAP=0` improves decode over plain `STRATA_RDNA23=1`.
+- **DFlash2 on HIP (`gfx1100`):** Runs natively on stock `v0.2.29` HIP with `STRATA_DFLASH_WMMA` already enabled by default, requiring only `"drafting": "manual"` in the server JSON config so `serve.server` does not strip `--draft dflash2` on non-CUDA backends. Packing `RadixArk/Qwen4-35B-A3B-Dflash2` with `dflash2_pack.py --q4_0 --q4_0-selector` takes **213 MiB** on disk / **409 MiB** VRAM (including the 170.3 MiB reduced draft head), reclaiming ~170 expert cache slots (`7,237` vs `7,067`) over the 497 MiB `IQ4_NL` MTP pack.
+- **Why `STRATA_RDNA23=1` wins on 7900 XTX:** Enables `STRATA_Q4_OPT` on HIP (including the `Q4_K` down fastpath used by `UD-IQ4_XS`, 2048-wide BF16/GDN reads, tile-8 expert kernels, `STRATA_I8_DEFER=1`, `STRATA_GU_NT512=1`, `STRATA_ONE_TOKEN_COMMIT=1`), while safely staying on AVX2 on `apc`'s Zen 3 (`5800X3D`) CPU via `cpu_avx512_ok()`. `FAST` mode additionally enables `STRATA_GDN_CHUNKED=1`, `STRATA_PF_HCDOWN=1`, and `STRATA_GR_FUSED=1` (+65–66% 5.4K prefill), whereas `STRATA_RDNA23_EXACT=1` keeps 2.2K prefill. Note: a cold-page-cache `FAST + KEEP_PCIE=1` run hit 3.87 s of Linux KFD GPU memory-eviction pauses (`107.3 tok/s`), disappearing on warm runs (`141.2 tok/s`).
+
 ### Swift-Qwen4-35B-A3B (`GSQ-RCO-IQ3_S`) on `apc` (Strata `v0.2.29`, HIP)
 
 Measured with `ctx=163840`, `--kv int8`, `--ple-io direct`, `--vram-reserve-mib 6144`, `--resident-budget-gib 44`, BF16 n-gram PLE (`Qwen4-35B-A3B-ngram-BF16.gguf`), in-file `blk.40` `Q4_K` MTP pack (497 MiB + `draft_vocab.bin`), and CPU `strata-vision`. All arms recalled `AMBER-7741` (6,180 tok); the `4096`/`8192` prefill arms also recalled `COBALT-9182` (15,901 tok), and the four `2048` arms identified the RGBY vision quadrants in `0.76–0.94 s`.
@@ -94,6 +115,21 @@ Measured with `ctx=163840`, `--kv int8`, `--ple-io direct`, `--vram-reserve-mib 
 
 - **Why `IQ3_S` + in-file `Q4_K` MTP shines on 24 GiB:** Packing `blk.40` natively in `Q4_K` takes only 497 MiB (vs 2.0 GiB for the `Q8_0` sidecar), keeping **99.8%** of routed experts VRAM-resident alongside `~2.8 GiB` free VRAM headroom. Pairing `--spec 3 --spec-min-p 0.5` with `STRATA_SPEC_COST=1` lifts decode from `102.7 → 111.9–116.3 tok/s`.
 - **Prefill chunk (`--prefill`):** Raising `INFERENIX_PREFILL_QWEN4` from `2048` to `4096` (+64%) and `8192` (**2.0×**) lifts 6.2K prefill from `1,273.9 → 2,537.7 tok/s` and 16K prefill to `3,075.3 tok/s` with no steady-state VRAM penalty. Note upstream cautions `--prefill 8192` can differ slightly in floating-point chunking order on very long prompts.
+
+#### `Swift-Qwen4-35B-A3B` (`GSQ-RCO-IQ3_S`) + DFlash2 & `STRATA_RDNA23=1` on `apc`
+
+Measured on the same standardized Rust / 5.4K `AMBER-7741` / RGBY vision harness (`ctx=163840`, `--kv int8`, `--prefill 8192`, `STRATA_SPEC_COST=1`, CPU vision), reusing the 213 MiB `q4_0-selq4` DFlash2 pack and patched `rdna23_opt.hpp`. All arms passed `AMBER-7741` and RGBY vision.
+
+| Configuration | `VRAM_RESERVE_MIB` | VRAM Slots | Decode (Rust ~2K tok, `tok/s`) | 5.4K Prefill (`tok/s`) | RGBY Vision (wall) | VRAM Used |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Stock `v0.2.29` + `Q4_K` MTP (baseline) | 6144 | 9,948 / 10,240 (99.8% hit) | 129.0 | 2,415.9 | 1.08 s | 20.84 GiB |
+| Stock `v0.2.29` + DFlash2 (`spec=5`, `conf=0.5`) | 6144 | 10,182 / 10,240 (100.0% hit) | 150.2 (+16.4%) | 2,422.2 | 1.04 s | 20.65 GiB |
+| Patched `RDNA23=1` (`FAST`) + `Q4_K` MTP | 6144 | 9,955 / 10,240 (99.8% hit) | 163.6 (+26.8%) | 2,804.1 (+16.1%) | 1.02 s | 20.22 GiB |
+| Patched `RDNA23=1` (`EXACT=1`) + DFlash2 (`spec=5`, `conf=0.5`) | 6144 | 10,182 / 10,240 (100.0% hit) | 168.3 (+30.5%) | 2,433.1 | 1.01 s | 19.96 GiB |
+| Patched `RDNA23=1` (`FAST`) + DFlash2 (`spec=5`, `conf=0.5`) | 6144 | 10,182 / 10,240 (100.0% hit) | 180.3 (+39.8%) | **2,855.2** (+18.2%) | 1.01 s | 19.96 GiB |
+| **Patched `RDNA23=1` (`FAST`) + DFlash2 (all-resident)** | **4096** | **10,240 / 10,240 (100%)** | **212.9** (+65.0%) | **2,848.4** (+17.9%) | **0.93 s** (244 tok/s) | **20.03 GiB** |
+
+- **All-resident cliff (+32.6 tok/s for +70 MiB VRAM):** With DFlash2 (`409 MiB` VRAM), `Swift IQ3_S` at `vram_reserve=6144` falls just **58 experts short** of fitting all `10,240` experts (`10,182 / 10,240`, `12.15 GiB`), keeping the hybrid CPU/VRAM miss-check path active. Lowering `vram_reserve` (to `4096`, or even `~5632`) allocates the final 58 slots (**+70 MiB**, `12.22 GiB` expert cache, `20.03 GiB` total sysfs VRAM with **~4.0 GiB truly free**), unlocking Strata's all-resident GPU-only decode path and jumping decode from `180.3 → 212.9 tok/s` (**+65.0%** over stock MTP; vision decode hits `244.0 tok/s`).
 
 ## Swift-1.5 Qwen3.8-Flash-Next on `apc` (RX 7900 XTX 24 GiB, HIP)
 
@@ -222,6 +258,7 @@ Warm-cache `sd-cli` (`2988060`) runs using the same brass-owl prompt, `8` Turbo 
   - `UD-Q6_K_XL-00002-of-00002.gguf` (21,760,487,616 B): `537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e`
   - `MTP/mtp-Qwen4-35B-A3B-Q8_0.gguf` (2,006,805,984 B): `397b01d27efe1fc0f3f53bafb33f9d4f065cb1c22d7e4b5d042823e03b571f89`
   - `mmproj-BF16.gguf` (902,822,144 B): `db3ccef727493272bd338ca87a3e186caaf5fe442118de1c561f7e07ac15a70e`
+  - **DFlash2** (`RadixArk/Qwen4-35B-A3B-Dflash2` @ `e2d573467f835d61d460885e34eb2b0fdd52f187`, packed `--q4_0 --q4_0-selector`, 213 MiB): `5998c27230a728413d0011a3f9522ea9f856b1ccd8d7f078c4a3335b62ff008b`
 - **Swift-Qwen4-35B-A3B** (`ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF` @ `a8525bde2c99870b6a82ea348268cd88faad8403`, PLE from `ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF` @ `5ad37d0645bfce69cab202c1077fad1243e25bed`):
   - `Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_S-00001-of-00002.gguf` (16,613,949,664 B): `b1e11fac9c155611f1815ef5e7c1e5fc375a7864184326e544e711fa6b310de3`
   - `mmproj-Qwen4-35B-A3B-BF16.gguf` (902,822,048 B): `93d26db1c905ea7fe0635cd85ff7622c477b94dc5d6fbe3f9926a14ad123d69a`
@@ -246,4 +283,5 @@ Warm-cache `sd-cli` (`2988060`) runs using the same brass-owl prompt, `8` Turbo 
 - Deep context fill (64K–180K actual prompt tokens) latency and needle recall, and multi-turn `qwen38` decode past the 20K VRAM-resident KV window.
 - Broad quality comparisons between `Swift IQ3_S`, `UD-IQ4_XS`, and `UD-Q6_K_XL` beyond the Rust, 6K/16K needle, and vision probes.
 - Alternative Qwen4 KV modes (`q4_0`, `k8v4`), `--kv-grow`, `--ple-io ram`, `maya-ik2` on `gfx1201`, Inkling-2-Mini vision, optional lossy `STRATA_ROUTE_PRIOR`, or optional `DFlash2` block drafting on `qwen38`.
+- Long-context (>5.4K) prefill/decode stability under `STRATA_RDNA23=1` (`FAST` or `EXACT`), and Qwen4 DFlash2 on `armatus` (`sm_61`).
 - Qwen-Image-2.1-Turbo `Q8_0` / Unsloth denoiser quants, `n > 1` batching, and `background = "transparent"`.
