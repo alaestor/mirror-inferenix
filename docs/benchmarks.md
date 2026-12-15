@@ -14,8 +14,8 @@ Validated local inference measurements on `apc` and `armatus` (recorded 2026-12-
 | `apc` | Qwen4-35B-A3B | Strata `q4_lite` `v0.2.29` (HIP, `RDNA23=1`) | `UD-IQ4_XS`, `q4_0-selq4` DFlash2 (213 MiB, `spec=5`, `conf=0.5`, `SPEC_COST=1`), `prefill=8192`, `ctx=163840`, `kv=int8`, `vram_reserve=6144`, CPU vision | **135.7–153.8** | **3,638.6** (5.4K) | 19.4 / 38 GiB |
 | `apc` | Inkling-2-Mini | `maya-ik2` PR #25 (HIP) | `UD-Q4_K_XL`, `kv=fp8`, `ctx=163840`, DSpark off | **101.1** | 2,445.2 (4.5K) | 20.3 / ~52 GiB |
 | `apc` | Swift-1.5 Qwen3.8-Flash-Next | Strata `flash_next` `v0.2.29` (HIP) | `GSQ-RCO-IQ3_S`, `Q2_0` MTP (`spec=4`, `SPEC_COST=1`, `Q6_PACKED=0`), `ctx=163840`, `kv=k8v4` (`20480` resident), `vram_reserve=5120`, `conv_cache=512`, CPU vision | **53.3–54.7** | **821.8** (6.2K) | 21.1 / 7.8 GiB |
-| `armatus` | Swift-Qwen4-35B-A3B | Strata `q4_lite` `v0.2.29` (CUDA `sm_61`) | `GSQ-RCO-IQ3_S`, in-file `Q4_K` MTP (`spec=3`, `min-p=0.5`, `SPEC_COST=1`), `prefill=4096`, `ctx=180224`, `kv=int8`, `vram_reserve=1024`, CPU vision | **54.1–55.0** | 342.8 (4.5K) | 14.8 / 42 GiB |
-| `armatus` | Qwen4-35B-A3B | Strata `q4_lite` `v0.2.29` (CUDA `sm_61`) | `UD-IQ4_XS`, `IQ4_NL` MTP (497 MiB, `spec=3`, `min-p=0.5`, `SPEC_COST=1`), `prefill=4096`, `ctx=180224`, `kv=int8`, `vram_reserve=1024`, CPU vision | **46.2** | 324.0 (5.4K) | 14.8 / 38 GiB |
+| `armatus` | Swift-Qwen4-35B-A3B | Strata `q4_lite` `v0.2.29` (CUDA `sm_61`) | `GSQ-RCO-IQ3_S`, `q4_0-selq4` DFlash2 (213 MiB, `spec=4`, `conf=0.5`, `SPEC_COST=1`), `prefill=4096`, `ctx=180224`, `kv=int8`, `vram_reserve=1024`, CPU vision | **49.3–50.7** | 261.2 (5.4K) | 14.7–15.2 / 42 GiB |
+| `armatus` | Qwen4-35B-A3B | Strata `q4_lite` `v0.2.29` (CUDA `sm_61`) | `UD-IQ4_XS`, `q4_0-selq4` DFlash2 (213 MiB, `spec=4`, `conf=0.5`, `SPEC_COST=1`), `prefill=4096`, `ctx=180224`, `kv=int8`, `vram_reserve=1024`, CPU vision | **46.8–48.1** | **326.6** (5.4K) | 14.7–15.2 / 38 GiB |
 | `armatus` | Swift-1.5 Qwen3.8-Flash-Next | Strata `flash_next` `v0.2.29` (CUDA `sm_61`) | `GSQ-RCO-IQ3_S`, `Q2_0` MTP (`spec=4`, `SPEC_COST=1`, `Q6_PACKED=0`, `ADAPT_MID=0`, `DENSE_F32=1`), `ctx=180224`, `kv=k8v4` (`20480` resident), `vram_reserve=1024`, `conv_cache=512`, CPU vision | **20.5–20.8** | 233.1 (6.2K) | 15.1–15.5 / 11.0 GiB |
 
 ## Hosts & Engine Pins
@@ -59,8 +59,25 @@ All arms ran at `ctx = 180224` (`int8`/`q8_0` KV, 1 GiB VRAM reserve). Strata us
 | `llama.cpp` `66f43d51` | `UD-Q6_K_XL` | + MTP (`draft-mtp`) | 16.9–19.1 | 235.8 (18.9 s) | `blk.40` on CPU | 15.2 / 3.7 GiB RSS | 56 °C / 33.7 W |
 
 - **Quant choice:** `Swift GSQ-RCO-IQ3_S` with its in-file 497 MiB `Q4_K` MTP head hits **54.1–55.0 tok/s** decode on 16 GiB Pascal (+42% over `UD-IQ4_XS`, +51% over `UD-Q6_K_XL`), keeps **98.1–98.2%** of experts VRAM-resident, and trims host RAM to `21.1 GiB` (vs `33.6 GiB` for `UD-Q6_K_XL`). The trade-off on `sm_61` is ~16–22% slower 4.5K prefill (`342.8 tok/s` at `--prefill 4096` vs `408.2`/`439.3 tok/s` for `UD-Q6_K_XL`/`UD-IQ4_XS`). Between the two Unsloth quants without MTP, `UD-IQ4_XS` lifts decode and 4K prefill by ~8.5% (`41.5` vs `38.2 tok/s`) and saves ~10–12 GiB RAM.
-- **MTP & `v0.2.29` on Pascal:** On `UD-Q6_K_XL`, the old 2.0 GiB `Q8_0` MTP sidecar pack evicted hot experts on 16 GiB VRAM and regressed decode (`32.3 → 27.3 tok/s`); leave `USE_MTP=0` with `--spec 4` for `UD-Q6_K_XL`. Re-packing Unsloth's `Q8_0` sidecar with `v0.2.29` and `INFERENIX_MTP_EXPERTS_QWEN4=iq4_nl` (`497 MiB` total + `draft_vocab.bin`, dropping the old `1.08 GiB` duplicated `token_embd`/`output` weights) lifts `UD-IQ4_XS` decode by **+19.7%** (`38.6 → 46.2 tok/s`, `94.2%` expert hit, `14.8 GiB` VRAM, RGBY vision in `2.14 s`). On `Swift IQ3_S`, the 497 MiB `Q4_K` MTP pack costs only ~0.1% expert hit rate (`98.3% → 98.2%`) and boosts decode by **+35%** (`40.7 → 55.0 tok/s`, 72–74% draft acceptance). Strata `v0.2.29`'s new NVIDIA fast paths (`Q4LITE_BW_Q4`, DFlash2, SealKV) require `sm_70..sm_120a`, so `sm_61` remains on the stock path while gaining empty-answer fixes and updated 2026-12-07 MTP support.
+- **MTP & `v0.2.29` on Pascal:** On `UD-Q6_K_XL`, the old 2.0 GiB `Q8_0` MTP sidecar pack evicted hot experts on 16 GiB VRAM and regressed decode (`32.3 → 27.3 tok/s`); leave `USE_MTP=0` with `--spec 4` for `UD-Q6_K_XL`. Re-packing Unsloth's `Q8_0` sidecar with `v0.2.29` and `INFERENIX_MTP_EXPERTS_QWEN4=iq4_nl` (`497 MiB` total + `draft_vocab.bin`, dropping the old `1.08 GiB` duplicated `token_embd`/`output` weights) lifts `UD-IQ4_XS` decode by **+19.7%** (`38.6 → 46.2 tok/s`, `94.2%` expert hit, `14.8 GiB` VRAM, RGBY vision in `2.14 s`). On `Swift IQ3_S`, the 497 MiB `Q4_K` MTP pack costs only ~0.1% expert hit rate (`98.3% → 98.2%`) and boosts decode by **+35%** (`40.7 → 55.0 tok/s`, 72–74% draft acceptance). Strata `v0.2.29`'s `Q4LITE_BW_Q4` and SealKV fast paths require `sm_70..sm_120a`, while **DFlash2** runs natively on `sm_61` via non-Tensor-Core CUDA kernels when `"drafting": "manual"` is passed.
 - **vs `llama.cpp`:** Strata's hot-expert VRAM cache + RAM-resident overflow beats `llama.cpp`'s static per-layer CPU split by **1.7–2.0× on decode** and **1.6× on 4K prefill**.
+
+### DFlash2 on `armatus` (`v0.2.29` CUDA `sm_61`)
+
+Measured on `armatus` (`ctx=180224`, `--kv int8`, `--prefill 4096`, `--ple-io direct`, `--vram-reserve-mib 1024`, `STRATA_SPEC_COST=1`, CPU `strata-vision`) using the same `q4_0-selq4` DFlash2 pack (213 MiB disk / 409 MiB VRAM, `5998c272...`). All arms passed `AMBER-7741`, identified all four RGBY vision quadrants accurately, and produced coherent Rust output.
+
+| Quant | Drafter | Sampled Decode (`temp=0.2`, 2K tok) | Greedy Decode (`temp=0.0`, 1024 tok) | 5.4K Prefill (`tok/s`) | RGBY Vision (wall) | Expert Hit (Greedy / Sampled) | VRAM (Greedy / Post-Bench) |
+| --- | --- | ---: | ---: | ---: | ---: | --- | --- |
+| `UD-IQ4_XS` | `IQ4_NL` MTP (`spec=3`, `min-p=0.5`) | 42.4 (1471 tok) | 42.2 (baseline) | 330.2 | 2.05 s | 93.6% / — | 15,164 / 15,162 MiB |
+| `UD-IQ4_XS` | DFlash2 (`spec=3`, `conf=0.5`) | — | 46.6 (+10.4%) | — | — | 94.2% / — | 15,040 MiB |
+| **`UD-IQ4_XS`** | **DFlash2 (`spec=4`, `conf=0.5`)** | **46.8 (+10.4%)** | **48.1 (+14.0%)** | **326.6** | **2.00 s** | **94.6% / 95.0%** | **15,054 / 15,192 MiB** |
+| `UD-IQ4_XS` | DFlash2 (`spec=5`, `conf=0.5`) | 46.3 (+9.2%) | 48.4 (+14.7%) | 324.7 | 2.39 s | 94.6% / 95.2% | 15,074 / 15,210 MiB |
+| `Swift IQ3_S` | `Q4_K` MTP (`spec=3`, `min-p=0.5`) | 46.2 | 47.7 (baseline) | 263.1 | 2.61 s | 97.3% / 98.0% | 15,164 / 15,292 MiB |
+| `Swift IQ3_S` | DFlash2 (`spec=3`, `conf=0.5`) | — | 48.3 (+1.3%) | — | — | 97.6% / — | 15,036 MiB |
+| **`Swift IQ3_S`** | **DFlash2 (`spec=4`, `conf=0.5`)** | **50.7 (+9.7%)** | **49.3 (+3.4%)** | **261.2** | **2.52 s** | **97.7% / 98.2%** | **15,052 / 15,180 MiB** |
+| `Swift IQ3_S` | DFlash2 (`spec=5`, `conf=0.5`) | 46.1 (-0.2%) | 45.1 (-5.5%) | 260.0 | 2.62 s | 97.8% / 98.4% | 15,070 / 15,198 MiB |
+
+- **Pascal sweet spot (`spec=4`):** Without Tensor Cores on `sm_61`, verifying 5 tokens (`spec=5`) barely ties `spec=4` on `UD-IQ4_XS` and regresses on `Swift IQ3_S` (`49.3 → 45.1 tok/s` greedy). At `spec=4`, DFlash2 lifts `UD-IQ4_XS` by **+14.0% greedy / +10.4% sampled** while saving ~110 MiB VRAM and raising expert hit rate by **+1.0%** (`93.6% → 94.6%`), nearly matching `Swift IQ3_S` decode while keeping `UD-IQ4_XS`'s +25% faster prefill (`326.6` vs `261.2 tok/s`) and 4-bit quant quality.
 
 ## Qwen4-35B-A3B on `apc` (RX 7900 XTX 24 GiB, HIP)
 
@@ -283,5 +300,5 @@ Warm-cache `sd-cli` (`2988060`) runs using the same brass-owl prompt, `8` Turbo 
 - Deep context fill (64K–180K actual prompt tokens) latency and needle recall, and multi-turn `qwen38` decode past the 20K VRAM-resident KV window.
 - Broad quality comparisons between `Swift IQ3_S`, `UD-IQ4_XS`, and `UD-Q6_K_XL` beyond the Rust, 6K/16K needle, and vision probes.
 - Alternative Qwen4 KV modes (`q4_0`, `k8v4`), `--kv-grow`, `--ple-io ram`, `maya-ik2` on `gfx1201`, Inkling-2-Mini vision, optional lossy `STRATA_ROUTE_PRIOR`, or optional `DFlash2` block drafting on `qwen38`.
-- Long-context (>5.4K) prefill/decode stability under `STRATA_RDNA23=1` (`FAST` or `EXACT`), and Qwen4 DFlash2 on `armatus` (`sm_61`).
+- Long-context (>5.4K) prefill/decode stability under `STRATA_RDNA23=1` (`FAST` or `EXACT`) on `apc` and under DFlash2 on `armatus`, plus `INFERENIX_IMAGE_GPU_POLICY_QWEN4=shrink` handoff and non-`0.5` `draft_conf` values with DFlash2 on `armatus` (`sm_61`).
 - Qwen-Image-2.1-Turbo `Q8_0` / Unsloth denoiser quants, `n > 1` batching, and `background = "transparent"`.
