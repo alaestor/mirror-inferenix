@@ -5,8 +5,7 @@ include_toc: true
 # Native Strata usage
 
 Advanced options, overrides, and model reference for `native/strata/`. For
-step-by-step setup, see [native/strata/README.md](README.md) (or
-[`native/maya/`](../maya/README.md) for the default Maya Inkling backend).
+step-by-step setup, see [native/strata/README.md](README.md).
 
 ## Dependencies
 
@@ -24,7 +23,7 @@ packages or download model weights.
 
 ## Build options & workspace
 
-- **Targets:** Pass `qwen4`, `qwen38`, `images`, `inkling2mini`, or `all` to
+- **Targets:** Pass `qwen4`, `qwen38`, `images`, or `all` to
   `fetch-sources.sh` and `build.sh`.
 - **GPU override:** Auto-detected by default (`gfx1100`, `gfx1201`); override
   with `--gpu TARGET` or `INFERENIX_GPU` (see [GPU targets](../README.md#gpu-targets)).
@@ -101,29 +100,6 @@ set `false` or `--no-image-mmap` to disable).
 and keep `wan_vae` decode under 500 MiB VRAM (needed for 1024×1024 on 16 GiB
 CUDA).
 
-## Inkling 2 Mini
-
-No pack preparation, Python packages beyond Python 3.11+, or systemd user service is needed.
-
-| Setting | Default | Notes |
-| --- | --- | --- |
-| `inkling2mini.model` | *(required)* | Single local GGUF (or `--model PATH`) |
-| `inkling2mini.ctx` | `4096` | Context window in tokens |
-| `inkling2mini.kv` | `auto` | `auto`, `fp8`, or `fp16` on HIP (`q4_0` unsupported) |
-| `inkling2mini.vram_reserve_mib` | `4096` | Reserved VRAM headroom in MiB |
-| `inkling2mini.draft` | *(unset)* | Optional native Strata drafter |
-| `shared.temperature`, `shared.top_p`, `shared.top_k` | *(model-card)* | Shared or `[inkling2mini]` sampling overrides |
-
-Pass extra engine flags after `--`:
-
-```bash
-./native/strata/run.sh inkling2mini --model /path/to/inkling-2-mini.gguf -- --kv fp8
-# Compare without drafter:
-./native/strata/run.sh inkling2mini -- --draft off
-```
-
-Vision (`mmproj`) is not supported here—use [`native/maya/`](../maya/README.md)
-for CPU vision and `163840` default context.
 
 ## Readiness & switching models
 

@@ -4,7 +4,7 @@ include_toc: true
 
 # Benchmarks
 
-Validated local inference measurements on `apc` and `armatus` (recorded 2026-12-04, updated 2026-12-15).
+Validated local inference measurements on `apc` and `armatus` (recorded 2026-12-04, updated 2026-12-15). Historical Inkling results are in [defunct benchmarks](benchmarks-defunct.md).
 
 ## Validated Defaults
 
@@ -12,7 +12,6 @@ Validated local inference measurements on `apc` and `armatus` (recorded 2026-12-
 | --- | --- | --- | --- | ---: | ---: | --- |
 | `apc` | Swift-Qwen4-35B-A3B | Strata `q4_lite` `v0.2.29` (HIP, `RDNA23=1`) | `GSQ-RCO-IQ3_S`, `q4_0-selq4` DFlash2 (213 MiB, `spec=5`, `conf=0.5`, `SPEC_COST=1`), `prefill=8192`, `ctx=163840`, `kv=int8`, `vram_reserve=4096` (all-resident), CPU vision | **212.9** | **2,848.4** (5.4K) | 20.0 / 42 GiB |
 | `apc` | Qwen4-35B-A3B | Strata `q4_lite` `v0.2.29` (HIP, `RDNA23=1`) | `UD-IQ4_XS`, `q4_0-selq4` DFlash2 (213 MiB, `spec=5`, `conf=0.5`, `SPEC_COST=1`), `prefill=8192`, `ctx=163840`, `kv=int8`, `vram_reserve=6144`, CPU vision | **135.7–153.8** | **3,638.6** (5.4K) | 19.4 / 38 GiB |
-| `apc` | Inkling-2-Mini | `maya-ik2` PR #25 (HIP) | `UD-Q4_K_XL`, `kv=fp8`, `ctx=163840`, DSpark off | **101.1** | 2,445.2 (4.5K) | 20.3 / ~52 GiB |
 | `apc` | Swift-1.5 Qwen3.8-Flash-Next | Strata `flash_next` `v0.2.29` (HIP) | `GSQ-RCO-IQ3_S`, `Q2_0` MTP (`spec=4`, `SPEC_COST=1`, `Q6_PACKED=0`), `ctx=163840`, `kv=k8v4` (`20480` resident), `vram_reserve=5120`, `conv_cache=512`, CPU vision | **53.3–54.7** | **821.8** (6.2K) | 21.1 / 7.8 GiB |
 | `armatus` | Swift-Qwen4-35B-A3B | Strata `q4_lite` `v0.2.29` (CUDA `sm_61`) | `GSQ-RCO-IQ3_S`, `q4_0-selq4` DFlash2 (213 MiB, `spec=4`, `conf=0.5`, `SPEC_COST=1`), `prefill=4096`, `ctx=180224`, `kv=int8`, `vram_reserve=1024`, CPU vision | **49.3–50.7** | 261.2 (5.4K) | 14.7–15.2 / 42 GiB |
 | `armatus` | Qwen4-35B-A3B | Strata `q4_lite` `v0.2.29` (CUDA `sm_61`) | `UD-IQ4_XS`, `q4_0-selq4` DFlash2 (213 MiB, `spec=4`, `conf=0.5`, `SPEC_COST=1`), `prefill=4096`, `ctx=180224`, `kv=int8`, `vram_reserve=1024`, CPU vision | **46.8–48.1** | **326.6** (5.4K) | 14.7–15.2 / 38 GiB |
@@ -26,15 +25,12 @@ Validated local inference measurements on `apc` and `armatus` (recorded 2026-12-
 | `armatus` | Core i7-7820HQ (4C/8T), 62 GiB (0 swap) | Quadro P5000 16 GiB (`sm_61`, ~10 MiB idle VRAM), PCIe 3.0 x16 | Linux 6.18.66, NVIDIA 580.196.07, CUDA 12.8 |
 
 - **Strata `q4_lite` / `flash_next` + `strata-vision`:** `Niko1221/Strata` pinned at `v0.2.29` (`3f72fa28`, [pkgs/strata/q4lite-source.json](../pkgs/strata/q4lite-source.json); prior `apc` Qwen4 runs measured on `v0.2.26` `119f81f2`). Built with `STRATA_Q6K_EXPERTS=ON` (and `STRATA_EXPERIMENTAL_SM60=ON` on `armatus`); `strata-vision` is CPU-only.
-- **Niko Strata `0.1.67` (`strata-inkling`):** `Niko1221/Strata` @ `d46f5f26` ([pkgs/strata/source.json](../pkgs/strata/source.json)), served via UnbiasedStrata's HTTP frontend.
-- **`maya-ik2` PR #25:** `alesha-pro/maya-inkling-mini` PR #25 @ `4c55368e` + `llama.cpp` @ `3cf03257` ([pkgs/maya/sources.json](../pkgs/maya/sources.json)), HIP `gfx1100`, `STRATA_HIP_IK2_SPIKE=ON`, `STRATA_PREFILL_MMQ=ON`, with `inkling2_loop` loader backport.
 - **UnbiasedStrata `0.1.45-poly.1`:** `robertkarl/UnbiasedStrata` @ `9f751922` + `robertkarl/llama.cpp` @ `db1f382b` ([pkgs/strata-unbiased/sources.json](../pkgs/strata-unbiased/sources.json)), `STRATA_DENSE_F32=1` on `sm_61`.
 - **`stable-diffusion.cpp` (`sd-cli`):** `leejet/stable-diffusion.cpp` @ `2988060` + `leejet/ggml` @ `d25b121c` ([pkgs/stable-diffusion-cpp/sources.json](../pkgs/stable-diffusion-cpp/sources.json)), `SD_HIPBLAS=ON` (`gfx1100`) on `apc` and `SD_CUDA=ON` (`sm_61`, CUDA 12.8) on `armatus`.
 - **Upstream `llama.cpp` (comparison only):** `ggml-org/llama.cpp` @ `66f43d51`, CUDA 12.8 `sm_61`.
 
 ## Methodology
 
-- **Decode:** `"Write an efficient producer-consumer example in Rust, with a two-paragraph explainer."`, `temperature = 0.2`. Qwen4 uses `max_tokens = 2000`, `reasoning_effort = "low"`; Qwen3.8 uses `max_tokens = 1500`; Inkling-2-Mini uses `max_tokens = 2000`.
 - **4K Prefill + Needle:** Repeated-prose prompt (~4.4–5.1K tokens) embedding needle `AMBER-7741`, `enable_thinking = false`, `temperature = 0.0`, `max_tokens = 32`.
 - **Vision (Qwen4):** 128×128 RGBY four-quadrant PNG via CPU `strata-vision` (`mmproj-BF16.gguf`, 0 VRAM), expecting `Red, Green, Blue, Yellow`.
 - Rates are engine-reported `timings.predicted_per_second` and `timings.prompt_per_second`.
@@ -201,23 +197,6 @@ Measured on `Swift-Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S` + existing `Q2_0` MTP pack 
 
 The 824 MiB `Q2_0` MTP pack costs few VRAM slots while amortizing heavier PCIe misses (+13% on `IQ3_XXS`, +58% on `IQ3_S`).
 
-## Inkling-2-Mini on `apc` (RX 7900 XTX 24 GiB, HIP)
-
-All arms returned `AMBER-7741` on the 5,094-token needle prompt. All `maya-ik2` arms used `IK2_FUSE_MASK=0xf14f`, `IK2_GRAPH=1`, `IK2_MEMTRIM=0x13` (VMM lazy KV), and `IK2_HBPF=183` (RDNA 3 WMMA prefill) unless noted.
-
-| Engine | Quant | KV / Context | Draft / Notes | Ready (`s`) | VRAM Used / Free | Decode (`tok/s`) | 4K Prefill (`tok/s`) |
-| --- | --- | --- | --- | ---: | --- | ---: | ---: |
-| Strata `0.1.67` | `Swift-Q4_1` | `fp8` / 163,840 | Off | 34.1 | 17.5 / 6.5 GiB | 68.3 | 1,848.9 |
-| Strata `0.1.67` | `UD-Q4_K_M` | `fp8` / 163,840 | Off | 19.0 | 20.2 / 3.8 GiB | 73.3 | 2,167.0 |
-| Strata `0.1.67` | `UD-Q4_K_XL` | `fp8` / 163,840 | Off | 16.6 | 20.3 / 3.7 GiB | 79.0 | 2,162.1 |
-| **`maya-ik2` PR #25** | **`UD-Q4_K_M`** | **`fp8` / 163,840** | Off | **4.0** | **19.4 / 4.6 GiB** | **105.6** (111.6 CLI) | 2,115.4 |
-| `maya-ik2` PR #25 | `UD-Q4_K_M` | `fp8` / 163,840 | `IK2_HBPF=0` | 4.5 | 19.4 / 4.6 GiB | 105.4 | 781.7 |
-| **`maya-ik2` PR #25** | **`UD-Q4_K_XL`** | **`fp8` / 163,840** | Off | **4.5** | **20.3 / 3.7 GiB** | **101.1** | 2,445.2 |
-| `maya-ik2` PR #25 | `UD-Q4_K_XL` | `fp16` / 131,072 | Off | 4.5 | 20.4 / 3.6 GiB | 96.0 | **4,178.8** |
-| `maya-ik2` PR #25 | `UD-Q4_K_XL` | `fp16` / 131,072 | DSpark (`IK2_DSC=7`, `w=5`) | 5.0 | 21.6 / 2.4 GiB | 103.6 | 4,099.8 |
-
-- **`maya-ik2` on `gfx1100`:** Starts 3.7–4.7× faster, decodes 1.28–1.44× faster, and hits 4,179 tok/s 4K prefill (`fp16`) vs Strata `0.1.67`. Explicit flags are required on discrete `gfx1100` (`IK2_GRAPH=1` adds +6.7 tok/s; `IK2_HBPF=183` gives 2.7× `fp8` prefill; leave `IK2_GATE_BF16` off as it regresses decode to 77.7 tok/s).
-- **DSpark & quant limits:** Scalar non-WMMA verify windows (`28–44 ms`) make DSpark break-even on 7900 XTX; leave it off until `gfx11` WMMA verify lands. `maya-ik2` decodes only `NVFP4`/`Q8_0`/`Q5_K`/`Q6_K`/`IQ3_XXS`/`IQ4_XS` experts and Thinking Machines' BF16 `mtp.safetensors`—keep Niko Strata `0.1.67` for Swift GGUFs (`Q4_1`/`Q4_K`/`Q5_0`).
 
 ## Qwen-Image-2.1-Turbo (Strata / `sd-cli`)
 
@@ -284,12 +263,6 @@ Warm-cache `sd-cli` (`2988060`) runs using the same brass-owl prompt, `8` Turbo 
   - `IQ3_XXS` shards: `3bddaa667c750f63baca766df9433e1afd35a139f401c5ca5e7ff560ceff3d23` / `b0b15f782af71eb471909d2f3313b2927c324962f86c084325c247cd411a0160`
   - `IQ3_S` shards: `46cb3996cd1a17fe8bc5ae1f9bb16869480de5a03f17f868d6047a20a46edd3b` / `70ce6fb48a94fe34bd7e9a53a526be68066c64b5a5077cdc82fb31350b66b608`
   - `mmproj-Swift-Qwen3.8-Flash-Next-BF16.gguf`: `cd1140f4abba943ce8d9fa92fed8407e389954d26907efde7b72153c75bd8a60`
-- **Inkling-2-Mini** (`unsloth/Inkling-2-Mini-GGUF` @ `8078d149`, `ukisai/Swift-Inkling-2-Mini-GGUF` @ `9200a6d7`, `thinkingmachines/Inkling-2-Mini` @ `fcd43a42`):
-  - `Inkling-2-Mini-UD-Q4_K_M.gguf`: `78fcedcf93c5d1bfe83e225513b71392bb52259be0eaa5f8899c856a2e5834ae`
-  - `Inkling-2-Mini-UD-Q4_K_XL.gguf`: `e64276656f072e9b2197a61723667cbdb71da66a716ffd966e572c21088f3cd3`
-  - `Swift-Inkling-2-Mini-Q4_1.gguf`: `5c061eb5c95f4f3bd5227b8cf4074f3bfe5f819c116c16c96fb9c107b558582c`
-  - `Swift-Inkling-2-Mini-Q4_K_M.gguf`: `6b426776d230df8dadde11c8f241a1351f31520b43746e34aff8a0a3a2c74e0d`
-  - `mtp.safetensors`: `7c3b651317f01f73bcf4e1dceba66ef8b7e1a1eac6bc171e882e690a4b10a1d2`
 
 </details>
 
@@ -299,6 +272,5 @@ Warm-cache `sd-cli` (`2988060`) runs using the same brass-owl prompt, `8` Turbo 
 - `STRATA_DENSE_F32=0`, `STRATA_Q6_PACKED=1`, and optional lossy `STRATA_ROUTE_TAIL_SKIP=7` for `strata-flash` `v0.2.29` on `armatus`.
 - Deep context fill (64K–180K actual prompt tokens) latency and needle recall, and multi-turn `qwen38` decode past the 20K VRAM-resident KV window.
 - Broad quality comparisons between `Swift IQ3_S`, `UD-IQ4_XS`, and `UD-Q6_K_XL` beyond the Rust, 6K/16K needle, and vision probes.
-- Alternative Qwen4 KV modes (`q4_0`, `k8v4`), `--kv-grow`, `--ple-io ram`, `maya-ik2` on `gfx1201`, Inkling-2-Mini vision, optional lossy `STRATA_ROUTE_PRIOR`, or optional `DFlash2` block drafting on `qwen38`.
 - Long-context (>5.4K) prefill/decode stability under `STRATA_RDNA23=1` (`FAST` or `EXACT`) on `apc` and under DFlash2 on `armatus`, plus `INFERENIX_IMAGE_GPU_POLICY_QWEN4=shrink` handoff and non-`0.5` `draft_conf` values with DFlash2 on `armatus` (`sm_61`).
 - Qwen-Image-2.1-Turbo `Q8_0` / Unsloth denoiser quants, `n > 1` batching, and `background = "transparent"`.

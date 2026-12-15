@@ -11,14 +11,12 @@ share the same pins and ordered patch series.
   (`unbiased-strata`) + packing tools.
 - **CUDA override:** `backend = "cuda"` (e.g. `cudaPackages_12_8`,
   `gpuArch = "61"`, `experimentalSm60 = true` for Pascal).
-- **Frontend-only:** `frontendOnly = true` builds the CPU HTTP frontend used by
-  `inkling2mini-strata`.
+- **Frontend-only:** `frontendOnly = true` builds the CPU HTTP frontend.
 
 ## Patch queue (`patches/`)
 
 1. Fix HIP build/link issues (missing optional sources, blocking sync).
-2. Apply model-card sampling defaults and recognize Inkling `inkling2_loop`
-   GGUFs during vocabulary loading (with sampling override tests).
+2. Apply model-card sampling defaults (with sampling override tests).
 3. Ignore signed-zero differences in the FP16 parity diagnostic.
 
 ## Updating the pin

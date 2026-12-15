@@ -11,7 +11,7 @@ import sys
 
 from . import mkdocs
 from .config import ConfigError, parse_config_args, resolve_family_config
-from .runners import RunnerError, inkling2mini, qwen4, qwen36, qwen38, qwenimage21
+from .runners import RunnerError, qwen4, qwen36, qwen38, qwenimage21
 from .systemd import ServiceError, check_memory_controller, dispatch_service_action
 
 
@@ -36,7 +36,6 @@ def main(argv: list[str] | None = None) -> int:
             "  qwen38 | prepare-qwen38\n"
             "  qwen36\n"
             "  qwenimage21\n"
-            "  inkling2mini-maya | inkling2mini-strata\n"
             "  service-dispatch <unit> <foreground_service:0|1> <target_cmd...> -- [user_args...]\n"
             "  memory-preflight -- <cmd...>\n"
             "  get-gpu <family> [--config PATH]\n"
@@ -170,28 +169,6 @@ def main(argv: list[str] | None = None) -> int:
                 usage_cmd=_rt_env("USAGE_CMD", "inferenix-qwenimage21"),
             )
             return qwenimage21.serve(rest, rt)
-
-        if cmd == "inkling2mini-maya":
-            rt = inkling2mini.MayaRuntime(
-                engine=_rt_env("ENGINE"),
-                vision=_rt_env("VISION"),
-                python=_rt_env("PYTHON", sys.executable),
-                server_py=_rt_env("SERVER_PY"),
-                tokenizer_tool=_rt_env("TOKENIZER_TOOL"),
-                chat_template=_rt_env("CHAT_TEMPLATE"),
-                usage_cmd=_rt_env("USAGE_CMD", "inkling2mini-maya"),
-                has_gpu_flag=_rt_bool("HAS_GPU_FLAG"),
-            )
-            return inkling2mini.serve_maya(rest, rt)
-
-        if cmd == "inkling2mini-strata":
-            rt = inkling2mini.StrataInklingRuntime(
-                frontend=_rt_env("FRONTEND"),
-                engine=_rt_env("ENGINE"),
-                usage_cmd=_rt_env("USAGE_CMD", "inkling2mini-strata"),
-                has_gpu_flag=_rt_bool("HAS_GPU_FLAG"),
-            )
-            return inkling2mini.serve_strata(rest, rt)
 
         print(f"inferenix: unknown subcommand: {cmd}", file=sys.stderr)
         return 2

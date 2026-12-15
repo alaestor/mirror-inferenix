@@ -2,7 +2,7 @@
 
 # Configuration reference
 
-inferenix reads a single TOML configuration file (`config_version = "1.0.0"`).
+inferenix reads a single TOML configuration file (`config_version = "2.0.0"`).
 
 ## File selection & precedence
 
@@ -34,12 +34,12 @@ Base settings inherited by all model families unless overridden in the family se
 | `threads` | integer | *(unset)* | — | CPU worker thread count for server/pool workers. |
 | `model_name` | string | *(unset)* | `--model-name` | Model ID advertised via `/v1/models` (lowercase ASCII slug without spaces or colons). |
 | `allowed_hosts` | list of strings | `[]` | `--allowed-hosts` | Optional HTTP `Host` header allowlist for Strata's HTTP server. |
-| `temperature` | float | *(unset)* | — | Default sampling temperature (Qwen and `inkling2mini-strata`). |
+| `temperature` | float | *(unset)* | — | Default sampling temperature (Qwen). |
 | `top_p` | float | *(unset)* | — | Default nucleus sampling `top_p`. |
 | `top_k` | integer | *(unset)* | — | Default `top_k` sampling cutoff. |
 | `min_p` | float | *(unset)* | — | Default `min_p` sampling threshold. |
-| `presence_penalty` | float | *(unset)* | — | Default presence penalty (`qwen36` and `inkling2mini-strata`). |
-| `repeat_penalty` | float | *(unset)* | — | Default repeat penalty (`qwen36` and `inkling2mini-strata`). |
+| `presence_penalty` | float | *(unset)* | — | Default presence penalty (`qwen36`). |
+| `repeat_penalty` | float | *(unset)* | — | Default repeat penalty (`qwen36`). |
 
 ## Qwen-Image-2.1-Turbo (`[images]`)
 
@@ -146,22 +146,3 @@ Settings for standalone `qwenimage21` (`sd-server`). Inherits `[shared]` and `[i
 | `width` | integer | `1024` | `--width` | Default output image width in pixels. |
 | `height` | integer | `1024` | `--height` | Default output image height in pixels. |
 | `ui` | boolean | `false` | `--ui / --no-ui` | Serve the bundled local web UI (`frontends/qwenimage21/index.html`) at `/`. |
-
-## Inkling 2 Mini (`[inkling2mini]`)
-
-Settings for `inkling2mini` / `inkling2mini-maya` (default) and `inkling2mini-strata`. Inherits `[shared]`.
-
-| Key | Type | Default | CLI | Description |
-| --- | --- | --- | --- | --- |
-| `model` | path | *(unset)* | `--model / -m` | Path to local Inkling 2 Mini GGUF. |
-| `model_name` | string | `"inkling-2-mini"` | `--model-name` | Served API model ID. |
-| `ctx` | integer | *(unset)* | — | Context window in tokens (defaults to `163840` on Maya, `4096` on Strata). |
-| `kv` | string | *(unset)* | — | KV cache format (`auto`, `fp8`, or `fp16`; Maya defaults to `fp8`). |
-| `draft` | path | *(unset)* | — | Optional drafter (`mtp.safetensors` for Maya; native Strata drafter for `inkling2mini-strata`). |
-| `mmproj` | path | *(unset)* | `--mmproj` | Maya only: optional vision projector GGUF for CPU `maya-vision` (0 VRAM). |
-| `vision_threads` | integer | *(unset)* | — | Maya only: CPU thread count for `maya-vision`. |
-| `reasoning_effort` | effort (`auto`/`none`..`max` or `0..0.99`) | *(unset)* | — | Maya only: default reasoning effort (`auto`, `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, or `0.0..0.99`). |
-| `reasoning_effort_max` | effort (`auto`/`none`..`max` or `0..0.99`) | *(unset)* | — | Maya only: reasoning effort ceiling (`none`..`max`, or `0.0..0.99`; `auto` not allowed). |
-| `cache_dir` | path | `"~/.cache/inferenix/inkling2mini-maya"` | — | Maya only: cache directory for extracted tokenizer and generated runtime config. |
-| `api_key` | string | *(unset)* | — | Maya only: optional API bearer token passed via `--api-key`. |
-| `vram_reserve_mib` | integer | `4096` | — | Strata only: VRAM headroom reserved by `--vram-reserve-mib`. |

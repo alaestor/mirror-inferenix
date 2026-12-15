@@ -5,7 +5,7 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
 
 usage() {
   cat <<'HELP'
-Usage: native/strata/run.sh {qwen4|qwen38|inkling2mini|qwenimage21} [--gpu TARGET] [--config PATH] [RUNNER_FLAGS...]
+Usage: native/strata/run.sh {qwen4|qwen38|qwenimage21} [--gpu TARGET] [--config PATH] [RUNNER_FLAGS...]
        native/strata/run.sh {qwen4|qwen38} {start|stop|status|logs} [--gpu TARGET] [RUNNER_FLAGS...]
 
 Run `native/strata/run.sh <model> --help` for model-specific options and examples.
@@ -131,23 +131,6 @@ if [[ $target_model == qwenimage21 ]]; then
   export_gpu_env
   export INFERENIX_RT_SD_SERVER="$sd_server"
   exec "$py" -m inferenix qwenimage21 "$@"
-fi
-
-if [[ $target_model == inkling2mini ]]; then
-  export INFERENIX_RT_USAGE_CMD='native/strata/run.sh inkling2mini'
-  export INFERENIX_RT_HAS_GPU_FLAG=1
-  if has_help_flag "$@"; then
-    exec "$py" -m inferenix inkling2mini-strata "$@"
-  fi
-  resolve_model_gpu inkling2mini "$@"
-  require_target_build inkling2mini "$build"
-  frontend="$build/frontend/unbiased-strata"
-  engine="$build/engine/strata-inkling"
-  native_check_runtime "$frontend" "$engine"
-  export_gpu_env
-  export INFERENIX_RT_FRONTEND="$frontend"
-  export INFERENIX_RT_ENGINE="$engine"
-  exec "$py" -m inferenix inkling2mini-strata "$@"
 fi
 
 # qwen4 or qwen38

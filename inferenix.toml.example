@@ -6,7 +6,7 @@
 # Setting resolution: CLI flags -> [<family>] -> [shared] (or [images]) -> runner defaults.
 # Full reference: docs/config.md | Schema changelog: docs/config-changelog.md
 
-config_version = "1.0.0"
+config_version = "2.0.0"
 
 # --- Shared defaults (`[shared]`) ---
 # Base settings inherited by all model families unless overridden in the family section or on the CLI.
@@ -19,12 +19,12 @@ port = 8080  # TCP port for the HTTP server.
 # threads = 4  # CPU worker thread count for server/pool workers.
 # model_name = "qwen4-35b-a3b-iq4xs"  # Model ID advertised via `/v1/models` (lowercase ASCII slug without spaces or colons).
 # allowed_hosts = ["host1.example.com", "host2.example.com"]  # Optional HTTP `Host` header allowlist for Strata's HTTP server.
-# temperature = 0.8  # Default sampling temperature (Qwen and `inkling2mini-strata`).
+# temperature = 0.8  # Default sampling temperature (Qwen).
 # top_p = 0.95  # Default nucleus sampling `top_p`.
 # top_k = 40  # Default `top_k` sampling cutoff.
 # min_p = 0.05  # Default `min_p` sampling threshold.
-# presence_penalty = 0.0  # Default presence penalty (`qwen36` and `inkling2mini-strata`).
-# repeat_penalty = 1.0  # Default repeat penalty (`qwen36` and `inkling2mini-strata`).
+# presence_penalty = 0.0  # Default presence penalty (`qwen36`).
+# repeat_penalty = 1.0  # Default repeat penalty (`qwen36`).
 
 # --- Qwen-Image-2.1-Turbo (`[images]`) ---
 # Shared image generation settings used by `qwen4`, `qwen38`, and standalone `qwenimage21`. Override per family in `[qwen4.images]`, `[qwen38.images]`, or `[qwenimage21]`.
@@ -123,19 +123,3 @@ port = 8080  # TCP port for the HTTP server.
 # width = 1024  # Default output image width in pixels.
 # height = 1024  # Default output image height in pixels.
 # ui = false  # Serve the bundled local web UI (`frontends/qwenimage21/index.html`) at `/`.
-
-# --- Inkling 2 Mini (`[inkling2mini]`) ---
-# Settings for `inkling2mini` / `inkling2mini-maya` (default) and `inkling2mini-strata`. Inherits `[shared]`.
-[inkling2mini]
-# model = "~/Downloads/Inkling-2-Mini-UD-Q4_K_M.gguf"  # Path to local Inkling 2 Mini GGUF.
-# model_name = "inkling-2-mini"  # Served API model ID.
-# ctx = 163840  # Context window in tokens (defaults to `163840` on Maya, `4096` on Strata).
-# kv = "fp8"  # KV cache format (`auto`, `fp8`, or `fp16`; Maya defaults to `fp8`).
-# draft = "~/Downloads/Inkling-2-Mini-mtp.safetensors"  # Optional drafter (`mtp.safetensors` for Maya; native Strata drafter for `inkling2mini-strata`).
-# mmproj = "~/Downloads/mmproj-Inkling-2-Mini-UD-BF16.gguf"  # Maya only: optional vision projector GGUF for CPU `maya-vision` (0 VRAM).
-# vision_threads = 4  # Maya only: CPU thread count for `maya-vision`.
-# reasoning_effort = 0.3  # Maya only: default reasoning effort (`auto`, `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, or `0.0..0.99`).
-# reasoning_effort_max = 0.3  # Maya only: reasoning effort ceiling (`none`..`max`, or `0.0..0.99`; `auto` not allowed).
-# cache_dir = "~/.cache/inferenix/inkling2mini-maya"  # Maya only: cache directory for extracted tokenizer and generated runtime config.
-# api_key = ""  # Maya only: optional API bearer token passed via `--api-key`.
-# vram_reserve_mib = 4096  # Strata only: VRAM headroom reserved by `--vram-reserve-mib`.

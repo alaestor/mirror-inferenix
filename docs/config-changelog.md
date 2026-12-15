@@ -3,8 +3,13 @@
 Semver history for `inferenix.toml` (`config_version`).
 
 - **Major (`X.0.0`)**: breaking key renames, removals, or type changes; runners reject configs with a mismatched major version.
-- **Minor (`1.X.0`)**: backwards-compatible new keys or sections.
-- **Patch (`1.0.X`)**: default or documentation clarifications without schema changes.
+- **Minor (`X.Y.0`)**: backwards-compatible new keys or sections.
+- **Patch (`X.Y.Z`)**: default or documentation clarifications without schema changes.
+
+## 2.0.0
+
+- Removed the `[inkling2mini]` section and the Inkling launchers. Remove any `[inkling2mini]` table and select a supported family before changing `config_version` to `2.0.0`.
+- Removed the Maya and Niko `strata-inkling` packages and native build targets. Historical measurements and upstream links remain in [defunct benchmarks](benchmarks-defunct.md).
 
 ## 1.0.0
 

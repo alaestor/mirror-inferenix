@@ -63,11 +63,7 @@ if [[ $1 == --fresh && $* != *dependency-check* && $CONFIGURE_FAIL == 1 ]]; then
   exit 8
 fi
 if [[ $1 == --build && $* != *dependency-check* ]]; then
-  if [[ $BUILD_FAIL == 0 && $* == *--target\ strata-inkling* ]]; then
-    mkdir -p "$2"
-    printf '#!%s\necho strata-inkling 0.1.67\n' "$BASH" > "$2/strata-inkling"
-    chmod +x "$2/strata-inkling"
-  elif [[ $BUILD_FAIL == 0 && $* == *--target\ sd-cli* ]]; then
+  if [[ $BUILD_FAIL == 0 && $* == *--target\ sd-cli* ]]; then
     mkdir -p "$2/bin"
     printf '#!%s\necho sd-cli help\n' "$BASH" > "$2/bin/sd-cli"
     printf '#!%s\necho sd-server help\n' "$BASH" > "$2/bin/sd-server"
@@ -142,7 +138,7 @@ commit_fixture() {
 }
 
 mkdir -p "$REMOTES/llama/ggml" "$REMOTES/upstream" \
-  "$REMOTES/strata/engine/src/inkling2" "$REMOTES/strata/terminal/tools/vision" "$REMOTES/strata/terminal/serve" \
+  "$REMOTES/strata/engine" "$REMOTES/strata/terminal/tools/vision" "$REMOTES/strata/terminal/serve" \
   "$REMOTES/sd_ggml" "$REMOTES/sd"
 for remote in llama upstream strata sd sd_ggml; do
   git init --quiet --template= --object-format=sha1 "$REMOTES/$remote"
@@ -158,10 +154,6 @@ printf '# newer\n' > "$REMOTES/upstream/CMakeLists.txt"
 git -C "$REMOTES/upstream" add -- CMakeLists.txt
 commit_fixture upstream 'Newer upstream' >/dev/null
 
-# Two commits on Niko Strata remote: inkling (older) and v2 (newer)
-printf '# inkling\n' > "$REMOTES/strata/engine/src/inkling2/CMakeLists.txt"
-git -C "$REMOTES/strata" add -- engine
-inkling_pin=$(commit_fixture strata 'Pinned Inkling')
 printf '# strata-v2 engine\n' > "$REMOTES/strata/engine/CMakeLists.txt"
 printf '# strata-v2 vision\n' > "$REMOTES/strata/terminal/tools/vision/CMakeLists.txt"
 printf '# server\n' > "$REMOTES/strata/terminal/serve/server.py"
@@ -189,11 +181,8 @@ jq --arg upstream "$upstream_pin" --arg llama "$llama_pin" \
   "$manifest" > "$scratch/strata.json"
 cp "$scratch/strata.json" "$manifest"
 
-jq --arg inkling "$inkling_pin" '.rev = $inkling | .patches = ["fixture.patch"]' \
-  pkgs/strata/source.json > "$scratch/inkling.json"
-mv "$scratch/inkling.json" pkgs/strata/source.json
 
-jq --arg v2 "$strata_v2_pin" '.rev = $v2 | .patches = ["fixture.patch"]' \
+jq --arg v2 "$strata_v2_pin" '.rev = $v2 | .patches = []' \
   pkgs/strata/q4lite-source.json > "$scratch/q4lite.json"
 mv "$scratch/q4lite.json" pkgs/strata/q4lite-source.json
 
@@ -219,13 +208,6 @@ cat > pkgs/strata-unbiased/patches/fixture.patch <<'PATCH'
 -# pinned
 +# patched pin
 PATCH
-cat > pkgs/strata/patches/fixture.patch <<'PATCH'
---- a/engine/src/inkling2/CMakeLists.txt
-+++ b/engine/src/inkling2/CMakeLists.txt
-@@ -1 +1 @@
--# inkling
-+# patched inkling
-PATCH
 
 # A different commit or a mismatched gitlink must fail before publishing sources.
 run 1 env WRONG_FETCH=1 native/strata/fetch-sources.sh qwen4
@@ -242,11 +224,6 @@ says 'ggml gitlink does not match the pin'
 [[ -z $(ls -A native/strata/.work/sources) ]]
 cp "$scratch/sd.json" "$sd_manifest"
 
-jq --arg wrong "$upstream_pin" '.llama.rev = $wrong' "$scratch/strata.json" > "$manifest"
-run 1 native/strata/fetch-sources.sh inkling2mini
-says 'third_party/llama.cpp gitlink does not match the pin'
-[[ -z $(ls -A native/strata/.work/sources) ]]
-cp "$scratch/strata.json" "$manifest"
 
 # shellcheck source=native/strata/common.sh
 source "$fixture/native/strata/common.sh"
@@ -337,16 +314,8 @@ make_kfd_node() {
   fi
 }
 
-# Fetch inkling2mini (UnbiasedStrata + llama.cpp + Niko 0.1.67) and verify patches.
-run 0 native/strata/fetch-sources.sh inkling2mini
-[[ $(cat "$FETCH_CALLS") == $'upstream\nllama\nstrata' ]]
-native_source_paths inkling2mini
-grep -Fxq '# patched pin' "$strata_src/CMakeLists.txt"
-grep -Fxq '# llama' "$strata_src/third_party/llama.cpp/ggml/CMakeLists.txt"
-grep -Fxq '# patched inkling' "$inkling_src/engine/src/inkling2/CMakeLists.txt"
-
-# Without a detected GPU or explicit target, build fails early instead of guessing gfx1100.
-run 1 native/strata/build.sh inkling2mini
+# Without a detected GPU or explicit target, build fails early.
+run 1 native/strata/build.sh qwen4
 says 'Could not detect an AMD GPU. Pass --gpu TARGET'
 [[ ! -s $CALLS ]]
 
@@ -354,32 +323,28 @@ says 'Could not detect an AMD GPU. Pass --gpu TARGET'
 kfd_single="$scratch/kfd-single"
 make_kfd_node "$kfd_single" 0 0 0
 make_kfd_node "$kfd_single" 1 128 120001 17179869184
-run 8 env INFERENIX_KFD_NODES_DIR="$kfd_single" CONFIGURE_FAIL=1 native/strata/build.sh inkling2mini
+run 8 env INFERENIX_KFD_NODES_DIR="$kfd_single" CONFIGURE_FAIL=1 native/strata/build.sh qwen4
 says 'Auto-detected primary AMD GPU: gfx1201'
-says 'Building inkling2mini for gfx1201 with up to 7 parallel jobs'
+says 'Building qwen4 for gfx1201 with up to 7 parallel jobs'
 says 'configure-engine.log'
 
 # Physical core job defaults: single core clamps to 1, offline cores are excluded, lscpu fallback works, and --help shows current default.
 run 0 native/strata/build.sh --help
 says 'default: physical cores - 1, currently 7'
 make_cpu_topology "$scratch/cpu-1c2t" 1 2
-run 8 env INFERENIX_CPU_SYSFS_DIR="$scratch/cpu-1c2t" INFERENIX_KFD_NODES_DIR="$kfd_single" CONFIGURE_FAIL=1 native/strata/build.sh inkling2mini
-says 'Building inkling2mini for gfx1201 with up to 1 parallel jobs'
+run 8 env INFERENIX_CPU_SYSFS_DIR="$scratch/cpu-1c2t" INFERENIX_KFD_NODES_DIR="$kfd_single" CONFIGURE_FAIL=1 native/strata/build.sh qwen4
+says 'Building qwen4 for gfx1201 with up to 1 parallel jobs'
 make_cpu_topology "$scratch/cpu-8c-2off" 8 2 2
-run 8 env INFERENIX_CPU_SYSFS_DIR="$scratch/cpu-8c-2off" INFERENIX_KFD_NODES_DIR="$kfd_single" CONFIGURE_FAIL=1 native/strata/build.sh inkling2mini
-says 'Building inkling2mini for gfx1201 with up to 5 parallel jobs'
+run 8 env INFERENIX_CPU_SYSFS_DIR="$scratch/cpu-8c-2off" INFERENIX_KFD_NODES_DIR="$kfd_single" CONFIGURE_FAIL=1 native/strata/build.sh qwen4
+says 'Building qwen4 for gfx1201 with up to 5 parallel jobs'
 cat > "$scratch/bin/lscpu" <<'MOCK'
 #!/usr/bin/env bash
 printf '# Socket,Core\n0,0\n0,1\n0,2\n0,3\n0,4\n0,5\n0,0\n0,1\n0,2\n0,3\n0,4\n0,5\n'
 MOCK
 chmod +x "$scratch/bin/lscpu"
-run 8 env INFERENIX_CPU_SYSFS_DIR="$scratch/cpu-empty" INFERENIX_KFD_NODES_DIR="$kfd_single" CONFIGURE_FAIL=1 native/strata/build.sh inkling2mini
-says 'Building inkling2mini for gfx1201 with up to 5 parallel jobs'
+run 8 env INFERENIX_CPU_SYSFS_DIR="$scratch/cpu-empty" INFERENIX_KFD_NODES_DIR="$kfd_single" CONFIGURE_FAIL=1 native/strata/build.sh qwen4
+says 'Building qwen4 for gfx1201 with up to 5 parallel jobs'
 rm -f "$scratch/bin/lscpu"
-if grep -Fq -- '-DSTRATA_HIP_CXX=' "$CALLS"; then exit 1; fi
-run 1 env INFERENIX_KFD_NODES_DIR="$kfd_single" INFERENIX_NATIVE_HIPCC="$scratch/missing-compiler" native/strata/build.sh inkling2mini
-says 'Fix the path or unset it for automatic discovery.'
-[[ ! -s $CALLS ]]
 
 # Prefer discrete GPU over integrated GPU in multi-GPU topology (iGPU at ordinal 0, dGPU at ordinal 1).
 kfd_hybrid="$scratch/kfd-hybrid"
@@ -391,11 +356,9 @@ says 'Auto-detected primary AMD GPU: gfx1100'
 says 'Building qwen4 for gfx1100 with up to 2 parallel jobs'
 says 'Building qwen38 for gfx1100 with up to 2 parallel jobs'
 says 'Building images for gfx1100 with up to 2 parallel jobs'
-says 'Building inkling2mini for gfx1100 with up to 2 parallel jobs'
 [[ -e native/strata/.work/build/gfx1100/qwen4/ready ]]
 [[ -e native/strata/.work/build/gfx1100/qwen38/ready ]]
 [[ -e native/strata/.work/build/gfx1100/images/ready ]]
-[[ -e native/strata/.work/build/gfx1100/inkling2mini/ready ]]
 
 # Respect HIP_VISIBLE_DEVICES and report unsupported primary GPUs clearly.
 run 1 env INFERENIX_KFD_NODES_DIR="$kfd_hybrid" HIP_VISIBLE_DEVICES=0 native/strata/build.sh qwen38
@@ -467,31 +430,6 @@ says 'Usage: native/strata/run.sh qwen38'
 says '--image-model PATH'
 says 'SERVER_FLAGS'
 says '-- ENGINE_FLAGS'
-run 0 native/strata/run.sh inkling2mini --help
-says 'Usage: native/strata/run.sh inkling2mini'
-says 'SERVER_FLAGS'
-says '-- ENGINE_FLAGS'
-silent_about 'front-end options'
-run 0 native/strata/run.sh inkling2mini --model nonexistent.gguf --help
-says 'Usage: native/strata/run.sh inkling2mini'
-run 2 native/strata/run.sh inkling2mini --engine options
-says '--engine is managed by this runner'
-printf gguf > 'inkling-test.gguf'
-run 1 env INFERENIX_KFD_NODES_DIR="$kfd_single" native/strata/run.sh inkling2mini --model 'inkling-test.gguf'
-says 'No completed build for inkling2mini (gfx1201). Run native/strata/build.sh inkling2mini (existing builds: gfx1100).'
-# When iGPU is ordinal 0 and primary dGPU is ordinal 1, run.sh auto-selects ROCR_VISIBLE_DEVICES=1.
-run 1 env INFERENIX_KFD_NODES_DIR="$kfd_hybrid" native/strata/run.sh inkling2mini --model 'inkling-test.gguf'
-says 'using primary GPU gfx1100 (device 1; ROCR_VISIBLE_DEVICES=1)'
-# [inkling2mini].gpu in --config overrides auto-detection in run.sh.
-cat > gpu-override.toml <<TOML
-config_version = "1.0.0"
-
-[inkling2mini]
-model = "$PWD/inkling-test.gguf"
-gpu = "gfx1101"
-TOML
-run 1 env INFERENIX_KFD_NODES_DIR="$kfd_single" native/strata/run.sh inkling2mini --config gpu-override.toml
-says 'No completed build for inkling2mini (gfx1101). Run native/strata/build.sh inkling2mini --gpu gfx1101 (existing builds: gfx1100).'
 
 # qwen4 run.sh checks its engine before handing image configuration to Python.
 mkdir -p q4-packs/pack/tokenizer q4-images
@@ -517,7 +455,7 @@ rm -f native/strata/.work/build/gfx1201/images/ready
 run 1 env INFERENIX_KFD_NODES_DIR="$kfd_single" \
   native/strata/run.sh qwen4 'q4-00001-of-00002.gguf' q4-packs \
   --image-model q4-images/qwen-image-2.1-turbo-Q8_0.gguf
-says 'Missing executable:'
+says 'No completed build for qwen4'
 
 # Reusing packs does not require staged packing tools (both qwen38 and qwen4).
 printf gguf > 'test model.gguf'

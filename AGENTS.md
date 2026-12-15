@@ -13,7 +13,7 @@ when launching a runner. Do not add runtime routing.
   them. When updating a pin, review its patch series and companion pins,
   including UnbiasedStrata's llama.cpp gitlink.
 - Name runners for the model family, including version and variant where
-  needed, such as `qwen38` and `inkling2mini`. Put runner
+  needed, such as `qwen38` and `qwenimage21`. Put runner
   wiring under `nix/runners/<family>/`, with a `default.nix` module listed in
   `nix/runners/default.nix`. A runner owns backend selection, tuning,
   preparation and service policy. Use a backend package override when only
@@ -39,12 +39,8 @@ when launching a runner. Do not add runtime routing.
 
 ## Trust boundaries and validation
 
-- Review the upstream code the package actually builds and runs. For
-  Inkling, build only the pinned standalone engines: Maya's `maya-ik2` + CPU
-  `maya-vision` served via Maya's HTTP server (`MAYA_UPDATE_CHECK=0`), or
-  Niko's standalone HIP engine served through UnbiasedStrata. Do not invoke
-  upstream installers, updaters or download-and-execute paths. PolyStrata is
-  not installed separately.
+- Review the upstream code the package actually builds and runs. Do not invoke
+  upstream installers, updaters or download-and-execute paths.
 - Keep Linux Nix sandboxing on, with fallback off. Separate hashed
   acquisition from compilation and serving. Fixed-output fetchers have
   network access; a hash checks bytes, not trustworthiness. Leave model

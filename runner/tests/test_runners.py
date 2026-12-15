@@ -1,4 +1,4 @@
-"""Tests for all model family runners (qwen4, qwen38, qwen36, qwenimage21, inkling2mini)."""
+"""Tests for all model family runners (qwen4, qwen38, qwen36, qwenimage21)."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 from inferenix import CONFIG_VERSION
-from inferenix.runners import RunnerError, inkling2mini, qwen4, qwen36, qwen38, qwenimage21
+from inferenix.runners import RunnerError, qwen4, qwen36, qwen38, qwenimage21
 
 
 def _touch(path: Path, data: str = "ok", executable: bool = False) -> Path:
@@ -170,50 +170,6 @@ ui = true
         self.assertIn("--serve-html-path", cmd)
         self.assertIn(str(ui), cmd)
         self.assertIn("--sigmas", cmd)
-
-    def test_inkling2mini_strata_and_maya(self) -> None:
-        model = _touch(self.tmp / "inkling.gguf", "gguf")
-        front = _touch(self.tmp / "bin/unbiased-strata", "#!/bin/sh\n", executable=True)
-        eng = _touch(self.tmp / "bin/strata-inkling", "#!/bin/sh\n", executable=True)
-        cfg_file = _touch(
-            self.tmp / "ink.toml",
-            f'''config_version = "{CONFIG_VERSION}"
-[inkling2mini]
-model = "{model}"
-kv = "fp8"
-ctx = 8192
-''',
-        )
-        rt_s = inkling2mini.StrataInklingRuntime(frontend=str(front), engine=str(eng))
-        cmd = inkling2mini.build_strata_command(["--config", str(cfg_file)], rt_s)
-        self.assertIn("--kv", cmd)
-        self.assertIn("fp8", cmd)
-        self.assertIn("8192", cmd)
-
-        # Maya rejects GGUF draft
-        bad_draft = _touch(self.tmp / "draft.gguf", "bad")
-        maya_cfg = _touch(
-            self.tmp / "maya.toml",
-            f'''config_version = "{CONFIG_VERSION}"
-[inkling2mini]
-model = "{model}"
-draft = "{bad_draft}"
-''',
-        )
-        srv_py = _touch(self.tmp / "server.py", "")
-        tok_py = _touch(self.tmp / "tok.py", "")
-        tpl = _touch(self.tmp / "tpl.jinja", "")
-        rt_m = inkling2mini.MayaRuntime(
-            engine=str(eng),
-            vision="",
-            python="/fake/python",
-            server_py=str(srv_py),
-            tokenizer_tool=str(tok_py),
-            chat_template=str(tpl),
-        )
-        with self.assertRaises(RunnerError):
-            inkling2mini.build_maya_plan(["--config", str(maya_cfg)], rt_m)
-
 
 if __name__ == "__main__":
     unittest.main()

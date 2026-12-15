@@ -1,20 +1,17 @@
 # Native troubleshooting (ROCm & Strata)
 
-ROCm path, library, and `/dev/kfd` notes apply to both `native/strata/` and
-`native/maya/` (build logs live under `native/<backend>/.work/build/<gpu>/`).
+ROCm path, library, and `/dev/kfd` notes apply to `native/strata/`.
 
 ## Dependency check or build failure
 
 - **"Trying the build anyway" warning:** Let the build continue; the lightweight
   probe does not recognize every ROCm layout.
-- **Inspecting logs:** Check `native/strata/.work/build/<gpu>/<model>/` (or
-  `native/maya/.work/build/<gpu>/maya/`): `dependencies.log` records the
+- **Inspecting logs:** Check `native/strata/.work/build/<gpu>/<model>/`; the
   compiler probe and `configure-*.log` records CMake output.
 - **Custom ROCm path:** Scripts check `ROCM_PATH` (or `/opt/rocm`) automatically.
   For another location, export `ROCM_PATH`.
 - **HIP compiler overrides:** If CMake cannot locate the HIP compiler, set
-  `HIPCXX` to ROCm's `clang++` (`qwen4`, `qwen38`, `images`) or
-  `INFERENIX_NATIVE_HIPCC` to `hipcc` / `clang++` (`inkling2mini`).
+  `HIPCXX` to ROCm's `clang++`.
 
 ## Missing library or inaccessible GPU
 

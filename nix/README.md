@@ -11,7 +11,7 @@ deployment, see [nix/USAGE.md](USAGE.md).
   ordered patches in the recipe; use a package override if only one runner
   needs a build flag or patch.
 - **Runners:** Named for the model family (`qwen4`, `qwen38`, `qwen36`,
-  `inkling2mini`). Each lives under `runners/<family>/`, is imported in
+  `qwenimage21`). Each lives under `runners/<family>/`, is imported in
   [`runners/default.nix`](runners/default.nix), and owns backend selection,
   tuning, pack preparation, and service policy. Shared Python policy lives in
   [`runner/inferenix/`](../runner/inferenix/).
@@ -30,10 +30,7 @@ deployment, see [nix/USAGE.md](USAGE.md).
 - **Pinned sources only:** Build backend binaries directly from reviewed,
   pinned sources. Never invoke upstream installers, updaters, or
   download-and-execute paths, and never add unsigned binary caches:
-  - **Maya:** builds `maya-ik2` + CPU `maya-vision`, served via Maya's Python
-    HTTP server with `MAYA_UPDATE_CHECK=0`.
-  - **Strata:** builds standalone engine targets (`strata-inkling`,
-    `strata-q4lite` + CPU `strata-vision`), not upstream Strata's full app.
+  - **Strata:** builds standalone engine targets (`strata-q4lite` + CPU `strata-vision`), not upstream Strata's full app.
 - **Local model inputs:** Users supply weights, vision projectors, and draft
   tensors via host or Nix-store paths; model acquisition stays outside this
   flake.

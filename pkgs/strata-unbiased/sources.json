@@ -14,7 +14,7 @@
   },
   "patches": [
     "0001-hip-build.patch",
-    "0002-frontend-sampling-and-inkling-vocab.patch",
+    "0002-frontend-sampling-defaults.patch",
     "0003-fp16-parity-diagnostics.patch"
   ]
 }

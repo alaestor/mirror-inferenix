@@ -4,8 +4,6 @@
     let
       strata = pkgs.callPackage ../pkgs/strata-unbiased { };
       frontend = strata.override { frontendOnly = true; };
-      niko = import ../pkgs/strata { inherit pkgs; };
-      maya = pkgs.callPackage ../pkgs/maya { };
       q4lite = pkgs.callPackage ../pkgs/strata/q4lite.nix { };
       flash = pkgs.callPackage ../pkgs/strata/q4lite.nix { geometry = "flash_next"; };
       sdCli = pkgs.callPackage ../pkgs/stable-diffusion-cpp { };
@@ -22,12 +20,8 @@
     in
     {
       packages = {
-        strata = niko;
         strata-unbiased = strata;
         strata-unbiased-frontend = frontend;
-        strata-niko-0-1-67 = niko;
-        maya-ik2 = maya;
-        maya-vision = maya.vision;
         strata-q4lite = q4lite;
         strata-flash = flash;
         strata-vision = q4lite.vision;
@@ -42,9 +36,6 @@
       formatter = pkgs.nixfmt;
       checks = {
         strata-unbiased = strata;
-        strata-niko-0-1-67 = niko;
-        maya-ik2 = maya;
-        maya-vision = maya.vision;
         strata-vision = q4lite.vision;
         frontend = frontend.overrideAttrs (old: {
           pname = "strata-frontend-tests";

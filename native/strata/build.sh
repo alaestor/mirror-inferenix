@@ -9,7 +9,7 @@ usage() {
   local default_jobs
   default_jobs=$(native_default_jobs)
   cat <<HELP
-Usage: native/strata/build.sh {qwen4|qwen38|images|inkling2mini|all} [--gpu TARGET] [--jobs N]
+Usage: native/strata/build.sh {qwen4|qwen38|images|all} [--gpu TARGET] [--jobs N]
   --gpu TARGET  AMD GPU architecture (default: auto-detect primary supported GPU)
   --jobs N      Maximum parallel build jobs (default: physical cores - 1, currently $default_jobs)
 HELP
@@ -49,8 +49,8 @@ while (( $# )); do
 done
 
 case $model in
-  qwen4|qwen38|images|inkling2mini|all) ;;
-  *) native_fail "Unknown target: ${model:-<unset>}. Choose qwen4, qwen38, images, inkling2mini, or all." ;;
+  qwen4|qwen38|images|all) ;;
+  *) native_fail "Unknown target: ${model:-<unset>}. Choose qwen4, qwen38, images, or all." ;;
 esac
 if [[ -z $jobs ]]; then jobs=$(native_default_jobs); fi
 [[ $jobs =~ ^[1-9][0-9]*$ ]] || native_fail 'Use a positive number for --jobs.'
@@ -74,12 +74,6 @@ check_sources() {
       missing_sources=1
     fi
   fi
-  if [[ $model == inkling2mini || $model == all ]]; then
-    if [[ ! -f $strata_src/CMakeLists.txt || ! -f $strata_src/third_party/llama.cpp/ggml/CMakeLists.txt ||
-      ! -f $inkling_src/engine/src/inkling2/CMakeLists.txt ]]; then
-      missing_sources=1
-    fi
-  fi
   if (( missing_sources )); then
     native_fail "Pinned sources are missing. Run native/strata/fetch-sources.sh $model first."
   fi
@@ -90,18 +84,8 @@ native_rocm_cmake_env
 
 build_one() {
   local target_model=$1
-  local hip_flags=() hip_cxx
-  if [[ $target_model == inkling2mini ]]; then
-    if [[ -n ${INFERENIX_NATIVE_HIPCC:-} ]]; then
-      hip_cxx=$(command -v "$INFERENIX_NATIVE_HIPCC") ||
-        native_fail "Cannot find the compiler set by INFERENIX_NATIVE_HIPCC: $INFERENIX_NATIVE_HIPCC. Fix the path or unset it for automatic discovery."
-      if [[ $hip_cxx != /* ]]; then hip_cxx="$PWD/$hip_cxx"; fi
-      hip_flags+=("-DSTRATA_HIP_CXX=$hip_cxx")
-    fi
-    if [[ -n $rocm_root ]]; then
-      hip_flags+=("-DSTRATA_ROCM_PATH=$rocm_root")
-    fi
-  elif [[ -n $rocm_root ]]; then
+  local hip_flags=()
+  if [[ -n $rocm_root ]]; then
     hip_flags+=("-DCMAKE_HIP_COMPILER_ROCM_ROOT=$rocm_root")
   fi
 
@@ -141,7 +125,6 @@ build_one() {
     }
   }
 
-  local frontend_flags=(-DSTRATA_ENABLE_CUDA=OFF -DSTRATA_BUILD_TESTS=OFF -DSTRATA_PORTABLE=ON -DBUILD_SHARED_LIBS=OFF)
   case $target_model in
     qwen4|qwen38)
       local geometry=q4_lite
@@ -168,15 +151,6 @@ build_one() {
       "$build/sd/bin/sd-server" --help >/dev/null
       printf '%s\n' "$sd_src" > "$build/ready"
       ;;
-    inkling2mini)
-      configure engine "$inkling_src/engine/src/inkling2" \
-        -DSTRATA_ENABLE_HIP=ON "-DSTRATA_HIP_ARCHS=$gpu" "${hip_flags[@]}"
-      configure frontend "$strata_src" "${frontend_flags[@]}" -DSTRATA_ENABLE_HIP=OFF
-      cmake --build "$build/engine" --parallel "$jobs" --target strata-inkling
-      "$build/engine/strata-inkling" --version
-      cmake --build "$build/frontend" --parallel "$jobs" --target unbiased-strata
-      printf '%s\n' "$strata_src" > "$build/ready"
-      ;;
   esac
   echo "Built $target_model for $gpu in $build"
   exec 9>&-
@@ -186,7 +160,6 @@ if [[ $model == all ]]; then
   build_one qwen4
   build_one qwen38
   build_one images
-  build_one inkling2mini
 else
   build_one "$model"
 fi

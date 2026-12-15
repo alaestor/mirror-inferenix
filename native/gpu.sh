@@ -11,12 +11,6 @@ native_gpu_supported_list() {
     qwen4|qwen38|images)
       printf '%s\n' 'gfx1100 gfx1201 gfx1101 gfx1200 gfx1010 gfx1011 gfx1012 gfx1102 gfx1103 gfx1030 gfx1031 gfx1032 gfx1034 gfx1150 gfx1151 gfx1152'
       ;;
-    inkling2mini)
-      printf '%s\n' 'gfx1200 gfx1201 gfx1100 gfx1101 gfx1102 gfx1103 gfx1150 gfx1151 gfx1152 gfx1153 gfx1170 gfx1171 gfx1172 gfx1250 gfx1030 gfx1031 gfx1032'
-      ;;
-    maya)
-      printf '%s\n' 'gfx1100 gfx1201 gfx1151 gfx1101 gfx1200 gfx1010 gfx1011 gfx1012 gfx1102 gfx1103 gfx1030 gfx1031 gfx1034 gfx1150 gfx908 gfx906 gfx942 gfx950'
-      ;;
     *)
       native_fail "Unknown GPU support target: $1"
       return
@@ -27,7 +21,6 @@ native_gpu_supported_list() {
 native_gpu_is_supported() {
   local backend=$1 arch=$2 list
   if [[ $backend == all ]]; then
-    native_gpu_is_supported inkling2mini "$arch" &&
       native_gpu_is_supported qwen4 "$arch" &&
       native_gpu_is_supported qwen38 "$arch" &&
       native_gpu_is_supported images "$arch"
@@ -265,13 +258,7 @@ native_resolve_gpu() {
   if ! native_gpu_is_supported "$backend" "$detected_arch"; then
     local reason hint='' alt_idx
     if [[ $backend == all ]]; then
-      if native_gpu_is_supported inkling2mini "$detected_arch"; then
-        reason="supported by inkling2mini but not qwen4/qwen38/images. Build inkling2mini directly, or pass --gpu TARGET"
-      elif native_gpu_is_supported qwen38 "$detected_arch"; then
-        reason="supported by qwen4/qwen38/images but not inkling2mini. Build a specific target directly, or pass --gpu TARGET"
-      else
-        reason="not supported by all targets. Pass --gpu TARGET or set INFERENIX_GPU to override"
-      fi
+      reason="not supported by all targets. Pass --gpu TARGET or set INFERENIX_GPU to override"
     else
       reason="not supported by $backend. Pass --gpu TARGET or set INFERENIX_GPU to override"
     fi

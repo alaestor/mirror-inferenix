@@ -29,30 +29,6 @@ if(STRATA_CHECK_MODEL STREQUAL "qwen4" OR STRATA_CHECK_MODEL STREQUAL "qwen38" O
     endif()
     target_link_libraries(check-hip PRIVATE roc::rocblas)
   endif()
-elseif(STRATA_CHECK_MODEL STREQUAL "inkling2mini")
-  # Like the standalone engine, accept either compiler name and let CMake
-  # search the system and ROCm prefixes if the user did not pick one.
-  if(NOT STRATA_HIP_CXX)
-    find_program(STRATA_HIP_CXX NAMES hipcc clang++ HINTS
-      "$ENV{ROCM_PATH}/bin" "$ENV{ROCM_PATH}/llvm/bin" /opt/rocm/bin /opt/rocm/llvm/bin)
-  endif()
-  if(NOT STRATA_HIP_CXX)
-    message(FATAL_ERROR "Strata dependency: no HIP compiler found. Check ROCM_PATH, PATH or INFERENIX_NATIVE_HIPCC.")
-  endif()
-  # Link with the host C++ compiler, as the standalone engine does.
-  find_library(runtime NAMES amdhip64 amdhip64_7 amdhip64_6
-    HINTS "$ENV{ROCM_PATH}/lib" /opt/rocm/lib)
-  if(NOT runtime)
-    message(FATAL_ERROR "Strata dependency: libamdhip64 not found. Check ROCM_PATH.")
-  endif()
-  add_custom_command(OUTPUT check.o
-    COMMAND "${STRATA_HIP_CXX}" -x hip -std=c++20
-      "--offload-arch=${CMAKE_HIP_ARCHITECTURES}"
-      -c "${CMAKE_CURRENT_SOURCE_DIR}/check.hip" -o check.o
-    DEPENDS check.hip VERBATIM)
-  add_executable(check-hip check.o)
-  set_target_properties(check-hip PROPERTIES LINKER_LANGUAGE CXX)
-  target_link_libraries(check-hip PRIVATE "${runtime}")
 else()
   message(FATAL_ERROR "Unknown native build dependency check: ${STRATA_CHECK_MODEL}")
 endif()

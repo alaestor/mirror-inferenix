@@ -57,7 +57,7 @@ class ConfigTests(unittest.TestCase):
         with self.assertRaises(ConfigError):
             resolve_family_config("qwen4", no_ver)
 
-        bad_major = self._write("major.toml", 'config_version = "2.0.0"\n')
+        bad_major = self._write("major.toml", 'config_version = "1.0.0"\n')
         with self.assertRaises(ConfigError) as error:
             resolve_family_config("qwen4", bad_major)
         self.assertIn("2.0.0", str(error.exception))
@@ -137,21 +137,13 @@ enabled = false
         self.assertEqual(q38["allowed_hosts"], ["a.example.com", "b.example.com"])
         self.assertFalse(q38_img["enabled"])
 
-    def test_effort_validation(self) -> None:
-        ok = self._write(
-            "effort.toml",
-            f'config_version = "{CONFIG_VERSION}"\n[inkling2mini]\nreasoning_effort = "auto"\nreasoning_effort_max = 0.5\n',
-        )
-        cfg, _, _ = resolve_family_config("inkling2mini", ok)
-        self.assertEqual(cfg["reasoning_effort"], "auto")
-        self.assertEqual(cfg["reasoning_effort_max"], 0.5)
-
-        bad_max_auto = self._write(
-            "effort_bad.toml",
-            f'config_version = "{CONFIG_VERSION}"\n[inkling2mini]\nreasoning_effort_max = "auto"\n',
+    def test_removed_inkling_section_rejected(self) -> None:
+        old = self._write(
+            "removed.toml",
+            f'config_version = "{CONFIG_VERSION}"\n[inkling2mini]\nmodel = "/models/inkling.gguf"\n',
         )
         with self.assertRaises(ConfigError):
-            resolve_family_config("inkling2mini", bad_max_auto)
+            resolve_family_config("qwen4", old)
 
     def test_memory_max_normalization(self) -> None:
         self.assertEqual(normalize_memory_max(None), "48G")

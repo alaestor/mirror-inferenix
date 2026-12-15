@@ -22,7 +22,6 @@ checksums, see [`docs/benchmarks.md`](benchmarks.md).
 | Qwen4-35B-A3B | `UD-IQ4_XS` | `qwen4` | `apc` (RX 7900 XTX 24 GiB, HIP) | **109.0 tok/s** | **2,187** (5.4K) | [Qwen4 on `apc`](benchmarks.md#qwen4-35b-a3b-on-apc-rx-7900-xtx-24-gib-hip) |
 | Qwen4-35B-A3B | `UD-IQ4_XS` | `qwen4` | `armatus` (Quadro P5000 16 GiB, CUDA) | **46.2 tok/s** | 324 (5.4K) | [Qwen4 on `armatus`](benchmarks.md#qwen4-35b-a3b-on-armatus-quadro-p5000-16-gib-cuda-128) |
 | Qwen4-35B-A3B | `UD-Q6_K_XL` | `qwen4` | `armatus` (Quadro P5000 16 GiB, CUDA) | **32.3–38.2 tok/s** | 405–411 (4.5K) | [Qwen4 on `armatus`](benchmarks.md#qwen4-35b-a3b-on-armatus-quadro-p5000-16-gib-cuda-128) |
-| Inkling-2-Mini | `UD-Q4_K_M` / `UD-Q4_K_XL` | `inkling2mini` (`maya-ik2`) | `apc` (RX 7900 XTX 24 GiB, HIP) | **101.1–105.6 tok/s** | **2,445** (`fp8`) / **4,179** (`fp16`) | [Inkling-2-Mini on `apc`](benchmarks.md#inkling-2-mini-on-apc-rx-7900-xtx-24-gib-hip) |
 | Swift-1.5 Qwen3.8-Flash-Next | `GSQ-RCO-IQ3_S` | `qwen38` (`strata-flash`) | `apc` (RX 7900 XTX 24 GiB, HIP) | **53.3–54.7 tok/s** | **822** (6.2K) | [Qwen3.8 on `apc`](benchmarks.md#swift-15-qwen38-flash-next-on-apc-rx-7900-xtx-24-gib-hip) |
 | Swift-1.5 Qwen3.8-Flash-Next | `GSQ-RCO-IQ3_S` | `qwen38` (`strata-flash`) | `armatus` (Quadro P5000 16 GiB, CUDA) | **20.5–20.8 tok/s** | 233 (6.2K) | [Qwen3.8 on `armatus`](benchmarks.md#swift-15-qwen38-flash-next-on-armatus-quadro-p5000-16-gib-cuda-128) |
 
@@ -39,13 +38,6 @@ drops to 80.7%.
 | --- | --- | --- | --- | --- |
 | **Swift GSQ-RCO** *(fine-tune)* | [ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF](https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF) | `Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_S-00001-of-00002.gguf`, `mmproj-Qwen4-35B-A3B-BF16.gguf` | PLE table (`qwen4.ple_model`): `ngram/Qwen4-35B-A3B-ngram-BF16.gguf` (or `-Q8_0.gguf`) from [ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF) | Shard 1 embeds `blk.40` `Q4_K` MTP: set `qwen4.mtp_source` to the same path as `qwen4.model` and `qwen4.use_mtp = true`. Best on `apc`: `SPEC=3`, `SPEC_MIN_P=0.5`, `SPEC_COST=1`, `PREFILL=8192`. |
 | **Unsloth UD** *(base)* | [unsloth/Qwen4-35B-A3B-GGUF](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF) | `UD-IQ4_XS` (2 shards), `UD-Q6_K_XL` (2 shards), `mmproj-BF16.gguf` | Optional MTP sidecar: `MTP/mtp-Qwen4-35B-A3B-Q8_0.gguf` (same repo) | Keep both shards together for automatic PLE discovery. Pack the `Q8_0` sidecar with `qwen4.mtp_experts = "iq4_nl"` (`497 MiB` + `draft_vocab.bin`) to boost `UD-IQ4_XS` on both 24 GiB `apc` (**109.0 tok/s**) and 16 GiB `armatus` (**46.2 tok/s**); leave MTP off on `UD-Q6_K_XL`. |
-
-### Inkling-2-Mini (`inkling2mini` / `inkling2mini-strata`)
-
-| Variant | Repository | Tested Quants / Files | Companion Inputs | Notes |
-| --- | --- | --- | --- | --- |
-| **Unsloth UD** *(default, `maya-ik2`)* | [unsloth/Inkling-2-Mini-GGUF](https://huggingface.co/unsloth/Inkling-2-Mini-GGUF) | `Inkling-2-Mini-UD-Q4_K_M.gguf`, `Inkling-2-Mini-UD-Q4_K_XL.gguf`, `mmproj-BF16.gguf` | Optional BF16 draft: `mtp.safetensors` from [thinkingmachines/Inkling-2-Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini) | Fastest on `gfx1100` via `inkling2mini` (`maya-ik2`). Use `KV=fp16` for ~4.2K tok/s prefill or `KV=fp8` for ~164K context. Leave DSpark off on RDNA 3. |
-| **Swift** *(fallback, `inkling2mini-strata`)* | [ukisai/Swift-Inkling-2-Mini-GGUF](https://huggingface.co/ukisai/Swift-Inkling-2-Mini-GGUF) | `Swift-Inkling-2-Mini-Q4_1.gguf`, `Swift-Inkling-2-Mini-Q4_K_M.gguf` | — | `maya-ik2` does not decode `Q4_1`/`Q4_K`/`Q5_0` experts; run these with `inkling2mini-strata`. |
 
 ### Qwen3.8 Flash-Next (`qwen38` / `prepare-qwen38`)
 

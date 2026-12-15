@@ -53,7 +53,7 @@ in
           enable = true;
           autoStart = true;
           configFile = pkgs.writeText "custom.toml" ''
-            config_version = "1.0.0"
+            config_version = "2.0.0"
             [qwen38]
             model = "/models/custom.gguf"
           '';

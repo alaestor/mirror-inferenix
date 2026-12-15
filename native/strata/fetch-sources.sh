@@ -5,10 +5,10 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
 # shellcheck source=native/strata/sources.sh
 source "$native_dir/sources.sh"
 
-usage() { echo 'Usage: native/strata/fetch-sources.sh [qwen4|qwen38|images|inkling2mini|all]'; }
+usage() { echo 'Usage: native/strata/fetch-sources.sh [qwen4|qwen38|images|all]'; }
 case ${1:-all} in
   -h|--help) usage; exit 0 ;;
-  qwen4|qwen38|images|inkling2mini|all) model=${1:-all} ;;
+  qwen4|qwen38|images|all) model=${1:-all} ;;
   *) usage >&2; exit 2 ;;
 esac
 (( $# <= 1 )) || { usage >&2; exit 2; }
@@ -70,32 +70,6 @@ if [[ $model == images || $model == all ]] && [[ ! -d $sd_src ]]; then
     done
   fi
   mv -T -- "$scratch/sd-cpp" "$sd_src"
-fi
-
-if [[ $model == inkling2mini || $model == all ]]; then
-  if [[ ! -d $strata_src ]]; then
-    fetch_commit "$scratch/upstream.git" UnbiasedStrata "$upstream_url" "$upstream_rev"
-    gitlink=$(git --git-dir="$scratch/upstream.git" ls-tree "$upstream_rev" -- third_party/llama.cpp)
-    [[ $gitlink == "160000 commit $llama_rev"$'\tthird_party/llama.cpp' ]] ||
-      native_fail "UnbiasedStrata's third_party/llama.cpp gitlink does not match the pin $llama_rev."
-    fetch_commit "$scratch/llama.git" llama.cpp "$llama_url" "$llama_rev"
-    export_tree "$scratch/upstream.git" "$upstream_rev" "$scratch/strata"
-    export_tree "$scratch/llama.git" "$llama_rev" "$scratch/strata/third_party/llama.cpp"
-    for patch_file in "${patches[@]}"; do
-      patch --batch --forward --fuzz=0 -p1 -d "$scratch/strata" -i "$patch_file"
-    done
-    mv -T -- "$scratch/strata" "$strata_src"
-  fi
-  if [[ ! -d $inkling_src ]]; then
-    fetch_commit "$scratch/inkling.git" 'Inkling 2 Mini' "$inkling_url" "$inkling_rev"
-    export_tree "$scratch/inkling.git" "$inkling_rev" "$scratch/inkling"
-    if (( ${#inkling_patches[@]} )); then
-      for patch_file in "${inkling_patches[@]}"; do
-        patch --batch --forward --fuzz=0 -p1 -d "$scratch/inkling" -i "$patch_file"
-      done
-    fi
-    mv -T -- "$scratch/inkling" "$inkling_src"
-  fi
 fi
 
 echo "Sources ready in $work/sources"

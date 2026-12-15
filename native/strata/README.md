@@ -6,10 +6,7 @@ include_toc: true
 
 Build and run **Qwen4-35B-A3B**, **Qwen3.8 Flash-Next** (Strata `v0.2.29` + CPU
 `strata-vision`, with optional **Qwen-Image-2.1-Turbo** via `sd-cli`),
-standalone **Qwen-Image-2.1-Turbo** (`sd-server` with optional local web UI), or
-**Inkling 2 Mini** (Niko Strata `0.1.67`, compatibility fallback) on AMD ROCm
-without Nix. For the default, faster Inkling 2 Mini backend (`maya-ik2` + CPU
-vision), see [`native/maya/`](../maya/README.md).
+standalone **Qwen-Image-2.1-Turbo** (`sd-server` with optional local web UI).
 
 `run.sh` and `prepare-*.sh` require Python 3.11+ for TOML configuration parsing.
 
@@ -76,33 +73,7 @@ curl --fail http://127.0.0.1:8080/health
 Stop with `Ctrl-C`, or run detached (`./native/strata/run.sh qwen4 start`) and
 manage with `status`, `logs`, and `stop`.
 
-## Inkling 2 Mini (compatibility fallback)
-
-No pack preparation, Python packages beyond Python 3.11+, or systemd user manager required.
-
-### 1. Fetch and build
-
-```bash
-./native/strata/fetch-sources.sh inkling2mini
-./native/strata/build.sh inkling2mini
-```
-
-### 2. Launch and check readiness
-
-Pass your local GGUF directly (or set `inkling2mini.model` in `inferenix.toml`
-and omit `--model`):
-
-```bash
-./native/strata/run.sh inkling2mini --model /path/to/inkling-2-mini.gguf
-```
-
-Check readiness from another terminal:
-
-```bash
-curl --fail http://127.0.0.1:8080/health
-```
 
 ---
 
-- [Usage](USAGE.md): full dependencies, GPU overrides, `--config` profiles, MTP drafting, and Inkling options.
 - [Troubleshooting](TROUBLESHOOT.md): ROCm paths, `/dev/kfd` permissions, and systemd/cgroup memory limits.

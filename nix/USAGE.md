@@ -11,7 +11,7 @@ InfereNix's Nix launchers. For a quick walkthrough, see the [root README](../REA
 
 Launchers read **one** versioned TOML config file (never layered):
 
-1. `--config PATH` (pass after Nix's `--`, e.g. `nix run .#inkling2mini -- --config inferenix-inkling.toml`)
+1. `--config PATH`
 2. `INFERENIX_CONFIG`
 3. `inferenix.toml` in the current working directory
 
@@ -43,10 +43,7 @@ never downloads model weights, vision projectors, or draft tensors.
 
 Set `<family>.model_name` (or pass `--model-name` on the CLI, or
 `--alias` on `strata`-fronted runners) to control the model `id` returned by
-`/v1/models` and matched in incoming requests. `qwen4` defaults to
-`qwen4-35b-a3b`, `qwen38` defaults to `qwen3.8-flash-next`, `inkling2mini`
-defaults to `inkling-2-mini`, and `qwen36` falls back to the GGUF file stem when
-unset.
+`/v1/models` and matched in incoming requests.
 
 Treat advertised model IDs as wire identifiers rather than UI display labels:
 prefer lowercase ASCII slugs without spaces or colons (for example,
@@ -61,8 +58,6 @@ remain unambiguous without encoding hostnames.
 | `qwen4` | `180224` | `int8` | CPU `strata-vision` | User service (`48G` cap, 0 swap) |
 | `qwen38` | `8192` | `k8v4` (`20480` resident) | CPU `strata-vision` | User service (`48G` cap, 0 swap) |
 | `qwen36` | `32768` | `q8_0` | Built-in | Direct foreground process |
-| `inkling2mini` (`-maya`) | `163840` | `fp8` | CPU `maya-vision` | Direct foreground process |
-| `inkling2mini-strata` | `4096` | `auto` | Unsupported | Direct foreground process |
 
 ## Pack preparation & user services (`qwen4`, `qwen38`)
 

@@ -105,7 +105,7 @@ SHARED_FIELDS: tuple[FieldSpec, ...] = (
         kind="float",
         example=0.8,
         min_value=0.0,
-        doc="Default sampling temperature (Qwen and `inkling2mini-strata`).",
+        doc="Default sampling temperature (Qwen).",
     ),
     FieldSpec(
         name="top_p",
@@ -134,13 +134,13 @@ SHARED_FIELDS: tuple[FieldSpec, ...] = (
         name="presence_penalty",
         kind="float",
         example=0.0,
-        doc="Default presence penalty (`qwen36` and `inkling2mini-strata`).",
+        doc="Default presence penalty (`qwen36`).",
     ),
     FieldSpec(
         name="repeat_penalty",
         kind="float",
         example=1.0,
-        doc="Default repeat penalty (`qwen36` and `inkling2mini-strata`).",
+        doc="Default repeat penalty (`qwen36`).",
     ),
 )
 
@@ -647,92 +647,6 @@ QWENIMAGE21_FIELDS: tuple[FieldSpec, ...] = (
     ),
 )
 
-INKLING2MINI_FIELDS: tuple[FieldSpec, ...] = (
-    FieldSpec(
-        name="model",
-        kind="path",
-        example="~/Downloads/Inkling-2-Mini-UD-Q4_K_M.gguf",
-        cli="--model / -m",
-        doc="Path to local Inkling 2 Mini GGUF.",
-    ),
-    FieldSpec(
-        name="model_name",
-        kind="str",
-        default="inkling-2-mini",
-        cli="--model-name",
-        doc="Served API model ID.",
-    ),
-    FieldSpec(
-        name="ctx",
-        kind="int",
-        default=None,
-        example=163840,
-        min_value=1,
-        doc="Context window in tokens (defaults to `163840` on Maya, `4096` on Strata).",
-    ),
-    FieldSpec(
-        name="kv",
-        kind="str",
-        default=None,
-        example="fp8",
-        doc="KV cache format (`auto`, `fp8`, or `fp16`; Maya defaults to `fp8`).",
-    ),
-    FieldSpec(
-        name="draft",
-        kind="path",
-        example="~/Downloads/Inkling-2-Mini-mtp.safetensors",
-        doc="Optional drafter (`mtp.safetensors` for Maya; native Strata drafter for `inkling2mini-strata`).",
-    ),
-    FieldSpec(
-        name="mmproj",
-        kind="path",
-        example="~/Downloads/mmproj-Inkling-2-Mini-UD-BF16.gguf",
-        cli="--mmproj",
-        doc="Maya only: optional vision projector GGUF for CPU `maya-vision` (0 VRAM).",
-    ),
-    FieldSpec(
-        name="vision_threads",
-        kind="int",
-        default=None,
-        example=4,
-        min_value=1,
-        doc="Maya only: CPU thread count for `maya-vision`.",
-    ),
-    FieldSpec(
-        name="reasoning_effort",
-        kind="effort",
-        default=None,
-        example=0.3,
-        doc="Maya only: default reasoning effort (`auto`, `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, or `0.0..0.99`).",
-    ),
-    FieldSpec(
-        name="reasoning_effort_max",
-        kind="effort",
-        default=None,
-        example=0.3,
-        doc="Maya only: reasoning effort ceiling (`none`..`max`, or `0.0..0.99`; `auto` not allowed).",
-    ),
-    FieldSpec(
-        name="cache_dir",
-        kind="path",
-        default="~/.cache/inferenix/inkling2mini-maya",
-        doc="Maya only: cache directory for extracted tokenizer and generated runtime config.",
-    ),
-    FieldSpec(
-        name="api_key",
-        kind="str",
-        default=None,
-        doc="Maya only: optional API bearer token passed via `--api-key`.",
-    ),
-    FieldSpec(
-        name="vram_reserve_mib",
-        kind="int",
-        default=4096,
-        min_value=0,
-        doc="Strata only: VRAM headroom reserved by `--vram-reserve-mib`.",
-    ),
-)
-
 SECTIONS: tuple[SectionSpec, ...] = (
     SectionSpec(
         name="shared",
@@ -778,13 +692,6 @@ SECTIONS: tuple[SectionSpec, ...] = (
         doc="Settings for standalone `qwenimage21` (`sd-server`). Inherits `[shared]` and `[images]`.",
         fields=QWENIMAGE21_FIELDS,
         inherits=("shared", "images"),
-    ),
-    SectionSpec(
-        name="inkling2mini",
-        title="Inkling 2 Mini (`[inkling2mini]`)",
-        doc="Settings for `inkling2mini` / `inkling2mini-maya` (default) and `inkling2mini-strata`. Inherits `[shared]`.",
-        fields=INKLING2MINI_FIELDS,
-        inherits=("shared",),
     ),
 )
 
