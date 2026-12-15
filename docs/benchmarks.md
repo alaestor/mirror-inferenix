@@ -48,6 +48,8 @@ Both quantizations are from the same [ISTA-DASLab Qwen4 GSQ-RCO release](https:/
 
 On `armatus`, the smaller quant fits 684 additional experts within the same GPU budget; both left about 1.1 GiB VRAM free because automatic caching consumed the saved space. Decode differences are small relative to run-to-run variation. The repeated requests reused 36 prompt tokens, but decode was measured over 1,024 generated tokens in every run.
 
+**Additional `apc` XXS check (same prompt, `STRATA_RDNA23=1`):** With all 10,240 experts resident and a 4 GiB VRAM reserve, MTP decoded 1,024 tokens at **143.2 tok/s**. Reusing the existing Qwen4 DFlash2 pack instead of MTP (`spec=5`, confidence 0.5) decoded 1,024 tokens at **170.5 tok/s** and 2,000 tokens at **166.0 tok/s**. The earlier **212.9 tok/s** result below was for the now-removed ukisai Swift IQ3_S model, not ISTA XXS; it has not been reproduced with ISTA XXS.
+
 ## Qwen4-35B-A3B on `armatus` (Quadro P5000 16 GiB, CUDA 12.8)
 
 All arms ran at `ctx = 180224` (`int8`/`q8_0` KV, 1 GiB VRAM reserve). Strata used `--ple-io direct`, `--spec 4`, `--vram-reserve-mib 1024`, and CPU `strata-vision` (`4` threads). All arms returned `AMBER-7741`; CPU vision returned `Red, green, blue, yellow` in ~1 s.
