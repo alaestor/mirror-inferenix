@@ -10,10 +10,13 @@ from the linked repositories and point `<family>.model` at the local
 paths (see [`inferenix.toml.example`](../inferenix.toml.example) and
 [`nix/USAGE.md`](../nix/USAGE.md)).
 
-For full sweep tables, methodology, hardware specs, and verified SHA-256
-checksums, see [`docs/benchmarks.md`](benchmarks.md).
+For the controlled Qwen4 and Qwen3.8 baseline, see [benchmark methodology](benchmark-methodology.md)
+and [results](benchmarks.md#controlled-baseline-qwen4-v1-2026-12-15). The older
+best-case tuning highlights below used different protocols and cannot be
+ranked against the new baseline. For full sweep tables, hardware specs, and
+verified SHA-256 checksums, see [`docs/benchmarks.md`](benchmarks.md).
 
-## Best Validated Results
+## Historical tuning highlights
 
 | Model | Quant | Launcher | Host / GPU | Best Decode | Best Prefill | Full Results |
 | --- | --- | --- | --- | ---: | ---: | --- |

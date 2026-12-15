@@ -4,9 +4,55 @@ include_toc: true
 
 # Benchmarks
 
-Validated local inference measurements on `apc` and `armatus` (recorded 2026-12-04, updated 2026-12-15). Historical Inkling results are in [defunct benchmarks](benchmarks-defunct.md).
+Validated local inference measurements on `apc` and `armatus` (recorded 2026-12-04, updated 2026-12-15). The reproducible Qwen4 baseline protocol is in [benchmark methodology](benchmark-methodology.md); the older results below used different protocols and should not be ranked together. Historical Inkling results are in [defunct benchmarks](benchmarks-defunct.md).
 
-## Validated Defaults
+## Controlled baseline (Qwen4 v1, 2026-12-15)
+
+All runs used the [fixed Qwen4 protocol](benchmark-methodology.md#qwen4-35b-a3b-baseline-v1): Strata `q4_lite` `v0.2.29`, per-model `Q4_K` MTP, BF16 n-gram, `ctx=180224`, `prefill=4096`, int8 KV, `spec=3`, cost-aware speculation, and a fresh server per model. Each decode cell gives the **two scored requests**, not a best-of result. The unscored 128-token warm-up preceded them. The fixed ~4K-token needle check passed for every row. APC used 4 GiB and armatus 1 GiB VRAM reserve; `RDNA23=1` applied only to APC. All scored MTP requests generated 1,024 tokens.
+
+The [Qwen4 machine-readable summaries](../benchmarks/results/2026-12-15-qwen4.json) retain each request's rate, token count, expert cache metrics, telemetry, and exact engine configuration for both MTP and DFlash2 arms.
+The first-shard SHA-256 values verified after the runs were: ISTA IQ3_XXS `6c9edd5ee7913f23bb57160408b0f9c7acf9d92354b84dcaba7bdbc0a0e5b033`, ISTA IQ3_S `4177fa7433d4f4d98a079d2520ae85316151ed883b2a2f2fd1ab05d18c2d73c6`, Swift IQ3_XXS `f16bc2bd2fec98d1b9157920e7d02cd7aa7aa5f6d7fa950d97e5a02ca3ec1a8c`, and Swift IQ3_S `b1e11fac9c155611f1815ef5e7c1e5fc375a7864184326e544e711fa6b310de3`. The shared BF16 n-gram shard was previously verified as `7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49`.
+
+| Host | Model | Decode (tok/s) | Needle prefill (tok/s) | Expert slots / 10,240 | Decode expert hit | VRAM free after decode |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| APC | ISTA IQ3_XXS | 143.1, 156.7 | 1,752 | 10,240 | all resident | 3.40 GiB |
+| APC | ISTA IQ3_S | 151.2, 152.5 | 1,772 | 10,240 | all resident | 2.33 GiB |
+| APC | Swift IQ3_XXS | 150.2, 141.6 | 1,767 | 10,240 | all resident | 3.29 GiB |
+| APC | Swift IQ3_S | 152.5, 134.4 | 1,275 | 10,240 | all resident | 2.22 GiB |
+| armatus | ISTA IQ3_XXS | 49.7, 49.2 | 256 | 8,246 | 98.5%, 99.3% | 1.19 GiB |
+| armatus | ISTA IQ3_S | 48.3, 51.0 | 260 | 7,562 | 98.0%, 98.9% | 1.19 GiB |
+
+The APC pairs overlap substantially; no quant or fine-tune wins reliably from two runs. Swift IQ3_S's prefill result is notably lower and should be repeated before attributing it to the model. The 1.1 GiB smaller IQ3_XXS first shard leaves more APC VRAM free and lets armatus cache 684 additional experts, even when decode speed is similar.
+
+### DFlash2 arm (Qwen4 v1-dflash2)
+
+The same workload and host memory policy used a shared RadixArk `q4_0-selq4` DFlash2 pack, `spec=5`, and confidence 0.5 in place of MTP. Token counts appear where a request stopped before the 1,024-token cap. All needle checks passed. This is **not** an MTP-versus-DFlash speed-tuning sweep.
+
+| Host | Model | Decode run 1 (tok/s; tokens) | Decode run 2 (tok/s; tokens) | Expert slots / 10,240 | Decode expert hit |
+| --- | --- | ---: | ---: | ---: | ---: |
+| APC | ISTA IQ3_XXS | 150.5; 1,024 | 161.6; 971 | 10,240 | all resident |
+| APC | ISTA IQ3_S | 168.2; 1,024 | 171.3; 1,024 | 10,240 | all resident |
+| APC | Swift IQ3_XXS | 151.5; 999 | 163.6; 952 | 10,240 | all resident |
+| APC | Swift IQ3_S | 124.4; 1,024 | 174.4; 1,024 | 10,240 | all resident |
+| armatus | ISTA IQ3_XXS | 46.6; 1,024 | 49.3; 1,024 | 8,512 | 98.8%, 99.4% |
+| armatus | ISTA IQ3_S | 49.7; 1,024 | 48.5; 1,024 | 7,809 | 98.4%, 99.1% |
+
+Swift IQ3_S's APC DFlash2 spread is large (draft acceptance rose from 71% to 80%). Neither this arm nor the MTP baseline reproduced the historical 212.9 tok/s figure. Keep per-run rates and output lengths visible rather than ranking the models by a single peak.
+
+## Controlled baseline (Qwen3.8 Flash-Next v1, 2026-12-15)
+
+The [Qwen3.8 protocol](benchmark-methodology.md#qwen38-flash-next-baseline-v1) uses the same capture sequence but a longer, fixed Rust prompt, Strata `flash_next` `v0.2.29`, the Swift-1.5 IQ3_S model, and its `Q2_0` MTP pack. An initial pilot with the Qwen4 prompt ended early; its figures are excluded. These rates are not comparable to the Qwen4 table because model, prompt, and memory policy differ. All scored requests generated 1,024 tokens; both needle checks passed.
+
+The [Qwen3.8 machine-readable summaries](../benchmarks/results/2026-12-15-qwen38.json) retain per-request metrics and exact engine configurations.
+
+| Host | Decode (tok/s) | Tokens | Needle prefill (tok/s) | Expert slots | Decode expert hit | VRAM free after decode |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| APC | 50.1, 47.0 | 1,024, 1,024 | 147.9 | 6,923 | 86.7%, 85.1% | 2.54 GiB |
+| armatus | 19.5, 19.6 | 1,024, 1,024 | 154.3 | 4,549 | 89.2%, 88.8% | 0.94 GiB |
+
+APC's needle prefill fell from 444 tok/s in the excluded pilot to 148 tok/s in the scored run despite the same needle payload. Treat prefill as unstable here; the controlled result is a decode baseline, not evidence of a prefill regression.
+
+## Historical validated defaults (different protocols)
 
 | Host | Model | Backend | Quant & Policy | Decode (`tok/s`) | Prefill (`tok/s`) | VRAM / Free RAM |
 | --- | --- | --- | --- | ---: | ---: | --- |
