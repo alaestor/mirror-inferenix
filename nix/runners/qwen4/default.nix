@@ -11,7 +11,6 @@
       strata = config.packages.strata-q4lite;
       sdCli = config.packages.sd-cli;
       qwen4 = import ./launcher.nix { inherit pkgs strata sdCli; };
-      launcherCommon = ../launcher-common.sh;
       mkServiceLauncher = import ../service-launcher.nix { inherit inputs pkgs system; };
       qwen4Launcher = mkServiceLauncher {
         modelName = "qwen4";
@@ -36,21 +35,5 @@
         meta.description = "Serve Qwen4-35B-A3B via Strata q4_lite from local weights and prepared packs";
       };
       legacyPackages.qwen4 = serveQwen4;
-      checks.qwen4-runner =
-        pkgs.runCommand "qwen4-runner-tests"
-          {
-            nativeBuildInputs = [
-              pkgs.bash
-              pkgs.gnugrep
-              pkgs.coreutils
-              pkgs.jq
-              pkgs.gnused
-            ];
-          }
-          ''
-            bash ${./qwen4-test.sh} ${launcherCommon} ${./qwen4-inputs.sh} \
-              ${./qwen4-prepare.sh} ${./qwen4-serve.sh}
-            touch "$out"
-          '';
     };
 }

@@ -4,7 +4,7 @@
   system,
 }:
 let
-  serviceCommon = ./service-launcher.sh;
+  runnerPkg = import ./runner-pkg.nix { inherit pkgs; };
 in
 { modelName, foregroundService }:
 pkgs.writeShellApplication {
@@ -13,11 +13,11 @@ pkgs.writeShellApplication {
     pkgs.nix
     pkgs.systemd
   ];
-  extraShellCheckFlags = [ "-x" ];
   text = ''
-    source ${serviceCommon}
-    strata_service_dispatch strata-${modelName}.service \
-      ${builtins.toJSON foregroundService} \
-      ${inputs.self}#legacyPackages.${system}.${modelName} "$@"
+    exec ${runnerPkg}/bin/inferenix-runner service-dispatch \
+      "strata-${modelName}.service" \
+      "${if foregroundService then "1" else "0"}" \
+      nix "${inputs.self}#legacyPackages.${system}.${modelName}" \
+      -- "$@"
   '';
 }

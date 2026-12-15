@@ -39,11 +39,11 @@ ROCm path, library, and `/dev/kfd` notes apply to both `native/strata/` and
   (`MemoryMax=48G`) and `MemorySwapMax=0` apply. Strata's `FileExpertSource`
   checks `min(MemAvailable, cgroup memory.max)` and then reserves 4 GiB of
   safety headroom (`STRATA_RESIDENT_HEADROOM_GIB`), so a 64 GiB+ host still
-  reports ~46.6 GiB available unless `INFERENIX_MEMORY_MAX_<FAMILY>` is raised
+  reports ~46.6 GiB available unless `<family>.memory_max` is raised
   (e.g. `60G`) or disabled (`infinity`, `none`, or `off`). On headless hosts,
   you can also lower or disable the 4 GiB headroom with
-  `INFERENIX_RAM_HEADROOM_GIB_<FAMILY>` (e.g. `1` or `0`/`none`), and unset
-  `--resident-budget-gib` with `INFERENIX_RAM_CAP_GIB_<FAMILY>=0` (or `none`).
-  On hosts with less RAM, lower `INFERENIX_MEMORY_MAX_<FAMILY>` (with suffix,
-  e.g. `32G`) and `INFERENIX_RAM_CAP_GIB_<FAMILY>` (integer GiB, kept below the
+  `<family>.ram_headroom_gib` (e.g. `1.0` or `0.0`), and unset
+  `--resident-budget-gib` with `<family>.ram_cap_gib = 0`.
+  On hosts with less RAM, lower `<family>.memory_max` (with suffix,
+  e.g. `32G`) and `<family>.ram_cap_gib` (integer GiB, kept below the
   service cap) together.

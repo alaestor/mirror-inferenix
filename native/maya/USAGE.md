@@ -16,7 +16,7 @@ packages or download model weights.
   Git >= 2.29, GNU coreutils, `grep`, `util-linux`, `jq`, `tar`, `patch`,
   CMake >= 3.24, Ninja, C/C++20 toolchain, and ROCm HIP (`hipcc`,
   `rocm-hip-devel`, `hipblas-devel`, `rocblas-devel`).
-- **Python 3:** `jinja2` and `regex` required (`psutil` and `pillow` optional);
+- **Python 3.11+:** `jinja2` and `regex` required (`psutil` and `pillow` optional);
   `run.sh` auto-detects `.venv/bin/python`.
 
 ## Quant & drafter compatibility
@@ -28,13 +28,13 @@ packages or download model weights.
   `Inkling-2-Mini-UD-Q4_K_XL.gguf`).
 - **Unsupported quants:** `Q4_1`, `Q4_K`, `Q5_0` (such as `Swift-Inkling-2-Mini-Q4_1`
   and `Q4_K_M`). Use [`native/strata/`](../strata/README.md) for those files.
-- **Drafter:** Optional `INFERENIX_DRAFT_INKLING2MINI` accepts Thinking Machines'
+- **Drafter:** Optional `inkling2mini.draft` accepts Thinking Machines'
   BF16 `mtp.safetensors` only (not Unsloth's `dflash` GGUF).
 
 ## Build & GPU overrides
 
 - **GPU override:** Auto-detected by default (`gfx1100`, `gfx1201`); override
-  with `--gpu TARGET` or `INFERENIX_GPU` / `INFERENIX_GPU_INKLING2MINI` (see
+  with `--gpu TARGET` or `INFERENIX_GPU` / `inkling2mini.gpu` (see
   [GPU targets](../README.md#gpu-targets)).
 - **Parallelism:** Pass `--jobs N` to change build parallelism (default: physical
   CPU cores minus 1, minimum 1).
@@ -46,23 +46,24 @@ packages or download model weights.
 
 ## Runtime options & defaults
 
-Copy [`.env.template`](../../.env.template) to `.env` (or pass `--env-file PATH`
-/ set `INFERENIX_ENV_FILE`). Launchers source the selected file as Bash.
+Copy [`inferenix.toml.example`](../../inferenix.toml.example) to `inferenix.toml`,
+pass `--config PATH`, or set `INFERENIX_CONFIG`. Launchers parse one TOML file;
+configs are never layered.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| `INFERENIX_HOST_INKLING2MINI` / `PORT` | `127.0.0.1` / `8080` | Bind address and port |
-| `INFERENIX_API_KEY_INKLING2MINI` | *(unset)* | Optional bearer token for HTTP requests |
-| `INFERENIX_CTX_INKLING2MINI` | `163840` | Context window in tokens |
-| `INFERENIX_KV_INKLING2MINI` | `fp8` | `fp8` or `fp16` KV cache |
-| `INFERENIX_MMPROJ_INKLING2MINI` | *(unset)* | Path to Unsloth `mmproj-BF16.gguf` (or `--mmproj PATH`); runs CPU `maya-vision` (0 VRAM) |
-| `INFERENIX_VISION_THREADS_INKLING2MINI` | `4` | CPU thread count for `maya-vision` |
-| `INFERENIX_DRAFT_INKLING2MINI` | *(unset)* | Optional BF16 `mtp.safetensors` drafter |
-| `INFERENIX_REASONING_EFFORT_INKLING2MINI` | `auto` | Default thinking effort: `auto`, `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, or `0..0.99` |
-| `INFERENIX_REASONING_EFFORT_MAX_INKLING2MINI` | *(unset)* | Ceiling that clamps higher client-requested reasoning effort |
-| `INFERENIX_CACHE_DIR_INKLING2MINI` | `${XDG_CACHE_HOME:-$HOME/.cache}/inferenix/inkling2mini-maya` | One-time extracted tokenizer cache |
+| `shared.host` / `shared.port` | `127.0.0.1` / `8080` | Bind address and port |
+| `inkling2mini.api_key` | *(unset)* | Optional bearer token for HTTP requests |
+| `inkling2mini.ctx` | `163840` | Context window in tokens |
+| `inkling2mini.kv` | `fp8` | `fp8` or `fp16` KV cache |
+| `inkling2mini.mmproj` | *(unset)* | Path to Unsloth `mmproj-BF16.gguf` (or `--mmproj PATH`); runs CPU `maya-vision` (0 VRAM) |
+| `inkling2mini.vision_threads` | `4` | CPU thread count for `maya-vision` |
+| `inkling2mini.draft` | *(unset)* | Optional BF16 `mtp.safetensors` drafter |
+| `inkling2mini.reasoning_effort` | `auto` | Default thinking effort: `auto`, `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, or `0..0.99` |
+| `inkling2mini.reasoning_effort_max` | *(unset)* | Ceiling that clamps higher client-requested reasoning effort |
+| `inkling2mini.cache_dir` | `${XDG_CACHE_HOME:-$HOME/.cache}/inferenix/inkling2mini-maya` | One-time extracted tokenizer cache |
 
-- **Sampling:** Shared `INFERENIX_TEMPERATURE` / `INFERENIX_TOP_*` env vars are
+- **Sampling:** Shared `[shared]` sampling settings are
   ignored; Maya uses request and model-card sampling.
 - **Update checks:** `MAYA_UPDATE_CHECK=0` is always set to disable GitHub
   update checks in Maya's HTTP server.
@@ -70,10 +71,10 @@ Copy [`.env.template`](../../.env.template) to `.env` (or pass `--env-file PATH`
 ## `gfx1100` engine tuning
 
 On `gfx1100`, `run.sh` applies these validated defaults unless overridden in
-your environment or `.env`:
+your environment:
 
 - `IK2_FUSE_MASK=0xf14f`
 - `IK2_GRAPH=1`
 - `IK2_HBPF=183` — WMMA prefill kernels (`gfx11` / RDNA 3 & 3.5 only; automatically kept off on non-`gfx11` targets)
 - `IK2_MEMTRIM=0x13` — VMM lazy KV memory trim
-- `IK2_DSC=7` — enabled automatically when `INFERENIX_DRAFT_INKLING2MINI` is set
+- `IK2_DSC=7` — enabled automatically when `inkling2mini.draft` is set

@@ -1,8 +1,14 @@
 .*
-!/.env.template
 !.gitattributes
 !.gitignore
 !.gitkeep
+inferenix.toml
+inferenix-*.toml
+!inferenix.toml.example
+__pycache__/
+*.pyc
+!__init__.py
+!__main__.py
 result
 result-*
 /models/

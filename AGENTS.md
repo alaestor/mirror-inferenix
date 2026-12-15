@@ -18,13 +18,13 @@ when launching a runner. Do not add runtime routing.
   `nix/runners/default.nix`. A runner owns backend selection, tuning,
   preparation and service policy. Use a backend package override when only
   one runner needs a build flag or patch.
-- Read one trusted Bash config: `--env-file`, then `INFERENIX_ENV_FILE`,
-  then `.env`. Name local presets `.env-<preset>`. Never layer presets,
-  overwrite local configs, or commit them. Update `.env.template` for
-  shareable examples.
-- Settings resolve from CLI flags to `INFERENIX_<SETTING>_<FAMILY>`,
-  then `INFERENIX_<SETTING>`, then runner defaults.
-  For example, `INFERENIX_CTX_QWEN38` overrides `INFERENIX_CTX`. Accept
+- Read one versioned TOML config: `--config`, then `INFERENIX_CONFIG`, then
+  `inferenix.toml`. Never layer or commit local configs. Name local presets
+  `inferenix-<preset>.toml`. Keep settings in `runner/inferenix/schema.py` and
+  regenerate `inferenix.toml.example` and `docs/config.md` with
+  `nix run .#mkdocs`.
+- Settings resolve from CLI flags to `[<family>]`, then `[shared]`, then runner
+  defaults; image settings use `[<family>.images]`, then `[images]`. Accept
   host-local and Nix-store model paths without fetching missing weights.
 
 - Keep non-Nix build scripts and their user guide in `native/`. Reuse pins

@@ -29,8 +29,8 @@ Native scripts auto-detect AMD GPUs.
 1. **Create a local config** and set your model path(s):
 
    ```sh
-   test -e .env || cp .env.template .env
-   # Edit INFERENIX_MODEL_* (and INFERENIX_PREPARED_DIR_* for qwen4 / qwen38).
+   test -e inferenix.toml || cp inferenix.toml.example inferenix.toml
+   # Set [qwen4].model and [qwen4].prepared_dir (or the relevant family).
    ```
 
 2. **Prepare packs once** *(only needed for `qwen4` and `qwen38`)*:
@@ -55,6 +55,7 @@ to run in the background (managed with `-- status`, `-- logs`, `-- stop`).
   ([Maya](native/maya/README.md) for Inkling 2 Mini, [Strata](native/strata/README.md)
   for Qwen4, Qwen3.8 Flash-Next, optional Qwen-Image, and Inkling fallback).
 - **Nix usage, presets & NixOS modules:** [nix/USAGE.md](nix/USAGE.md)
+- **Configuration reference:** [docs/config.md](docs/config.md)
 - **Layout & security model:** [nix/README.md](nix/README.md)
 - **Tested models & sources:** [docs/models.md](docs/models.md)
 - **Benchmarks:** [docs/benchmarks.md](docs/benchmarks.md)

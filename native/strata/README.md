@@ -11,6 +11,8 @@ standalone **Qwen-Image-2.1-Turbo** (`sd-server` with optional local web UI), or
 without Nix. For the default, faster Inkling 2 Mini backend (`maya-ik2` + CPU
 vision), see [`native/maya/`](../maya/README.md).
 
+`run.sh` and `prepare-*.sh` require Python 3.11+ for TOML configuration parsing.
+
 ## Clone and install dependencies
 
 Example on openSUSE (see [Usage](USAGE.md#dependencies) for the full package list):
@@ -28,11 +30,11 @@ sudo zypper install \
 
 ## Qwen4 / Qwen3.8 Flash-Next
 
-### 1. Place GGUF shards and create `.env`
+### 1. Place GGUF shards and create `inferenix.toml`
 
 Put both GGUF shards in a local folder keeping their original filenames, then
-copy [`.env.template`](../../.env.template) to `.env` in the repo root and set
-`INFERENIX_MODEL_QWEN4` + `INFERENIX_PREPARED_DIR_QWEN4` (or `*_QWEN38`).
+copy [`inferenix.toml.example`](../../inferenix.toml.example) to `inferenix.toml` in the repo root and set
+`qwen4.model` + `qwen4.prepared_dir` (or the corresponding `qwen38` keys).
 
 ### 2. Fetch, build, and prepare
 
@@ -54,13 +56,13 @@ To enable `POST /v1/images/generations` alongside `qwen4` or `qwen38` (dynamical
 sharing VRAM with chat) or run Qwen-Image-2.1-Turbo standalone (`qwenimage21`,
 exposing `/v1/models`, `/v1/images/generations`, `/v1/images/edits`, and an
 opt-in local web UI via `--ui`), build `sd-cli` + `sd-server` and set
-`INFERENIX_IMAGE_MODEL` in `.env` (plus `INFERENIX_IMAGE_LLM_VISION` for edits):
+`[images].model` in `inferenix.toml` (plus `[images].llm_vision` for edits):
 
 ```bash
 ./native/strata/fetch-sources.sh images
 ./native/strata/build.sh images
 
-# Standalone (no chat LLM or Python venv required):
+# Standalone (no chat LLM or extra Python packages required):
 ./native/strata/run.sh qwenimage21 --ui
 ```
 
@@ -76,7 +78,7 @@ manage with `status`, `logs`, and `stop`.
 
 ## Inkling 2 Mini (compatibility fallback)
 
-No pack preparation, Python venv, or systemd user manager required.
+No pack preparation, Python packages beyond Python 3.11+, or systemd user manager required.
 
 ### 1. Fetch and build
 
@@ -87,7 +89,7 @@ No pack preparation, Python venv, or systemd user manager required.
 
 ### 2. Launch and check readiness
 
-Pass your local GGUF directly (or set `INFERENIX_MODEL_INKLING2MINI` in `.env`
+Pass your local GGUF directly (or set `inkling2mini.model` in `inferenix.toml`
 and omit `--model`):
 
 ```bash
@@ -102,5 +104,5 @@ curl --fail http://127.0.0.1:8080/health
 
 ---
 
-- [Usage](USAGE.md): full dependencies, GPU overrides, `--env-file` profiles, MTP drafting, and Inkling options.
+- [Usage](USAGE.md): full dependencies, GPU overrides, `--config` profiles, MTP drafting, and Inkling options.
 - [Troubleshooting](TROUBLESHOOT.md): ROCm paths, `/dev/kfd` permissions, and systemd/cgroup memory limits.

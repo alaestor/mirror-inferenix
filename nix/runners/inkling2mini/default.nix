@@ -33,10 +33,6 @@
       };
       checks = {
         inkling2mini-strata-runner = strataLauncher;
-        inkling2mini-strata-launcher = pkgs.runCommand "inkling2mini-strata-launcher-tests" { } ''
-          bash ${./launch-test.sh} ${../launcher-common.sh} ${./launch.sh}
-          touch "$out"
-        '';
         inkling2mini-maya-runner = mayaLauncher;
         inkling2mini-maya-frontend =
           let
@@ -54,20 +50,6 @@
             ${python}/bin/python3 ${./maya-frontend-test.py}
             touch "$out"
           '';
-        inkling2mini-maya-launcher =
-          pkgs.runCommand "inkling2mini-maya-launcher-tests"
-            {
-              nativeBuildInputs = [
-                pkgs.bash
-                pkgs.coreutils
-                pkgs.gnugrep
-                pkgs.jq
-              ];
-            }
-            ''
-              bash ${./maya-launch-test.sh} ${../launcher-common.sh} ${./maya-launch.sh}
-              touch "$out"
-            '';
       };
     };
 }

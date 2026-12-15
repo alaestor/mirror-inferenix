@@ -18,13 +18,14 @@ let
     inherit pkgs;
     sdServer = cfg.sdServerPackage;
   };
-  generatedEnvFile = pkgs.writeText "${cfg.unitName}.env" (
-    lib.concatStringsSep "\n" (
-      lib.mapAttrsToList (name: value: "${name}=${lib.escapeShellArg (toString value)}") cfg.settings
-    )
-    + "\n"
+  tomlFormat = import ./toml.nix { inherit lib pkgs; };
+  generatedConfigFile = tomlFormat.generate "${cfg.unitName}.toml" (
+    {
+      config_version = "1.0.0";
+    }
+    // cfg.settings
   );
-  resolvedEnvFile = if cfg.envFile != null then cfg.envFile else generatedEnvFile;
+  resolvedConfigFile = if cfg.configFile != null then cfg.configFile else generatedConfigFile;
 in
 {
   options.services.inferenix.qwenimage21 = {
@@ -104,32 +105,27 @@ in
       description = "Supplementary groups granted to the service for GPU device access.";
     };
 
-    envFile = lib.mkOption {
+    configFile = lib.mkOption {
       type = lib.types.nullOr lib.types.path;
       default = null;
       description = ''
-        Path to a trusted Bash configuration file passed via `--env-file`.
-        When null, a Nix-store env file is generated from `settings`.
-        Do not place secrets in Nix-store env files.
+        Path to an `inferenix.toml` configuration file passed via `--config`.
+        When null, a Nix-store TOML file is generated from `settings`.
+        Do not place secrets in Nix-store config files.
       '';
     };
 
     settings = lib.mkOption {
-      type = lib.types.attrsOf (
-        lib.types.oneOf [
-          lib.types.str
-          lib.types.int
-        ]
-      );
+      type = tomlFormat.type;
       default = { };
-      description = "Trusted Bash variable assignments (such as `INFERENIX_HOST_QWENIMAGE21`, `INFERENIX_IMAGE_MODEL_QWENIMAGE21`) written to the generated env file when `envFile` is null.";
+      description = "Freeform TOML configuration (matching `docs/config.md`) written to the generated config file when `configFile` is null. `config_version` defaults to `\"1.0.0\"` if omitted.";
     };
 
-    resolvedEnvFile = lib.mkOption {
+    resolvedConfigFile = lib.mkOption {
       type = lib.types.path;
       readOnly = true;
-      default = resolvedEnvFile;
-      description = "Effective env file path passed to `--env-file`.";
+      default = resolvedConfigFile;
+      description = "Effective TOML config file path passed to `--config`.";
     };
 
     environment = lib.mkOption {
@@ -141,7 +137,7 @@ in
     extraArgs = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ ];
-      description = "Additional CLI arguments appended after `--env-file`.";
+      description = "Additional CLI arguments appended after `--config`.";
     };
 
     memoryMax = lib.mkOption {
@@ -166,12 +162,12 @@ in
   config = lib.mkIf cfg.enable {
     assertions = [
       {
-        assertion = cfg.envFile == null || cfg.settings == { };
-        message = "services.inferenix.qwenimage21: set either envFile or settings, not both.";
+        assertion = cfg.configFile == null || cfg.settings == { };
+        message = "services.inferenix.qwenimage21: set either configFile or settings, not both.";
       }
       {
-        assertion = cfg.envFile != null || cfg.settings != { };
-        message = "services.inferenix.qwenimage21: configure envFile or settings (at minimum INFERENIX_IMAGE_MODEL_QWENIMAGE21 or INFERENIX_IMAGE_MODEL).";
+        assertion = cfg.configFile != null || cfg.settings != { };
+        message = "services.inferenix.qwenimage21: configure configFile or settings (at minimum settings.qwenimage21.model or settings.images.model).";
       }
     ];
 
@@ -200,8 +196,8 @@ in
         ExecStart = lib.escapeShellArgs (
           [
             (lib.getExe cfg.package)
-            "--env-file"
-            (toString resolvedEnvFile)
+            "--config"
+            (toString resolvedConfigFile)
           ]
           ++ cfg.extraArgs
         );

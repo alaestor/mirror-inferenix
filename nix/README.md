@@ -13,12 +13,12 @@ deployment, see [nix/USAGE.md](USAGE.md).
 - **Runners:** Named for the model family (`qwen4`, `qwen38`, `qwen36`,
   `inkling2mini`). Each lives under `runners/<family>/`, is imported in
   [`runners/default.nix`](runners/default.nix), and owns backend selection,
-  tuning, pack preparation, and service policy. Keep shared shell helpers in
-  `runners/`.
-- **Settings:** Use `INFERENIX_<SETTING>` for shared values and
-  `INFERENIX_<SETTING>_<FAMILY>` for family overrides (named after the runner
-  family, regardless of backend). Source one trusted config file; a shared name
-  does not require every backend to support that option.
+  tuning, pack preparation, and service policy. Shared Python policy lives in
+  [`runner/inferenix/`](../runner/inferenix/).
+- **Settings:** Use one versioned `inferenix.toml`; `[shared]` values can be
+  overridden by family sections. The schema generates the
+  [configuration reference](../docs/config.md) and
+  [example](../inferenix.toml.example) via `nix run .#mkdocs`.
 - **NixOS modules:** Live in `nixos/` for boot-time or supervised service
   management. Keep host paths and secrets out of engine derivations.
 
@@ -39,5 +39,4 @@ deployment, see [nix/USAGE.md](USAGE.md).
   flake.
 - **Runtime isolation:** The Nix build sandbox does not apply to a running
   server, and offline flags do not block egress. Bind to loopback by default,
-  use a runtime service sandbox if egress isolation is required, and only
-  source `.env` files you trust (they execute as Bash).
+  use a runtime service sandbox if egress isolation is required.

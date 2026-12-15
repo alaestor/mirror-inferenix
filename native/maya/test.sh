@@ -8,7 +8,7 @@ fixture="$scratch/inferenix test"
 mkdir -p "$fixture/native/maya" "$fixture/native/strata/dependency-check" "$scratch/bin" "$scratch/kfd-empty"
 cp "$here/../cpu.sh" "$here/../gpu.sh" "$fixture/native/"
 cp "$here"/{common,sources,fetch-sources,build,run}.sh "$fixture/native/maya/"
-cp -r "$here/../../pkgs" "$here/../../nix" "$fixture/"
+cp -r "$here/../../pkgs" "$here/../../nix" "$here/../../runner" "$fixture/"
 
 make_cpu_topology() {
   local root=$1 cores=$2 smt=${3:-2}
@@ -33,7 +33,7 @@ export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_ALLOW_PROTOCOL=file
 export REAL_GIT="$real_git" REMOTES="$scratch/remotes" FETCH_CALLS="$scratch/fetch-calls"
 export PATH="$scratch/bin:$PATH" CALLS="$scratch/calls" PROBE_FAIL=0 BUILD_FAIL=0 CONFIGURE_FAIL=0
 export INFERENIX_KFD_NODES_DIR="$scratch/kfd-empty" ROCM_PATH=
-unset INFERENIX_ENV_FILE INFERENIX_GPU
+unset INFERENIX_CONFIG INFERENIX_GPU
 unset HIP_VISIBLE_DEVICES ROCR_VISIBLE_DEVICES CUDA_VISIBLE_DEVICES GPU_DEVICE_ORDINAL HSA_OVERRIDE_GFX_VERSION
 
 printf '#!%s\n' "$BASH" > "$scratch/bin/cmake"
@@ -253,7 +253,7 @@ run 1 env INFERENIX_KFD_NODES_DIR="$kfd_polaris" native/maya/build.sh
 says "Detected primary AMD GPU 'gfx803', which is not supported by maya."
 [[ ! -s $CALLS ]]
 
-# run.sh --help works with no GPU; missing build reports existing builds; --model works without .env.
+# run.sh --help works with no GPU; missing build reports existing builds; --model works without inferenix.toml.
 run 0 native/maya/run.sh --help
 says 'Usage: native/maya/run.sh'
 says 'SERVER_FLAGS'

@@ -6,6 +6,8 @@ CPU `maya-vision`). Validated on Unsloth `UD-Q4_K_M` and `UD-Q4_K_XL`; for
 `Swift` GGUFs (`Q4_1`/`Q4_K_M`) or Qwen3.8 Flash-Next, see
 [`native/strata/`](../strata/README.md).
 
+`run.sh` requires Python 3.11+ for TOML configuration parsing.
+
 ## 1. Clone and install dependencies
 
 Example on openSUSE (see [Usage](USAGE.md#dependencies) for the full package list):
@@ -21,7 +23,7 @@ sudo zypper install \
   python3 python3-pip
 ```
 
-Create `.venv` if your system Python lacks `jinja2` and `regex`:
+Create `.venv` if your system Python 3.11+ lacks `jinja2` and `regex`:
 
 ```bash
 python3 -m venv .venv
@@ -41,7 +43,7 @@ override and `--jobs N` to change parallelism (default: physical cores minus 1):
 ## 3. Launch and check readiness
 
 Pass a compatible Unsloth GGUF directly (add `--mmproj PATH` for CPU vision),
-or set `INFERENIX_MODEL_INKLING2MINI` in `.env` and run `./native/maya/run.sh`:
+or set `inkling2mini.model` in `inferenix.toml` and run `./native/maya/run.sh`:
 
 ```bash
 ./native/maya/run.sh --model /path/to/Inkling-2-Mini-UD-Q4_K_M.gguf

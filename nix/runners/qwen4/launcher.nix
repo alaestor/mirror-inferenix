@@ -6,8 +6,7 @@
 let
   strataSrc = strata.src;
   vision = strata.vision;
-  launcherCommon = ../launcher-common.sh;
-  serviceCommon = ../service-launcher.sh;
+  runnerPkg = import ../runner-pkg.nix { inherit pkgs; };
   python = pkgs.python3.withPackages (ps: [
     ps.numpy
     ps.jinja2
@@ -40,17 +39,11 @@ let
   };
   prepare = pkgs.writeShellApplication {
     name = "strata-prepare-qwen4";
-    extraShellCheckFlags = [ "-x" ];
-    runtimeInputs = [
-      pkgs.coreutils
-    ];
     text = ''
-      qwen4_python=${strataPython}/bin/strata-qwen4-python
-      qwen4_tools=${runtimeAssets}/terminal/tools
-      qwen4_data=${runtimeAssets}/terminal/data
-      source ${launcherCommon}
-      source ${./qwen4-inputs.sh}
-      ${builtins.readFile ./qwen4-prepare.sh}
+      export INFERENIX_RT_PYTHON=${strataPython}/bin/strata-qwen4-python
+      export INFERENIX_RT_TOOLS_DIR=${runtimeAssets}/terminal/tools
+      export INFERENIX_RT_DATA_DIR=${runtimeAssets}/terminal/data
+      exec ${runnerPkg}/bin/inferenix-runner prepare-qwen4 "$@"
     '';
   };
   mkServe =
@@ -59,45 +52,18 @@ let
     }:
     pkgs.writeShellApplication {
       name = "strata-qwen4";
-      extraShellCheckFlags = [ "-x" ];
-      runtimeInputs = [
-        pkgs.coreutils
-        pkgs.jq
-      ]
-      ++ pkgs.lib.optionals supervised [
+      runtimeInputs = pkgs.lib.optionals supervised [
         pkgs.systemd
-        pkgs.nix
       ];
       text = ''
-        source ${launcherCommon}
-        source ${./qwen4-inputs.sh}
-        qwen4_run() {
-          ${
-            if supervised then
-              ''
-                source ${serviceCommon}
-                export STRATA_SERVICE_ROOT="''${STRATA_SERVICE_ROOT:-''${0%/bin/*}}"
-                strata_service_run strata-qwen4.service \
-                  -p "MemoryMax=$(inferenix_memory_max_value "''${STRATA_QWEN4_MEMORY_MAX:-}")" -p MemorySwapMax=0 \
-                  "$@"
-              ''
-            else
-              ''
-                if [[ -n ''${STRATA_QWEN4_MEMORY_MAX:-} ]]; then
-                  qwen4_warn 'INFERENIX_MEMORY_MAX applies only to the systemd launcher. Set a systemd or container memory limit instead.'
-                fi
-                exec "$@"
-              ''
-          }
-        }
-        qwen4_engine=${strata}/bin/strata
-        qwen4_backend=${strata.backend or "hip"}
-        qwen4_vision=${vision}/bin/strata-vision
-        qwen4_python=${strataPython}/bin/strata-qwen4-python
-        qwen4_data=${runtimeAssets}/terminal/data
-        qwen4_sd_cli=${if sdCli != null then "${sdCli}/bin/sd-cli" else ""}
-        qwen4_sd_backend=${if sdCli != null then sdCli.backend else "hip"}
-        qwen4_sd_missing_hint=${
+        export INFERENIX_RT_ENGINE=${strata}/bin/strata
+        export INFERENIX_RT_BACKEND=${strata.backend or "hip"}
+        export INFERENIX_RT_VISION=${vision}/bin/strata-vision
+        export INFERENIX_RT_PYTHON=${strataPython}/bin/strata-qwen4-python
+        export INFERENIX_RT_DATA_DIR=${runtimeAssets}/terminal/data
+        export INFERENIX_RT_SD_CLI=${if sdCli != null then "${sdCli}/bin/sd-cli" else ""}
+        export INFERENIX_RT_SD_BACKEND=${if sdCli != null then sdCli.backend else "hip"}
+        export INFERENIX_RT_SD_MISSING_HINT=${
           pkgs.lib.escapeShellArg (
             if sdCli != null then
               ""
@@ -105,7 +71,9 @@ let
               "Enable services.inferenix.qwen4.enableImages = true (or pass sdCli to the runner)."
           )
         }
-        ${builtins.readFile ./qwen4-serve.sh}
+        export INFERENIX_RT_SUPERVISED=${if supervised then "1" else "0"}
+        export INFERENIX_RT_SYSTEMD_MODE=nix
+        exec ${runnerPkg}/bin/inferenix-runner qwen4 "$@"
       '';
     };
 in

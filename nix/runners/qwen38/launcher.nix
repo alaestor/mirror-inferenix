@@ -6,8 +6,7 @@
 let
   strataSrc = strata.src;
   vision = strata.vision;
-  launcherCommon = ../launcher-common.sh;
-  serviceCommon = ../service-launcher.sh;
+  runnerPkg = import ../runner-pkg.nix { inherit pkgs; };
   python = pkgs.python3.withPackages (ps: [
     ps.numpy
     ps.jinja2
@@ -38,19 +37,19 @@ let
       exec ${python}/bin/python3 "$@"
     '';
   };
+  preflight = pkgs.writeShellApplication {
+    name = "strata-qwen38-preflight";
+    text = ''
+      exec ${runnerPkg}/bin/inferenix-runner memory-preflight -- "$@"
+    '';
+  };
   prepare = pkgs.writeShellApplication {
     name = "strata-prepare-qwen38";
-    extraShellCheckFlags = [ "-x" ];
-    runtimeInputs = [
-      pkgs.coreutils
-    ];
     text = ''
-      qwen38_python=${strataPython}/bin/strata-qwen38-python
-      qwen38_pack_tools=${runtimeAssets}/terminal/tools
-      qwen38_pack_data=${runtimeAssets}/terminal/data
-      source ${launcherCommon}
-      source ${./qwen38-inputs.sh}
-      ${builtins.readFile ./qwen38-prepare.sh}
+      export INFERENIX_RT_PYTHON=${strataPython}/bin/strata-qwen38-python
+      export INFERENIX_RT_TOOLS_DIR=${runtimeAssets}/terminal/tools
+      export INFERENIX_RT_DATA_DIR=${runtimeAssets}/terminal/data
+      exec ${runnerPkg}/bin/inferenix-runner prepare-qwen38 "$@"
     '';
   };
   mkServe =
@@ -59,44 +58,17 @@ let
     }:
     pkgs.writeShellApplication {
       name = "strata-qwen38";
-      extraShellCheckFlags = [ "-x" ];
-      runtimeInputs = [
-        pkgs.coreutils
-        pkgs.jq
-      ]
-      ++ pkgs.lib.optionals supervised [
+      runtimeInputs = pkgs.lib.optionals supervised [
         pkgs.systemd
-        pkgs.nix
       ];
       text = ''
-        source ${launcherCommon}
-        source ${./qwen38-inputs.sh}
-        qwen38_run() {
-          ${
-            if supervised then
-              ''
-                source ${serviceCommon}
-                export STRATA_SERVICE_ROOT="''${STRATA_SERVICE_ROOT:-''${0%/bin/*}}"
-                strata_service_run strata-qwen38.service \
-                  -p "MemoryMax=$(inferenix_memory_max_value "''${STRATA_QWEN38_MEMORY_MAX:-}")" -p MemorySwapMax=0 \
-                  ${pkgs.bash}/bin/bash ${./memory-preflight.sh} "$@"
-              ''
-            else
-              ''
-                if [[ -n ''${STRATA_QWEN38_MEMORY_MAX:-} ]]; then
-                  qwen38_warn 'INFERENIX_MEMORY_MAX applies only to the systemd launcher. Set a systemd or cgroup memory limit instead.'
-                fi
-                exec "$@"
-              ''
-          }
-        }
-        qwen38_engine=${strata}/bin/strata
-        qwen38_backend=${strata.backend or "hip"}
-        qwen38_vision=${vision}/bin/strata-vision
-        qwen38_python=${strataPython}/bin/strata-qwen38-python
-        qwen38_sd_cli=${if sdCli != null then "${sdCli}/bin/sd-cli" else ""}
-        qwen38_sd_backend=${if sdCli != null then sdCli.backend else "hip"}
-        qwen38_sd_missing_hint=${
+        export INFERENIX_RT_ENGINE=${strata}/bin/strata
+        export INFERENIX_RT_BACKEND=${strata.backend or "hip"}
+        export INFERENIX_RT_VISION=${vision}/bin/strata-vision
+        export INFERENIX_RT_PYTHON=${strataPython}/bin/strata-qwen38-python
+        export INFERENIX_RT_SD_CLI=${if sdCli != null then "${sdCli}/bin/sd-cli" else ""}
+        export INFERENIX_RT_SD_BACKEND=${if sdCli != null then sdCli.backend else "hip"}
+        export INFERENIX_RT_SD_MISSING_HINT=${
           pkgs.lib.escapeShellArg (
             if sdCli != null then
               ""
@@ -104,7 +76,10 @@ let
               "Enable services.inferenix.qwen38.enableImages = true (or pass sdCli to the runner)."
           )
         }
-        ${builtins.readFile ./qwen38-serve.sh}
+        export INFERENIX_RT_SUPERVISED=${if supervised then "1" else "0"}
+        export INFERENIX_RT_SYSTEMD_MODE=nix
+        export INFERENIX_RT_PREFLIGHT_CMD=${preflight}/bin/strata-qwen38-preflight
+        exec ${runnerPkg}/bin/inferenix-runner qwen38 "$@"
       '';
     };
 in

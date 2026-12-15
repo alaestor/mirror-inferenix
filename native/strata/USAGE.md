@@ -17,7 +17,7 @@ packages or download model weights.
   Git >= 2.29, GNU coreutils, `grep`, `util-linux`, `jq`, `tar`, `patch`,
   CMake >= 3.24, Ninja, C/C++20 toolchain, and ROCm HIP (`hipcc`,
   `rocm-hip-devel`, `hipblas-devel`, `rocblas-devel`, `hipblaslt-devel`).
-- **Qwen4 / Qwen3.8 Flash-Next only:** Python 3 (`venv`/`pip`, with `numpy`,
+- **Qwen4 / Qwen3.8 Flash-Next only:** Python 3.11+ (`venv`/`pip`, with `numpy`,
   `jinja2`, `regex`, `pyyaml`, `tqdm`, `requests`, `pillow`, `psutil`, and
   `zstandard` for pack preparation and Strata's HTTP server) and a systemd user
   manager.
@@ -39,82 +39,80 @@ packages or download model weights.
 
 ## Config files & profiles
 
-Copy [`.env.template`](../../.env.template) to `.env`. Relative paths resolve
+Copy [`inferenix.toml.example`](../../inferenix.toml.example) to `inferenix.toml`. Relative paths resolve
 from the checkout root; absolute paths work anywhere without moving downloads.
 
-- **Separate profiles:** Pass `--env-file PATH` (to prepare or serve) or set
-  `INFERENIX_ENV_FILE`. The flag wins over the variable, and either replaces
-  `.env` completely (configs are never layered).
-- **Trust note:** Scripts source the selected config as Bash—only use configs
-  you trust.
+- **Separate profiles:** Pass `--config PATH` (to prepare or serve) or set
+  `INFERENIX_CONFIG`. The flag wins over the variable, and either replaces
+  `inferenix.toml` completely (configs are never layered).
 
 ## Qwen4 & Qwen3.8 Flash-Next
 
 - **Shards & pack directory:** Keep both GGUF shards in one directory with
-  their original filenames and point `INFERENIX_MODEL_<FAMILY>` at shard 1.
-  `INFERENIX_PREPARED_DIR_QWEN4` defaults to
+  their original filenames and point `<family>.model` at shard 1.
+  `qwen4.prepared_dir` defaults to
   `${XDG_DATA_HOME:-$HOME/.local/share}/inferenix/qwen4` (and `qwen38` defaults
   to `.../unbiased-strata/qwen38`); point to the parent directory containing
   the prepared pack, using a fresh directory per set of weights. For `qwen4`
-  with standalone n-gram tables, set `INFERENIX_PLE_MODEL_QWEN4`.
+  with standalone n-gram tables, set `qwen4.ple_model`.
 - **Pack preparation:** `./native/strata/prepare-qwen4.sh` and
   `./native/strata/prepare-qwen38.sh` auto-detect `.venv/bin/python`, leave
   source GGUFs untouched, and skip already prepared outputs.
-- **MTP speculative decoding:** Set `INFERENIX_MTP_SOURCE_QWEN4` (shard 1 for
+- **MTP speculative decoding:** Set `qwen4.mtp_source` (shard 1 for
   embedded `blk.40`, a standalone MTP GGUF, or `.safetensors`; enable at
-  runtime with `INFERENIX_USE_MTP_QWEN4=1`) or `INFERENIX_MTP_SOURCE_QWEN38`
+  runtime with `qwen4.use_mtp = true`) or `qwen38.mtp_source`
   (packed `Q2_0` GGUF or raw BF16 tensor directory with `mtp-manifest.json`),
   then rerun prepare.
-- **CPU vision:** Set `INFERENIX_MMPROJ_QWEN4` or `INFERENIX_MMPROJ_QWEN38` to
+- **CPU vision:** Set `qwen4.mmproj` or `qwen38.mmproj` to
   use the built CPU `strata-vision` helper (0 VRAM).
 - **Background service:** Pass `start` to detach (`./native/strata/run.sh qwen4 start`).
   Manage with `status`, `logs`, or `stop`—those three commands do not need a
   GPU or model config. See [Troubleshooting](TROUBLESHOOT.md#qwen-service-or-memory-error)
-  for memory cap tuning (`INFERENIX_MEMORY_MAX_<FAMILY>` and
-  `INFERENIX_RAM_CAP_GIB_<FAMILY>`).
+  for memory cap tuning (`<family>.memory_max` and
+  `<family>.ram_cap_gib`).
 
 ## Image generation (`qwen4`, `qwen38`, `qwenimage21`)
 
 Build the `images` target (`fetch-sources.sh images && build.sh images`) to
-compile `sd-cli` and `sd-server` for the same GPU target, then set `INFERENIX_IMAGE_MODEL` (or
-`_QWEN4` / `_QWEN38` / `_QWENIMAGE21`, or `--image-model`) to a local Qwen-Image-2.1-Turbo GGUF.
+compile `sd-cli` and `sd-server` for the same GPU target, then set `images.model` (or
+`qwen4.images.model` / `qwen38.images.model`, or `--image-model`) to a local Qwen-Image-2.1-Turbo GGUF.
 To serve Qwen-Image-2.1-Turbo standalone without a chat LLM (exposing `/v1/models`,
 `/v1/images/generations`, and `/v1/images/edits`), run `native/strata/run.sh qwenimage21`
-(set `INFERENIX_IMAGE_LLM_VISION` for `/v1/images/edits` with a separate Qwen3-VL
-`mmproj` GGUF, and pass `--ui` or set `INFERENIX_IMAGE_UI=1` to also serve the
+(set `images.llm_vision` for `/v1/images/edits` with a separate Qwen3-VL
+`mmproj` GGUF, and pass `--ui` or set `qwenimage21.ui = true` to also serve the
 bundled local web UI from `frontends/qwenimage21/index.html` at `/`).
 Place `qwen_image_2.1_vae_bf16.safetensors` and
 `Qwen3-VL-8B-Instruct-UD-Q4_K_XL.gguf` in the same directory for automatic
-discovery, or set `INFERENIX_IMAGE_VAE` and `INFERENIX_IMAGE_LLM` explicitly
+discovery, or set `images.vae` and `images.llm` explicitly
 (see [`docs/models.md`](../../docs/models.md)).
 
 Requests hit `POST /v1/images/generations` and are serialized with chat on the
-GPU. `INFERENIX_IMAGE_GPU_POLICY` defaults to `auto` (resolves to `keep` if
+GPU. `images.gpu_policy` defaults to `auto` (resolves to `keep` if
 enough VRAM is free, else `unload` on AMD HIP with conversation KV state saved
-and restored; `shrink` is NVIDIA CUDA only). `INFERENIX_IMAGE_RELOAD` defaults
-to `lazy` (`eager` reloads immediately after generation). `INFERENIX_IMAGE_OFFLOAD`
-defaults to `1` (`--offload-to-cpu`, staging one model onto the GPU at a time
-to preserve VRAM headroom; set `0` to keep all weights resident).
-`INFERENIX_IMAGE_MMAP` defaults to `1` (`--mmap`, memory-mapping GGUF weights
+and restored; `shrink` is NVIDIA CUDA only). `images.reload` defaults
+to `lazy` (`eager` reloads immediately after generation). `images.offload`
+defaults to `true` (`--offload-to-cpu`, staging one model onto the GPU at a time
+to preserve VRAM headroom; set `false` to keep all weights resident).
+`images.mmap` defaults to `true` (`--mmap`, memory-mapping GGUF weights
 from page cache to cut tensor load time and avoid ~8 GiB anonymous RAM spikes;
-set `0` or `--no-image-mmap` to disable).
-`INFERENIX_IMAGE_VAE_TILING` defaults to `0` on HIP/CUDA (`1` on Vulkan); set
-`1` (or `--image-vae-tiling`) to pass `--vae-tiling --vae-tile-overlap 0.25`
+set `false` or `--no-image-mmap` to disable).
+`images.vae_tiling` defaults to `false` on HIP/CUDA (`true` on Vulkan); set
+`true` (or `--image-vae-tiling`) to pass `--vae-tiling --vae-tile-overlap 0.25`
 and keep `wan_vae` decode under 500 MiB VRAM (needed for 1024×1024 on 16 GiB
 CUDA).
 
 ## Inkling 2 Mini
 
-No pack preparation, Python environment, or systemd user service is needed.
+No pack preparation, Python packages beyond Python 3.11+, or systemd user service is needed.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| `INFERENIX_MODEL_INKLING2MINI` | *(required)* | Single local GGUF (or `--model PATH`) |
-| `INFERENIX_CTX_INKLING2MINI` | `4096` | Context window in tokens |
-| `INFERENIX_KV_INKLING2MINI` | `auto` | `auto`, `fp8`, or `fp16` on HIP (`q4_0` unsupported) |
-| `INFERENIX_VRAM_RESERVE_MIB_INKLING2MINI` | `4096` | Reserved VRAM headroom in MiB |
-| `INFERENIX_DRAFT_INKLING2MINI` | *(unset)* | Optional native Strata drafter |
-| `INFERENIX_TEMPERATURE` / `TOP_P` / `TOP_K` / etc. | *(model-card)* | Shared or `_INKLING2MINI` sampling overrides |
+| `inkling2mini.model` | *(required)* | Single local GGUF (or `--model PATH`) |
+| `inkling2mini.ctx` | `4096` | Context window in tokens |
+| `inkling2mini.kv` | `auto` | `auto`, `fp8`, or `fp16` on HIP (`q4_0` unsupported) |
+| `inkling2mini.vram_reserve_mib` | `4096` | Reserved VRAM headroom in MiB |
+| `inkling2mini.draft` | *(unset)* | Optional native Strata drafter |
+| `shared.temperature`, `shared.top_p`, `shared.top_k` | *(model-card)* | Shared or `[inkling2mini]` sampling overrides |
 
 Pass extra engine flags after `--`:
 

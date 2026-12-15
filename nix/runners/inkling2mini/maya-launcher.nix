@@ -5,6 +5,7 @@
 }:
 let
   mayaSrc = engine.src;
+  runnerPkg = import ../runner-pkg.nix { inherit pkgs; };
   python = pkgs.python3.withPackages (ps: [
     ps.jinja2
     ps.regex
@@ -29,19 +30,13 @@ let
 in
 pkgs.writeShellApplication {
   name = "inkling2mini-maya";
-  extraShellCheckFlags = [ "-x" ];
-  runtimeInputs = [
-    pkgs.coreutils
-    pkgs.jq
-  ];
   text = ''
-    maya_engine=${engine}/bin/maya-ik2
-    maya_vision=${vision}/bin/maya-vision
-    maya_python=${mayaPython}/bin/inkling2mini-maya-python
-    maya_server=${runtimeAssets}/serve/server.py
-    maya_tokenizer_tool=${runtimeAssets}/tools/strata_tokenizer.py
-    maya_chat_template=${runtimeAssets}/tools/ik2/chat_template.jinja
-    source ${../launcher-common.sh}
-    ${builtins.readFile ./maya-launch.sh}
+    export INFERENIX_RT_ENGINE=${engine}/bin/maya-ik2
+    export INFERENIX_RT_VISION=${vision}/bin/maya-vision
+    export INFERENIX_RT_PYTHON=${mayaPython}/bin/inkling2mini-maya-python
+    export INFERENIX_RT_SERVER_PY=${runtimeAssets}/serve/server.py
+    export INFERENIX_RT_TOKENIZER_TOOL=${runtimeAssets}/tools/strata_tokenizer.py
+    export INFERENIX_RT_CHAT_TEMPLATE=${runtimeAssets}/tools/ik2/chat_template.jinja
+    exec ${runnerPkg}/bin/inferenix-runner inkling2mini-maya "$@"
   '';
 }

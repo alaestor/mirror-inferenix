@@ -5,7 +5,7 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
 
 usage() {
   cat <<'HELP'
-Usage: native/maya/run.sh [--gpu TARGET] [--env-file PATH] [--model PATH] [--mmproj PATH] [--model-name NAME] [SERVER_FLAGS...] [-- ENGINE_FLAGS...]
+Usage: native/maya/run.sh [--gpu TARGET] [--config PATH] [--model PATH] [--mmproj PATH] [--model-name NAME] [SERVER_FLAGS...] [-- ENGINE_FLAGS...]
 HELP
 }
 
@@ -37,63 +37,68 @@ done
 if [[ -n $explicit_gpu ]]; then native_gpu "$explicit_gpu"; fi
 set -- "${args[@]}"
 
-runners=$repo/nix/runners
-# shellcheck source=nix/runners/launcher-common.sh
-source "$runners/launcher-common.sh"
+for arg; do
+  case $arg in
+    --) break ;;
+    --engine|--engine=*)
+      printf '%s\n' 'inferenix: --engine is managed by this runner. Pass engine flags after --.' >&2
+      exit 2
+      ;;
+  esac
+done
 
-# shellcheck disable=SC2034
-maya_usage_cmd='native/maya/run.sh'
-# shellcheck disable=SC2034
-maya_has_gpu_flag=1
+py=$(native_python)
+native_require "$py"
+export PYTHONPATH="$repo/runner${PYTHONPATH:+:$PYTHONPATH}"
+export INFERENIX_RT_USAGE_CMD='native/maya/run.sh'
+export INFERENIX_RT_HAS_GPU_FLAG=1
 
-build=
-maya_src=
-maya_engine=
-maya_vision=
-maya_python=
-maya_server=
-maya_tokenizer_tool=
-maya_chat_template=
+for arg; do
+  case $arg in
+    --) break ;;
+    -h|--help) exec "$py" -m inferenix inkling2mini-maya "$@" ;;
+  esac
+done
 
-inkling2mini_maya_preflight() {
-  local resolved_env='' existing build_cmd
-  if [[ -z $explicit_gpu ]]; then
-    inferenix_apply INKLING2MINI GPU resolved_env
+cfg_gpu=''
+if [[ -z $explicit_gpu ]]; then
+  cfg_gpu=$("$py" -m inferenix get-gpu inkling2mini "$@" 2>/dev/null || true)
+fi
+native_resolve_gpu maya "${explicit_gpu:-$cfg_gpu}"
+native_apply_auto_visible_device
+
+build="$work/build/$gpu/maya"
+maya_src=''
+if [[ -f $build/ready ]]; then
+  IFS= read -r maya_src < "$build/ready"
+fi
+if [[ ! -f $build/ready || -z $maya_src ]]; then
+  existing=$(native_existing_builds "$work" maya)
+  if (( native_gpu_auto )); then
+    build_cmd='native/maya/build.sh'
+  else
+    build_cmd="native/maya/build.sh --gpu $gpu"
   fi
-  native_resolve_gpu maya "${explicit_gpu:-$resolved_env}"
-  native_apply_auto_visible_device
-  build="$work/build/$gpu/maya"
-  if [[ -f $build/ready ]]; then
-    IFS= read -r maya_src < "$build/ready"
+  if [[ -n $existing ]]; then
+    native_fail "No completed Maya build for $gpu. Run $build_cmd (existing builds: $existing)."
+  else
+    native_fail "No completed Maya build for $gpu. Run $build_cmd."
   fi
-  if [[ ! -f $build/ready || -z $maya_src ]]; then
-    existing=$(native_existing_builds "$work" maya)
-    if (( native_gpu_auto )); then
-      build_cmd='native/maya/build.sh'
-    else
-      build_cmd="native/maya/build.sh --gpu $gpu"
-    fi
-    if [[ -n $existing ]]; then
-      native_fail "No completed Maya build for $gpu. Run $build_cmd (existing builds: $existing)."
-    else
-      native_fail "No completed Maya build for $gpu. Run $build_cmd."
-    fi
-    return
-  fi
-  maya_engine="$build/maya/maya-ik2"
-  maya_vision="$build/vision/bin/maya-vision"
-  maya_python=$(native_python)
-  maya_server="$maya_src/serve/server.py"
-  maya_tokenizer_tool="$maya_src/tools/strata_tokenizer.py"
-  maya_chat_template="$maya_src/tools/ik2/chat_template.jinja"
+fi
 
-  native_require jq realpath stat sha256sum "$maya_python"
-  native_check_runtime "$maya_engine"
-  if ! "$maya_python" -c 'import jinja2, regex' >/dev/null 2>&1; then
-    native_fail "Missing Maya Python dependencies (jinja2, regex) in $maya_python. See native/maya/README.md."
-  fi
-  export PYTHONPATH="$maya_src:$maya_src/tools${PYTHONPATH:+:$PYTHONPATH}"
-}
+maya_engine="$build/maya/maya-ik2"
+maya_vision="$build/vision/bin/maya-vision"
+native_check_runtime "$maya_engine"
+if ! "$py" -c 'import jinja2, regex' >/dev/null 2>&1; then
+  native_fail "Missing Maya Python dependencies (jinja2, regex) in $py. See native/maya/README.md."
+fi
 
-# shellcheck source=nix/runners/inkling2mini/maya-launch.sh
-source "$runners/inkling2mini/maya-launch.sh"
+export PYTHONPATH="$maya_src:$maya_src/tools:$repo/runner${PYTHONPATH:+:$PYTHONPATH}"
+export INFERENIX_RT_ENGINE="$maya_engine"
+export INFERENIX_RT_VISION="$maya_vision"
+export INFERENIX_RT_PYTHON="$py"
+export INFERENIX_RT_SERVER_PY="$maya_src/serve/server.py"
+export INFERENIX_RT_TOKENIZER_TOOL="$maya_src/tools/strata_tokenizer.py"
+export INFERENIX_RT_CHAT_TEMPLATE="$maya_src/tools/ik2/chat_template.jinja"
+
+exec "$py" -m inferenix inkling2mini-maya "$@"

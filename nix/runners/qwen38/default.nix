@@ -14,7 +14,6 @@
       packSource = strata.src;
       qwen38 = import ./launcher.nix { inherit pkgs strata sdCli; };
       inherit (qwen38) python;
-      launcherCommon = ../launcher-common.sh;
       mkServiceLauncher = import ../service-launcher.nix { inherit inputs pkgs system; };
       qwen38Launcher = mkServiceLauncher {
         modelName = "qwen38";
@@ -47,22 +46,6 @@
           }
           ''
             python -m unittest discover -s ${packSource}/terminal/tools -p test_iq_pack.py
-            touch "$out"
-          '';
-      checks.qwen38-runner =
-        pkgs.runCommand "qwen38-runner-tests"
-          {
-            nativeBuildInputs = [
-              pkgs.bash
-              pkgs.gnugrep
-              pkgs.coreutils
-              pkgs.jq
-            ];
-          }
-          ''
-            bash ${./qwen38-test.sh} ${launcherCommon} ${./qwen38-inputs.sh} \
-              ${./qwen38-prepare.sh} ${./qwen38-serve.sh} \
-              ${prepareQwen38}/bin/strata-prepare-qwen38
             touch "$out"
           '';
       devShells.default = pkgs.mkShell {

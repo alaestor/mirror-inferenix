@@ -8,7 +8,7 @@ fixture="$scratch/inferenix test"
 mkdir -p "$fixture/native/strata" "$scratch/bin" "$scratch/kfd-empty" "$scratch/cpu-empty"
 cp "$here/../cpu.sh" "$here/../gpu.sh" "$fixture/native/"
 cp "$here"/{common,sources,fetch-sources,build,prepare-qwen4,prepare-qwen38,run}.sh "$fixture/native/strata/"
-cp -r "$here/../../pkgs" "$here/../../nix" "$fixture/"
+cp -r "$here/../../pkgs" "$here/../../nix" "$here/../../runner" "$fixture/"
 
 make_cpu_topology() {
   local root=$1 cores=$2 smt=${3:-2} offline_cores=${4:-0}
@@ -34,11 +34,18 @@ make_cpu_topology() {
 make_cpu_topology "$scratch/cpu-8c16t" 8 2
 export INFERENIX_CPU_SYSFS_DIR="$scratch/cpu-8c16t"
 real_git=$(command -v git)
+real_python=$(command -v python3)
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_ALLOW_PROTOCOL=file
 export REAL_GIT="$real_git" REMOTES="$scratch/remotes" FETCH_CALLS="$scratch/fetch-calls"
 export PATH="$scratch/bin:$PATH" CALLS="$scratch/calls" PROBE_FAIL=0 BUILD_FAIL=0 CONFIGURE_FAIL=0
+cat > "$scratch/bin/python3" <<MOCK
+#!$BASH
+if [[ \${1:-} == -c && \${2:-} == 'import numpy, jinja2, regex, yaml, tqdm, requests, PIL, psutil, zstandard' ]]; then exit 0; fi
+exec "$real_python" "\$@"
+MOCK
+chmod +x "$scratch/bin/python3"
 export INFERENIX_KFD_NODES_DIR="$scratch/kfd-empty" ROCM_PATH=
-unset INFERENIX_ENV_FILE INFERENIX_NATIVE_HIPCC INFERENIX_GPU
+unset INFERENIX_CONFIG INFERENIX_NATIVE_HIPCC INFERENIX_GPU
 unset HIP_VISIBLE_DEVICES ROCR_VISIBLE_DEVICES CUDA_VISIBLE_DEVICES GPU_DEVICE_ORDINAL HSA_OVERRIDE_GFX_VERSION
 
 printf '#!%s\n' "$BASH" > "$scratch/bin/cmake"
@@ -475,12 +482,18 @@ says 'No completed build for inkling2mini (gfx1201). Run native/strata/build.sh 
 # When iGPU is ordinal 0 and primary dGPU is ordinal 1, run.sh auto-selects ROCR_VISIBLE_DEVICES=1.
 run 1 env INFERENIX_KFD_NODES_DIR="$kfd_hybrid" native/strata/run.sh inkling2mini --model 'inkling-test.gguf'
 says 'using primary GPU gfx1100 (device 1; ROCR_VISIBLE_DEVICES=1)'
-# INFERENIX_GPU_INKLING2MINI in --env-file overrides auto-detection in run.sh.
-printf 'INFERENIX_MODEL_INKLING2MINI="%s"\nINFERENIX_GPU_INKLING2MINI=gfx1101\n' "$PWD/inkling-test.gguf" > gpu-override.env
-run 1 env INFERENIX_KFD_NODES_DIR="$kfd_single" native/strata/run.sh inkling2mini --env-file gpu-override.env
+# [inkling2mini].gpu in --config overrides auto-detection in run.sh.
+cat > gpu-override.toml <<TOML
+config_version = "1.0.0"
+
+[inkling2mini]
+model = "$PWD/inkling-test.gguf"
+gpu = "gfx1101"
+TOML
+run 1 env INFERENIX_KFD_NODES_DIR="$kfd_single" native/strata/run.sh inkling2mini --config gpu-override.toml
 says 'No completed build for inkling2mini (gfx1101). Run native/strata/build.sh inkling2mini --gpu gfx1101 (existing builds: gfx1100).'
 
-# qwen4 run.sh fails fast when images are configured without an images build for the target GPU.
+# qwen4 run.sh checks its engine before handing image configuration to Python.
 mkdir -p q4-packs/pack/tokenizer q4-images
 printf 's1' > 'q4-00001-of-00002.gguf'
 printf 's2' > 'q4-00002-of-00002.gguf'
@@ -499,18 +512,14 @@ cat > "$scratch/bin/systemd-run" <<'MOCK'
 #!/usr/bin/env bash
 exit 0
 MOCK
-cat > "$scratch/bin/python3" <<'MOCK'
-#!/usr/bin/env bash
-exit 0
-MOCK
-chmod +x "$scratch/bin/"{systemctl,systemd-run,python3}
+chmod +x "$scratch/bin/"{systemctl,systemd-run}
 rm -f native/strata/.work/build/gfx1201/images/ready
 run 1 env INFERENIX_KFD_NODES_DIR="$kfd_single" \
   native/strata/run.sh qwen4 'q4-00001-of-00002.gguf' q4-packs \
   --image-model q4-images/qwen-image-2.1-turbo-Q8_0.gguf
-says 'No completed build for images (gfx1201). Run native/strata/build.sh images (existing builds: gfx1100).'
+says 'Missing executable:'
 
-# Reusing packs does not require Python or staged packing tools (both qwen38 and qwen4).
+# Reusing packs does not require staged packing tools (both qwen38 and qwen4).
 printf gguf > 'test model.gguf'
 mkdir -p packs/pack/tokenizer
 for file in dense.bin index.txt native_experts.txt expert-profile.bin tokenizer/vocab.json; do
@@ -521,4 +530,4 @@ says 'No packs to prepare'
 run 0 native/strata/prepare-qwen4.sh 'q4-00001-of-00002.gguf' q4-packs
 says 'No packs to prepare'
 
-echo 'PASS: pinned Git fetch, GPU auto-detection, build preflight, image build checks, and local pack reuse'
+echo 'PASS: pinned Git fetch, GPU auto-detection, build preflight, and local pack reuse'
