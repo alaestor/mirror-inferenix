@@ -50,6 +50,8 @@ On `armatus`, the smaller quant fits 684 additional experts within the same GPU 
 
 **Additional `apc` XXS check (same prompt, `STRATA_RDNA23=1`):** With all 10,240 experts resident and a 4 GiB VRAM reserve, MTP decoded 1,024 tokens at **143.2 tok/s**. Reusing the existing Qwen4 DFlash2 pack instead of MTP (`spec=5`, confidence 0.5) decoded 1,024 tokens at **170.5 tok/s** and 2,000 tokens at **166.0 tok/s**. The earlier **212.9 tok/s** result below was for the now-removed ukisai Swift IQ3_S model, not ISTA XXS; it has not been reproduced with ISTA XXS.
 
+**Swift IQ3_XXS retest on `apc`:** The newly downloaded ukisai Swift IQ3_XXS shards were prepared separately and tested with the same prompt, Strata binary, `RDNA23=1`, `ctx=180224`, `prefill=4096`, int8 KV, 4 GiB reserve, and all-resident experts. MTP (`spec=3`) decoded 1,024 / 2,000 tokens at **142.0 / 151.4 tok/s**. With the same DFlash2 pack and `spec=5`, it decoded 1,022 / 2,000 tokens at **143.3 / 145.6 tok/s**, versus ISTA IQ3_XXS's **170.5 / 166.0 tok/s**. DFlash2 accepted 537/747 and 1,089/1,484 Swift draft tokens (71.9% / 73.4%), versus 680/844 and 1,247/1,574 for ISTA (80.6% / 79.2%). The old 212.9 tok/s result used **Swift IQ3_S**, not this IQ3_XXS; its different quant, context/prefill settings, and prompt make it a historical result rather than a controlled comparison. No quality or vision testing was done for the new Swift IQ3_XXS.
+
 ## Qwen4-35B-A3B on `armatus` (Quadro P5000 16 GiB, CUDA 12.8)
 
 All arms ran at `ctx = 180224` (`int8`/`q8_0` KV, 1 GiB VRAM reserve). Strata used `--ple-io direct`, `--spec 4`, `--vram-reserve-mib 1024`, and CPU `strata-vision` (`4` threads). All arms returned `AMBER-7741`; CPU vision returned `Red, green, blue, yellow` in ~1 s.
