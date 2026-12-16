@@ -1,11 +1,12 @@
 {
-  "version": "0.2.29",
+  "version": "0.2.33",
   "owner": "Niko1221",
   "repo": "Strata",
-  "rev": "3f72fa282604d2405e00a73c928c5076bc0c0df0",
-  "hash": "sha256-R6x4TS2vj+8aZYD5hf2Jh5QJ5G9BGKelgNyRwxhM6f0=",
+  "rev": "4f07a6b1821ddb9f367ed113d68341d7761b1ceb",
+  "hash": "sha256-FDaoW9R0OmXOpItJUHw4pEuYBhMrSedDLF4ggmIyowU=",
   "patches": [
     "0002-q4lite-vision-close-ignore-oserror.patch",
-    "0003-rdna23-allow-7900-xtx.patch"
+    "0003-rdna23-allow-7900-xtx.patch",
+    "0004-guard-optional-hipblaslt.patch"
   ]
 }

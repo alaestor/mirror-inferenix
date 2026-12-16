@@ -4,7 +4,26 @@ include_toc: true
 
 # Benchmarks
 
-Validated local inference measurements on `apc` and `armatus` (recorded 2026-12-04, updated 2026-12-15). The reproducible Qwen4 baseline protocol is in [benchmark methodology](benchmark-methodology.md); the older results below used different protocols and should not be ranked together. Historical Inkling results are in [defunct benchmarks](benchmarks-defunct.md).
+Validated local inference measurements on `apc` and `armatus` (recorded 2026-12-04, updated 2026-12-16). The reproducible Qwen4 baseline protocol is in [benchmark methodology](benchmark-methodology.md); the older results below used different protocols and should not be ranked together. Historical Inkling results are in [defunct benchmarks](benchmarks-defunct.md).
+
+## Strata v0.2.33 pin check (APC, 2026-12-16)
+
+On the RX 7900 XTX, we replayed the [v1 workloads](benchmark-methodology.md)
+with the new [Strata pin](../pkgs/strata/q4lite-source.json) and packaged
+offline server. Each model used a fresh process, the same prepared IQ3_S
+and MTP packs, verified first-shard hashes and engine settings as on Dec. 15.
+No other inference service, build or checksum ran during measurement.
+
+| Model | v0.2.29 decode tok/s | v0.2.33 decode tok/s | v0.2.33 needle prefill tok/s | Highest observed VRAM |
+|---|---:|---:|---:|---:|
+| Qwen4 ISTA | 151.2, 152.5 | 201.9, 208.0 | 1,977 | 20.95 GiB |
+| Qwen3.8 Swift | 50.1, 47.0 | 62.7, 60.7 | 427 | 21.28 GiB |
+
+All four scored decodes reached 1,024 tokens. Both needle responses matched
+exactly. [Per-run results](../benchmarks/results/2026-12-16-strata-0.2.33.json)
+include request duration and memory sampled after each request, not continuous
+peak memory. Two greedy runs per model in one process show no obvious regression;
+they do not establish a repeatable speedup or validate sampled output quality.
 
 ## Controlled baseline (Qwen4 v1, 2026-12-15)
 
@@ -70,7 +89,7 @@ APC's needle prefill fell from 444 tok/s in the excluded pilot to 148 tok/s in t
 | `apc` | Ryzen 7 5800X3D (8C/16T), 62 GiB (18 GiB swap) | RX 7900 XTX 24 GiB (`gfx1100`, ~2.3 GiB desktop VRAM), PCIe 4.0 x16 | Linux 7.3.7, ROCm 7.2.3 |
 | `armatus` | Core i7-7820HQ (4C/8T), 62 GiB (0 swap) | Quadro P5000 16 GiB (`sm_61`, ~10 MiB idle VRAM), PCIe 3.0 x16 | Linux 6.18.66, NVIDIA 580.196.07, CUDA 12.8 |
 
-- **Strata `q4_lite` / `flash_next` + `strata-vision`:** `Niko1221/Strata` pinned at `v0.2.29` (`3f72fa28`, [pkgs/strata/q4lite-source.json](../pkgs/strata/q4lite-source.json); prior `apc` Qwen4 runs measured on `v0.2.26` `119f81f2`). Built with `STRATA_Q6K_EXPERTS=ON` (and `STRATA_EXPERIMENTAL_SM60=ON` on `armatus`); `strata-vision` is CPU-only.
+- **Strata `q4_lite` / `flash_next` + `strata-vision`:** `Niko1221/Strata` measured at `v0.2.29` (`3f72fa28`; prior `apc` Qwen4 runs measured on `v0.2.26` `119f81f2`). Built with `STRATA_Q6K_EXPERTS=ON` (and `STRATA_EXPERIMENTAL_SM60=ON` on `armatus`); `strata-vision` is CPU-only.
 - **UnbiasedStrata `0.1.45-poly.1`:** `robertkarl/UnbiasedStrata` @ `9f751922` + `robertkarl/llama.cpp` @ `db1f382b`, `STRATA_DENSE_F32=1` on `sm_61`.
 - **`stable-diffusion.cpp` (`sd-cli`):** `leejet/stable-diffusion.cpp` @ `2988060` + `leejet/ggml` @ `d25b121c` ([pkgs/stable-diffusion-cpp/sources.json](../pkgs/stable-diffusion-cpp/sources.json)), `SD_HIPBLAS=ON` (`gfx1100`) on `apc` and `SD_CUDA=ON` (`sm_61`, CUDA 12.8) on `armatus`.
 - **Upstream `llama.cpp` (comparison only):** `ggml-org/llama.cpp` @ `66f43d51`, CUDA 12.8 `sm_61`.
