@@ -81,7 +81,7 @@ in
     experimentalSm60 = lib.mkOption {
       type = lib.types.bool;
       default = false;
-      description = "Enable UnbiasedStrata's experimental Pascal/Volta (`sm_60`/`sm_61`/`sm_70`) CUDA build path.";
+      description = "Enable Strata's experimental Pascal/Volta (`sm_60`/`sm_61`/`sm_70`) CUDA build path.";
     };
 
     enableImages = lib.mkEnableOption "Qwen-Image-2.1-Turbo image generation via stable-diffusion.cpp (`sd-cli`)";

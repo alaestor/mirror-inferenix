@@ -12,6 +12,7 @@
   geometry ? "q4_lite",
   gpuArch ? if backend == "cuda" then "89" else "gfx1100",
   experimentalSm60 ? false,
+  diagnosticsOnly ? false,
 }:
 assert lib.assertOneOf "backend" backend [
   "hip"
@@ -26,6 +27,7 @@ let
   useCuda = backend == "cuda";
   isQ4Lite = geometry == "q4_lite";
   geometrySlug = if isQ4Lite then "q4lite" else "flash";
+  targets = if diagnosticsOnly then "strata-device native_expert_parity" else "strata";
   rocm = rocmPackages;
   effectiveStdenv = if useCuda then cudaPackages.backendStdenv else stdenv;
   pin = builtins.fromJSON (builtins.readFile ./q4lite-source.json);
@@ -88,7 +90,7 @@ let
   };
 in
 effectiveStdenv.mkDerivation {
-  pname = "strata-${geometrySlug}-${if useCuda then "cuda" else "hip"}";
+  pname = "strata-${geometrySlug}${lib.optionalString diagnosticsOnly "-diagnostics"}-${backend}";
   inherit (pin) version;
   inherit src;
   sourceRoot = "source/engine";
@@ -120,7 +122,8 @@ effectiveStdenv.mkDerivation {
     "-DSTRATA_ENABLE_HIP=${if useHip then "ON" else "OFF"}"
     "-DSTRATA_ENABLE_CUDA=${if useCuda then "ON" else "OFF"}"
     "-DSTRATA_NATIVE_EXPERTS=ON"
-    "-DSTRATA_BUILD_TESTS=OFF"
+    # Only the parity diagnostic needs the vendored ggml reference kernels.
+    "-DSTRATA_BUILD_TESTS=${if diagnosticsOnly then "ON" else "OFF"}"
     "-DSTRATA_PORTABLE=ON"
     "-DSTRATA_GEOMETRY=${geometry}"
     "-DSTRATA_Q6K_EXPERTS=ON"
@@ -140,13 +143,13 @@ effectiveStdenv.mkDerivation {
     runHook preBuild
     jobs="$NIX_BUILD_CORES"
     if [ "$jobs" -eq 0 ] || [ "$jobs" -gt 6 ]; then jobs=6; fi
-    cmake --build . --target strata --parallel "$jobs"
+    cmake --build . --target ${targets} --parallel "$jobs"
     runHook postBuild
   '';
 
   installPhase = ''
     runHook preInstall
-    install -Dm755 strata "$out/bin/strata"
+    install -Dm755 -t "$out/bin" ${targets}
     for so in *.so; do
       if [ -f "$so" ]; then
         install -Dm755 "$so" "$out/bin/$so"
@@ -166,6 +169,6 @@ effectiveStdenv.mkDerivation {
     } ${if useCuda then "CUDA" else "HIP"} engine";
     license = lib.licenses.mit;
     platforms = [ "x86_64-linux" ];
-    mainProgram = "strata";
+    mainProgram = if diagnosticsOnly then "strata-device" else "strata";
   };
 }

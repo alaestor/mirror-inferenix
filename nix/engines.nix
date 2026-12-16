@@ -2,14 +2,12 @@
   perSystem =
     { pkgs, ... }:
     let
-      strata = pkgs.callPackage ../pkgs/strata-unbiased { };
-      frontend = strata.override { frontendOnly = true; };
       q4lite = pkgs.callPackage ../pkgs/strata/q4lite.nix { };
       flash = pkgs.callPackage ../pkgs/strata/q4lite.nix { geometry = "flash_next"; };
       sdCli = pkgs.callPackage ../pkgs/stable-diffusion-cpp { };
       gpuCheck = pkgs.writeShellApplication {
         name = "strata-check-gpu";
-        runtimeInputs = [ strata ];
+        runtimeInputs = [ (flash.override { diagnosticsOnly = true; }) ];
         text = ''
           strata-device
           for pair in q4_K/q5_1 q5_K/q5_1 q6_K/q5_1; do
@@ -20,8 +18,6 @@
     in
     {
       packages = {
-        strata-unbiased = strata;
-        strata-unbiased-frontend = frontend;
         strata-q4lite = q4lite;
         strata-flash = flash;
         strata-vision = q4lite.vision;
@@ -35,34 +31,10 @@
       };
       formatter = pkgs.nixfmt;
       checks = {
-        strata-unbiased = strata;
+        strata-flash = flash;
+        strata-q4lite = q4lite;
         strata-vision = q4lite.vision;
-        frontend = frontend.overrideAttrs (old: {
-          pname = "strata-frontend-tests";
-          nativeBuildInputs = old.nativeBuildInputs ++ [
-            pkgs.python3
-            pkgs.curl
-          ];
-          postPatch = "patchShebangs frontend/tests";
-          buildPhase = ''
-            runHook preBuild
-            cmake --build . --target unbiased-strata engine_test literals_test picture_cache_test hy4_sampling_test sampling_defaults_test --parallel 4
-            runHook postBuild
-          '';
-          doCheck = true;
-          checkPhase = ''
-            runHook preCheck
-            ./engine_test "$PWD/../frontend/tests/fake-engine.py"
-            ./literals_test
-            ./picture_cache_test
-            ./hy4_sampling_test
-            ./sampling_defaults_test
-            python3 ../frontend/tests/sampling-defaults-e2e.py "$PWD/unbiased-strata"
-            bash ../frontend/tests/e2e.sh "$PWD/unbiased-strata"
-            runHook postCheck
-          '';
-          installPhase = "touch $out";
-        });
+        strata-gpu-diagnostics = gpuCheck;
       };
     };
 }

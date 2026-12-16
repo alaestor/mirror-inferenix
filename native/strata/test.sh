@@ -79,8 +79,6 @@ set -eu
 args=("$@")
 for i in "${!args[@]}"; do
   case ${args[i]} in
-    https://github.com/robertkarl/UnbiasedStrata.git) remote=upstream ;;
-    https://github.com/robertkarl/llama.cpp.git) remote=llama ;;
     https://github.com/Niko1221/Strata.git) remote=strata ;;
     https://github.com/leejet/stable-diffusion.cpp.git) remote=sd ;;
     https://github.com/leejet/ggml.git) remote=sd_ggml ;;
@@ -89,7 +87,7 @@ for i in "${!args[@]}"; do
   esac
   printf '%s\n' "$remote" >> "$FETCH_CALLS"
   args[i]="file://$REMOTES/$remote"
-  if [[ ($remote == upstream || $remote == sd || $remote == strata) && ${WRONG_FETCH:-0} == 1 ]]; then
+  if [[ ($remote == sd || $remote == strata) && ${WRONG_FETCH:-0} == 1 ]]; then
     args[i+1]=HEAD
   fi
   break
@@ -137,23 +135,11 @@ commit_fixture() {
   git -C "$REMOTES/$1" rev-parse HEAD
 }
 
-mkdir -p "$REMOTES/llama/ggml" "$REMOTES/upstream" \
-  "$REMOTES/strata/engine" "$REMOTES/strata/terminal/tools/vision" "$REMOTES/strata/terminal/serve" \
+mkdir -p "$REMOTES/strata/engine" "$REMOTES/strata/terminal/tools/vision" "$REMOTES/strata/terminal/serve" \
   "$REMOTES/sd_ggml" "$REMOTES/sd"
-for remote in llama upstream strata sd sd_ggml; do
+for remote in strata sd sd_ggml; do
   git init --quiet --template= --object-format=sha1 "$REMOTES/$remote"
 done
-printf '# llama\n' > "$REMOTES/llama/ggml/CMakeLists.txt"
-git -C "$REMOTES/llama" add -- ggml
-llama_pin=$(commit_fixture llama 'Pinned llama.cpp')
-printf '# pinned\n' > "$REMOTES/upstream/CMakeLists.txt"
-git -C "$REMOTES/upstream" add -- CMakeLists.txt
-git -C "$REMOTES/upstream" update-index --add --cacheinfo "160000,$llama_pin,third_party/llama.cpp"
-upstream_pin=$(commit_fixture upstream 'Pinned upstream')
-printf '# newer\n' > "$REMOTES/upstream/CMakeLists.txt"
-git -C "$REMOTES/upstream" add -- CMakeLists.txt
-commit_fixture upstream 'Newer upstream' >/dev/null
-
 printf '# strata-v2 engine\n' > "$REMOTES/strata/engine/CMakeLists.txt"
 printf '# strata-v2 vision\n' > "$REMOTES/strata/terminal/tools/vision/CMakeLists.txt"
 printf '# server\n' > "$REMOTES/strata/terminal/serve/server.py"
@@ -175,13 +161,6 @@ printf '# newer sd\n' > "$REMOTES/sd/CMakeLists.txt"
 git -C "$REMOTES/sd" add -- CMakeLists.txt
 commit_fixture sd 'Newer sd-cpp' >/dev/null
 
-manifest=pkgs/strata-unbiased/sources.json
-jq --arg upstream "$upstream_pin" --arg llama "$llama_pin" \
-  '.upstream.rev = $upstream | .llama.rev = $llama | .patches = ["fixture.patch"]' \
-  "$manifest" > "$scratch/strata.json"
-cp "$scratch/strata.json" "$manifest"
-
-
 jq --arg v2 "$strata_v2_pin" '.rev = $v2 | .patches = []' \
   pkgs/strata/q4lite-source.json > "$scratch/q4lite.json"
 mv "$scratch/q4lite.json" pkgs/strata/q4lite-source.json
@@ -199,14 +178,6 @@ cat > pkgs/stable-diffusion-cpp/patches/fixture.patch <<'PATCH'
 @@ -1 +1 @@
 -# sd-cpp
 +# sd-cpp patched
-PATCH
-
-cat > pkgs/strata-unbiased/patches/fixture.patch <<'PATCH'
---- a/CMakeLists.txt
-+++ b/CMakeLists.txt
-@@ -1 +1 @@
--# pinned
-+# patched pin
 PATCH
 
 # A different commit or a mismatched gitlink must fail before publishing sources.

@@ -38,6 +38,12 @@
         meta.description = "Serve Qwen3.8 via Strata flash_next from local weights and prepared packs";
       };
       legacyPackages.qwen38 = serveQwen38;
+      # Both Qwen runners use this HTTP frontend. Exercise it with the packaged
+      # Python environment and upstream's mock engine, without model weights.
+      checks.frontend = pkgs.runCommand "strata-frontend-tests" { } ''
+        ${qwen38.strataPython}/bin/strata-qwen38-python -m unittest serve.test_model_card_sampling
+        touch "$out"
+      '';
       checks.pack-validation =
         pkgs.runCommand "strata-pack-validation-tests"
           {

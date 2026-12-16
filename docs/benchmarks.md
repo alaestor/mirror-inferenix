@@ -71,7 +71,7 @@ APC's needle prefill fell from 444 tok/s in the excluded pilot to 148 tok/s in t
 | `armatus` | Core i7-7820HQ (4C/8T), 62 GiB (0 swap) | Quadro P5000 16 GiB (`sm_61`, ~10 MiB idle VRAM), PCIe 3.0 x16 | Linux 6.18.66, NVIDIA 580.196.07, CUDA 12.8 |
 
 - **Strata `q4_lite` / `flash_next` + `strata-vision`:** `Niko1221/Strata` pinned at `v0.2.29` (`3f72fa28`, [pkgs/strata/q4lite-source.json](../pkgs/strata/q4lite-source.json); prior `apc` Qwen4 runs measured on `v0.2.26` `119f81f2`). Built with `STRATA_Q6K_EXPERTS=ON` (and `STRATA_EXPERIMENTAL_SM60=ON` on `armatus`); `strata-vision` is CPU-only.
-- **UnbiasedStrata `0.1.45-poly.1`:** `robertkarl/UnbiasedStrata` @ `9f751922` + `robertkarl/llama.cpp` @ `db1f382b` ([pkgs/strata-unbiased/sources.json](../pkgs/strata-unbiased/sources.json)), `STRATA_DENSE_F32=1` on `sm_61`.
+- **UnbiasedStrata `0.1.45-poly.1`:** `robertkarl/UnbiasedStrata` @ `9f751922` + `robertkarl/llama.cpp` @ `db1f382b`, `STRATA_DENSE_F32=1` on `sm_61`.
 - **`stable-diffusion.cpp` (`sd-cli`):** `leejet/stable-diffusion.cpp` @ `2988060` + `leejet/ggml` @ `d25b121c` ([pkgs/stable-diffusion-cpp/sources.json](../pkgs/stable-diffusion-cpp/sources.json)), `SD_HIPBLAS=ON` (`gfx1100`) on `apc` and `SD_CUDA=ON` (`sm_61`, CUDA 12.8) on `armatus`.
 - **Upstream `llama.cpp` (comparison only):** `ggml-org/llama.cpp` @ `66f43d51`, CUDA 12.8 `sm_61`.
 

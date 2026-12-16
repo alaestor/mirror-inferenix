@@ -6,12 +6,11 @@ when launching a runner. Do not add runtime routing.
 ## Layout and configuration
 
 - Put backend recipes in `pkgs/<platform>/default.nix`, with an owner suffix only for
-  forks, such as `pkgs/strata-unbiased/`. Keep source pins, build flags and
+  forks. Keep source pins, build flags and
   ordered source patches in the recipe. Prefer upstream interfaces and
   submit broadly useful HIP fixes upstream. When upstream replaces a local
   fix, remove its patch, tests and docs together unless a runner still needs
-  them. When updating a pin, review its patch series and companion pins,
-  including UnbiasedStrata's llama.cpp gitlink.
+  them. When updating a pin, review its patch series and companion pins.
 - Name runners for the model family, including version and variant where
   needed, such as `qwen38` and `qwenimage21`. Put runner
   wiring under `nix/runners/<family>/`, with a `default.nix` module listed in

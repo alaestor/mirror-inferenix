@@ -7,7 +7,7 @@ deployment, see [nix/USAGE.md](USAGE.md).
 ## Layout & conventions
 
 - **Backend recipes:** Live in `pkgs/<platform>/default.nix` (owner suffix only
-  for forks, e.g. `pkgs/strata-unbiased/`). Keep source pins, build flags, and
+  for forks). Keep source pins, build flags, and
   ordered patches in the recipe; use a package override if only one runner
   needs a build flag or patch.
 - **Runners:** Named for the model family (`qwen4`, `qwen38`,
