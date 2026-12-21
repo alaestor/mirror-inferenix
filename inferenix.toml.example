@@ -6,7 +6,7 @@
 # Setting resolution: CLI flags -> [<family>] -> [shared] (or [images]) -> runner defaults.
 # Full reference: docs/config.md | Schema changelog: docs/config-changelog.md
 
-config_version = "3.0.0"
+config_version = "3.1.0"
 
 # --- Shared defaults (`[shared]`) ---
 # Base settings inherited by all model families unless overridden in the family section or on the CLI.
@@ -112,3 +112,15 @@ port = 8080  # TCP port for the HTTP server.
 # width = 1024  # Default output image width in pixels.
 # height = 1024  # Default output image height in pixels.
 # ui = false  # Serve the bundled local web UI (`frontends/qwenimage21/index.html`) at `/`.
+
+# --- SOV-Omni-1-Mini (`[sovomni1mini]`) ---
+# Audio and text input, text and tool-call output via patched llama.cpp. Inherits `[shared]`; Strata's Host allowlist is not supported.
+[sovomni1mini]
+# model = "~/Downloads/SOV-Omni-1-Mini/SOV-Omni-1-Mini-UD-IQ3_S.gguf"  # Local SOV-Omni-1-Mini decoder GGUF (required).
+# mmproj = "~/Downloads/SOV-Omni-1-Mini/mmproj-SOV-Omni-1-Mini-F16.gguf"  # Required audio encoder/projector GGUF; defaults to the F16 mmproj beside the decoder.
+# model_name = "sov-omni-1-mini"  # Served API model ID.
+# ctx = 8192  # Context window in tokens for the single server slot.
+# kv = "f16"  # Key and value cache format (int8 is an alias for q8_0).
+# gpu_layers = 32  # Number of decoder layers to offload (omitted offloads all; 0 keeps them on CPU).
+# mmproj_offload = true  # Offload the audio encoder/projector to GPU; disable to save VRAM.
+# temperature = 0.0  # Default sampling temperature (greedy for voice-agent use).

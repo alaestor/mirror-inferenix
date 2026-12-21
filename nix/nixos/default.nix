@@ -3,12 +3,14 @@ let
   qwen38Module = ./qwen38.nix;
   qwen4Module = ./qwen4.nix;
   qwenimage21Module = ./qwenimage21.nix;
+  sovomni1miniModule = ./sovomni1mini.nix;
 in
 {
   flake.nixosModules = {
     qwen38 = qwen38Module;
     qwen4 = qwen4Module;
     qwenimage21 = qwenimage21Module;
+    sovomni1mini = sovomni1miniModule;
     default = qwen38Module;
   };
 
@@ -155,8 +157,50 @@ in
       q21ConfigFile = q21Config.services.inferenix.qwenimage21.resolvedConfigFile;
       q21ExecStart = builtins.unsafeDiscardStringContext q21Unit.serviceConfig.ExecStart;
       q21CfgPath = builtins.unsafeDiscardStringContext (toString q21ConfigFile);
+      sovConfig =
+        (inputs.nixpkgs.lib.nixosSystem {
+          inherit system;
+          modules = [
+            sovomni1miniModule
+            {
+              services.inferenix.sovomni1mini = {
+                enable = true;
+                settings.sovomni1mini = {
+                  model = "/models/SOV-Omni-1-Mini-UD-IQ3_S.gguf";
+                  mmproj = "/models/mmproj-SOV-Omni-1-Mini-F16.gguf";
+                };
+              };
+            }
+          ];
+        }).config;
+      sovUnit = sovConfig.systemd.services.inferenix-sovomni1mini;
+      sovConfigFile = sovConfig.services.inferenix.sovomni1mini.resolvedConfigFile;
+      sovExecStart = builtins.unsafeDiscardStringContext sovUnit.serviceConfig.ExecStart;
+      sovCfgPath = builtins.unsafeDiscardStringContext (toString sovConfigFile);
     in
     {
+      checks.nixos-sovomni1mini-module =
+        assert sovUnit.wantedBy == [ ];
+        assert sovUnit.serviceConfig.Restart == "no";
+        assert sovUnit.serviceConfig.MemoryMax == "48G";
+        assert lib.hasInfix "--config ${sovCfgPath}" sovExecStart;
+        assert sovConfig.services.inferenix.sovomni1mini.llamaServerPackage.backend == "hip";
+        pkgs.runCommand "inferenix-nixos-sovomni1mini-module-check"
+          {
+            nativeBuildInputs = [ pkgs.python3 ];
+          }
+          ''
+            export PYTHONPATH=${../../runner}
+            python3 -c '
+from inferenix.config import resolve_family_config
+cfg, _, _ = resolve_family_config("sovomni1mini", "${sovConfigFile}")
+assert cfg["host"] == "127.0.0.1"
+assert cfg["model"] == "/models/SOV-Omni-1-Mini-UD-IQ3_S.gguf"
+assert cfg["mmproj"] == "/models/mmproj-SOV-Omni-1-Mini-F16.gguf"
+'
+            touch "$out"
+          '';
+
       checks.nixos-qwen4-module =
         assert q4Unit.wantedBy == [ ];
         assert q4Unit.serviceConfig.Restart == "no";

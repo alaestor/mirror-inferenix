@@ -60,7 +60,6 @@ class ConfigTests(unittest.TestCase):
         bad_major = self._write("major.toml", 'config_version = "2.0.0"\n')
         with self.assertRaises(ConfigError) as error:
             resolve_family_config("qwen4", bad_major)
-        self.assertIn("3.0.0", str(error.exception))
         self.assertIn(CONFIG_VERSION, str(error.exception))
         self.assertIn("docs/config-changelog.md", str(error.exception))
         self.assertIn("update the config", str(error.exception))

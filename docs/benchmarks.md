@@ -4,7 +4,29 @@ include_toc: true
 
 # Benchmarks
 
-Validated local inference measurements on `apc` and `armatus` (recorded 2026-12-04, updated 2026-12-16). The reproducible Qwen4 baseline protocol is in [benchmark methodology](benchmark-methodology.md); the older results below used different protocols and should not be ranked together. Historical Inkling results are in [defunct benchmarks](benchmarks-defunct.md).
+Validated local inference measurements on `apc` and `armatus` (recorded 2026-12-04, updated 2026-12-21). The reproducible protocols are in [benchmark methodology](benchmark-methodology.md); results from different protocols should not be ranked together. Historical Inkling results are in [defunct benchmarks](benchmarks-defunct.md).
+
+## SOV-Omni-1-Mini pilot (APC, 2026-12-21)
+
+The RX 7900 XTX ran the UD-IQ3_S decoder and F16 audio projector on
+patched llama.cpp `e0c4891` (HIP). Both independent starts followed the
+[v1 pilot protocol](benchmark-methodology.md#sov-omni-1-mini-pilot-v1) at
+8192 context, F16 KV and temperature 0, with thinking disabled per request.
+
+| Start | Startup | Text decode (tok/s) | Text TTFT | Audio decode (tok/s) | Audio TTFT | Audio elapsed | Peak VRAM |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 9.51 s | 38.21 | 0.25 s | 38.10 | 0.93 s | 4.76 s | 19.91 GiB |
+| 2 | 7.21 s | 38.08 | 0.24 s | 36.68 | 0.90 s | 4.88 s | 19.44 GiB |
+
+Both text requests reached their 512-token limit. The 20.459-second audio
+clip produced 147 completion tokens in each run and stopped normally.
+All requests reported zero cached prompt tokens.
+VRAM is total system GPU usage sampled every 200 ms, including desktop
+overhead. The [per-run summaries](../benchmarks/results/2026-12-21-sovomni1mini.json)
+include verified weight hashes, request timings and peak server RSS.
+The private audio and responses remain in ignored local artifacts. This
+confirms the configuration fits and serves audio; output quality, sampled
+workloads, other quants and alternative backends remain untested.
 
 ## Strata v0.2.33 pin check (APC, 2026-12-16)
 

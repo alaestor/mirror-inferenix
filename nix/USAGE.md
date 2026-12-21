@@ -57,6 +57,7 @@ remain unambiguous without encoding hostnames.
 | --- | ---: | --- | --- | --- |
 | `qwen4` | `180224` | `int8` | CPU `strata-vision` | User service (`48G` cap, 0 swap) |
 | `qwen38` | `8192` | `k8v4` (`20480` resident) | CPU `strata-vision` | User service (`48G` cap, 0 swap) |
+| `sovomni1mini` | `8192` | `f16` | Required audio mmproj (GPU by default) | Foreground server; NixOS service (`48G` cap, 0 swap) |
 
 ## Pack preparation & user services (`qwen4`, `qwen38`)
 
@@ -160,6 +161,7 @@ Available flake modules:
 - `inputs.inferenix.nixosModules.qwen4` → `services.inferenix.qwen4`
 - `inputs.inferenix.nixosModules.qwen38` (also `nixosModules.default`) → `services.inferenix.qwen38`
 - `inputs.inferenix.nixosModules.qwenimage21` → `services.inferenix.qwenimage21`
+- `inputs.inferenix.nixosModules.sovomni1mini` → `services.inferenix.sovomni1mini`
 
 Both modules run as on-demand systemd services by default (`autoStart = false`,
 `Restart = "no"`, `MemoryMax = "48G"`, `MemorySwapMax = "0"`,
@@ -185,3 +187,28 @@ services.inferenix.qwen4 = {
   };
 };
 ```
+
+
+### SOV-Omni-1-Mini service
+
+Import `inputs.inferenix.nixosModules.sovomni1mini` and configure the local
+decoder and audio projector:
+
+```nix
+services.inferenix.sovomni1mini = {
+  enable = true;
+  backend = "hip";
+  gpuArch = "gfx1100";
+  settings.sovomni1mini = {
+    model = "/models/SOV-Omni-1-Mini-UD-IQ3_S.gguf";
+    mmproj = "/models/mmproj-SOV-Omni-1-Mini-F16.gguf";
+  };
+};
+```
+
+Start with `systemctl start inferenix-sovomni1mini`. For the standalone Nix
+app, use `nix run .#sovomni1mini` and stop with Ctrl-C. See the
+[model setup](../docs/models.md#sov-omni-1-mini-sovomni1mini)
+for memory and audio request guidance. Do not set a Strata-specific
+`allowed_hosts` allowlist for this family; the runner rejects it rather than
+silently ignoring the restriction.

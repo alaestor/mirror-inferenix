@@ -3,6 +3,7 @@
     ./qwen38
     ./qwen4
     ./qwenimage21
+    ./sovomni1mini
   ];
 
   perSystem =

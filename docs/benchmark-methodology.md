@@ -123,3 +123,34 @@ Treat requests within one server process as correlated; do not present them as
 nine independent trials or claim a winner from overlapping spreads. Record
 system load and GPU clocks/temperature when available. A new default should
 also survive a longer interactive smoke test at its intended sampling policy.
+
+## SOV-Omni-1-Mini pilot (v1)
+
+Use the patched llama.cpp runner and [GGUF publisher's settings](https://huggingface.co/lavendercomputing/SOV-Omni-1-Mini-GGUF):
+F16 projector, 8192 context, Jinja templates, flash attention, all decoder
+layers offloaded, F16 KV, one slot and greedy sampling. The card recommends
+direct replies with thinking disabled when extended reasoning is unnecessary.
+Use a dedicated loopback-only config; the original checkpoint's reasoning
+router is not included in the GGUF.
+
+Run two independent server starts on APC with the same decoder, projector and
+local 16 kHz mono WAV. Each start runs an unscored warm-up with sampling fields
+omitted, a 512-token code workload, and a 1024-token-capped audio analysis.
+Scored requests specify greedy sampling, disable prompt reuse, fix the seed
+and record the server's other sampling defaults. The audio instruction asks for
+transcription, possible source and tone. Capture raw responses and timing
+statistics, time to first content token, startup and end-to-end latency, and
+sample system VRAM and server RSS every 200 ms. This is a single-quant pilot,
+not a comparison with the Strata baselines or a claim of a stable winner.
+
+```sh
+runner=$(nix build --offline .#sovomni1mini --no-link --print-out-paths)
+python3 benchmarks/sovomni1mini.py \
+  --runner "$runner/bin/inferenix-sovomni1mini" \
+  --config inferenix-sovomni1mini.toml --audio /path/to/16k-mono.wav \
+  --output-dir .benchmarks/sovomni1mini-RUN_ID
+```
+
+Keep private audio requests, transcripts and server logs in the ignored output
+directory. Retain the decoder and projector hashes with the result. Do not
+publish a transcript without the user's permission.

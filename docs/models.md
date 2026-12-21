@@ -48,6 +48,55 @@ drops to 80.7%.
 | --- | --- | --- | --- | --- |
 | **Swift-1.5 GSQ-RCO** | [ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF](https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF) | `IQ3_XXS` (2 shards), `IQ3_S` (2 shards), `mmproj-Swift-Qwen3.8-Flash-Next-BF16.gguf` | Optional `Q2_0` MTP draft pack from [robertkarl/UnbiasedStrataPacks](https://huggingface.co/robertkarl/UnbiasedStrataPacks) | Keep both shards in the same directory. On 24 GiB (`apc`), `IQ3_S` + `Q2_0` MTP via Strata `flash_next` `v0.2.29` (`k8v4`, `KV_RESIDENT=20480`, `Q6_PACKED=0`, `SPEC_COST=1`, `SPEC=4`, `VRAM_RESERVE_MIB=5120`, CPU vision) hits **53.3–54.7 tok/s** within `21.1 GiB` VRAM. On 16 GiB (`armatus`), the same `IQ3_S` stack with `VRAM_RESERVE_MIB=1024`, `STRATA_DENSE_F32=1`, and `STRATA_ADAPT_MID=0` hits **20.5–20.8 tok/s** exact (0 skipped experts). |
 
+### SOV-Omni-1-Mini (`sovomni1mini`)
+
+[GGUF source](https://huggingface.co/lavendercomputing/SOV-Omni-1-Mini-GGUF):
+start with the following two files (sizes in decimal GB).
+
+| Role | Repository path | Size |
+| --- | --- | ---: |
+| Decoder | [`UD-IQ3_S/SOV-Omni-1-Mini-UD-IQ3_S.gguf`](https://huggingface.co/lavendercomputing/SOV-Omni-1-Mini-GGUF/blob/06cc9f53125ca98f21c28a899680888a2ce0044b/UD-IQ3_S/SOV-Omni-1-Mini-UD-IQ3_S.gguf) | 13.76 GB |
+| Audio encoder/projector | [`mmproj-SOV-Omni-1-Mini-F16.gguf`](https://huggingface.co/lavendercomputing/SOV-Omni-1-Mini-GGUF/blob/06cc9f53125ca98f21c28a899680888a2ce0044b/mmproj-SOV-Omni-1-Mini-F16.gguf) | 1.38 GB |
+
+Keep both files together or give the projector path explicitly:
+
+```toml
+[sovomni1mini]
+model = "~/Downloads/SOV-Omni-1-Mini/UD-IQ3_S/SOV-Omni-1-Mini-UD-IQ3_S.gguf"
+mmproj = "~/Downloads/SOV-Omni-1-Mini/mmproj-SOV-Omni-1-Mini-F16.gguf"
+```
+
+The smaller Q8_0 projector is an opt-in alternative; set `mmproj` to its
+local path. The F16 projector is the publisher's recommendation. The two
+recommended files total about 14.1 GiB before KV cache, compute buffers, and
+driver overhead. On APC's 24 GiB RX 7900 XTX, the default configuration
+peaked at 19.91 GiB of total GPU memory during the
+[text and audio pilot](benchmarks.md#sov-omni-1-mini-pilot-apc-2026-12-21).
+On a smaller GPU, reduce `ctx`, set `mmproj_offload = false`, or limit
+`gpu_layers`.
+
+```sh
+nix run .#sovomni1mini
+curl --fail http://127.0.0.1:8080/health
+```
+
+No preparation step is needed. The runner defaults to HIP (gfx1100), an 8192
+token context, F16 KV, a single slot and greedy decoding. The publisher's audio
+patch is required for its GGUF projector; plain Gemma 4 support only establishes
+decoder compatibility. [Salesforce's original checkpoint](https://huggingface.co/salesforce-sovereign-intelligence/SOV-Omni-1-Mini)
+also supports vLLM and Transformers, but its BF16 weights need much more memory
+and those are not established alternatives for this GGUF pair. For vLLM,
+[IteraCompute's MXFP4 checkpoint](https://huggingface.co/IteraCompute/SOV-Omni-1-Mini-MXFP4)
+is a different 18.4 GiB weight format advertised for NVIDIA and AMD Instinct;
+its compatibility and performance on RDNA3 remain unverified. The IQ3_S
+quant's output quality has not been evaluated.
+
+Send 16 kHz mono WAV as a base64 `input_audio` part in
+`POST /v1/chat/completions`. For direct answers, send
+`"chat_template_kwargs": {"enable_thinking": false}` in the request body.
+The model accepts English speech and text, returning text or tool calls,
+not synthesized audio.
+
 ### Qwen-Image-2.1-Turbo *(standalone `qwenimage21` or optional on `qwen4` / `qwen38`)*
 
 Enabled via `images.model` (or a `qwen4.images.model` / `qwen38.images.model` override):

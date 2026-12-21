@@ -597,6 +597,44 @@ QWENIMAGE21_FIELDS: tuple[FieldSpec, ...] = (
     ),
 )
 
+SOVOMNI1MINI_FIELDS: tuple[FieldSpec, ...] = (
+    FieldSpec(
+        name="model", kind="path", cli="--model",
+        example="~/Downloads/SOV-Omni-1-Mini/SOV-Omni-1-Mini-UD-IQ3_S.gguf",
+        doc="Local SOV-Omni-1-Mini decoder GGUF (required).",
+    ),
+    FieldSpec(
+        name="mmproj", kind="path", cli="--mmproj",
+        example="~/Downloads/SOV-Omni-1-Mini/mmproj-SOV-Omni-1-Mini-F16.gguf",
+        doc="Required audio encoder/projector GGUF; defaults to the F16 mmproj beside the decoder.",
+    ),
+    FieldSpec(
+        name="model_name", kind="str", default="sov-omni-1-mini",
+        cli="--model-name", doc="Served API model ID.",
+    ),
+    FieldSpec(
+        name="ctx", kind="int", default=8192, min_value=1, cli="--ctx",
+        doc="Context window in tokens for the single server slot.",
+    ),
+    FieldSpec(
+        name="kv", kind="str", default="f16", choices=("f16", "q8_0", "q4_0", "int8"),
+        cli="--kv", doc="Key and value cache format (int8 is an alias for q8_0).",
+    ),
+    FieldSpec(
+        name="gpu_layers", kind="int", example=32, min_value=0, cli="--gpu-layers",
+        doc="Number of decoder layers to offload (omitted offloads all; 0 keeps them on CPU).",
+    ),
+    FieldSpec(
+        name="mmproj_offload", kind="bool", default=True,
+        cli="--mmproj-offload / --no-mmproj-offload",
+        doc="Offload the audio encoder/projector to GPU; disable to save VRAM.",
+    ),
+    FieldSpec(
+        name="temperature", kind="float", default=0.0, min_value=0.0, cli="--temperature",
+        doc="Default sampling temperature (greedy for voice-agent use).",
+    ),
+)
+
 SECTIONS: tuple[SectionSpec, ...] = (
     SectionSpec(
         name="shared",
@@ -635,6 +673,13 @@ SECTIONS: tuple[SectionSpec, ...] = (
         doc="Settings for standalone `qwenimage21` (`sd-server`). Inherits `[shared]` and `[images]`.",
         fields=QWENIMAGE21_FIELDS,
         inherits=("shared", "images"),
+    ),
+    SectionSpec(
+        name="sovomni1mini",
+        title="SOV-Omni-1-Mini (`[sovomni1mini]`)",
+        doc="Audio and text input, text and tool-call output via patched llama.cpp. Inherits `[shared]`; Strata's Host allowlist is not supported.",
+        fields=SOVOMNI1MINI_FIELDS,
+        inherits=("shared",),
     ),
 )
 

@@ -6,6 +6,10 @@ Semver history for `inferenix.toml` (`config_version`).
 - **Minor (`X.Y.0`)**: backwards-compatible new keys or sections.
 - **Patch (`X.Y.Z`)**: default or documentation clarifications without schema changes.
 
+## 3.1.0
+
+- Added `[sovomni1mini]` for SOV-Omni-1-Mini audio/text inference via patched llama.cpp. The local decoder and audio projector are required; existing 3.0.0 configs remain compatible.
+
 ## 3.0.0
 
 - Removed the `[qwen36]` section and Qwen3.6 launcher. Delete any `[qwen36]` table before changing `config_version` to `3.0.0`. Use a supported model family or a separate Qwen3.6 server; inferenix no longer packages `strata-poly`.
