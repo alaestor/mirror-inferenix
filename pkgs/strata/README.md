@@ -12,9 +12,12 @@ the CPU-only `strata-vision` use the same
 (swallows `BrokenPipeError` when closing the vision worker pipe during
 `SIGTERM` shutdown),
 [`0003-rdna23-allow-7900-xtx.patch`](patches/0003-rdna23-allow-7900-xtx.patch)
-(widens the `STRATA_RDNA23=1` `gfx1100` card guard to allow RX 7900 XTX), and
+(widens the `STRATA_RDNA23=1` `gfx1100` card guard to allow RX 7900 XTX),
 [`0004-guard-optional-hipblaslt.patch`](patches/0004-guard-optional-hipblaslt.patch)
-(keeps the hipBLAS fallback buildable without hipBLASLt).
+(keeps the hipBLAS fallback buildable without hipBLASLt), and
+[`0005-normalize-image-dimensions.patch`](patches/0005-normalize-image-dimensions.patch)
+(scales generation requests to the configured longest-side limit and aligns
+the dimensions to the model’s 32-pixel grid).
 
 ```sh
 nix run .#prepare-qwen38

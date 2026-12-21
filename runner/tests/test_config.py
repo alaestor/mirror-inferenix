@@ -102,6 +102,7 @@ allowed_hosts = ["a.example.com", " b.example.com "]
 [images]
 model = "/models/img.gguf"
 gpu_policy = "unload"
+max_side = 1024
 mmap = false
 
 [qwen4]
@@ -113,6 +114,7 @@ memory_max = "none"
 
 [qwen4.images]
 gpu_policy = "auto"
+max_side = 768
 mmap = true
 
 [qwen38.images]
@@ -129,12 +131,14 @@ enabled = false
         self.assertTrue(q4_img["enabled"])
         self.assertEqual(q4_img["model"], "/models/img.gguf")
         self.assertEqual(q4_img["gpu_policy"], "auto")
+        self.assertEqual(q4_img["max_side"], 768)
         self.assertTrue(q4_img["mmap"])
 
         q38, q38_img, _ = resolve_family_config("qwen38", cfg_path)
         self.assertEqual(q38["port"], 8081)
         self.assertEqual(q38["allowed_hosts"], ["a.example.com", "b.example.com"])
         self.assertFalse(q38_img["enabled"])
+        self.assertEqual(q38_img["max_side"], 1024)
 
     def test_removed_inkling_section_rejected(self) -> None:
         old = self._write(

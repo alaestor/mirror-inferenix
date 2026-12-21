@@ -1,0 +1,101 @@
+Subject: [PATCH] images: scale and align requested sizes
+
+Scale the longest side to the configured limit before aligning to the
+32-pixel model grid. Reject ratios that cannot fit the minimum dimension.
+
+--- a/terminal/serve/images.py
++++ b/terminal/serve/images.py
+@@ -81,20 +81,28 @@
+ 
+ 
+ def parse_size(value, max_side: int) -> tuple[int, int]:
+-    """OpenAI's size, "1024x1024" (or "auto": 1024x1024) -> (width, height); each side a multiple of 32 from 256 to
+-    max_side."""
++    """Scale proportionally to max_side, then round each side to the model's pixel grid."""
++    # A configured cap need not itself be aligned; never round above it.
++    limit = min(max_side, 2048) // SIZE_STEP * SIZE_STEP
++    if limit < MIN_SIDE:
++        raise ImageRequestError(f"max_side must be at least {MIN_SIDE}")
+     if value is None or value == "auto":
+-        return 1024, 1024
++        side = min(1024, limit)
++        return side, side
+     if not isinstance(value, str):
+         raise ImageRequestError("size: a string WIDTHxHEIGHT, e.g. \"1024x1024\"")
+     m = re.fullmatch(r"\s*(\d{2,5})\s*[xX×]\s*(\d{2,5})\s*", value)
+     if not m:
+         raise ImageRequestError(f"size: WIDTHxHEIGHT, e.g. \"1024x1024\", not {value!r}")
+     w, h = int(m.group(1)), int(m.group(2))
+-    for side in (w, h):
+-        if side < MIN_SIDE or side > max_side or side % SIZE_STEP:
+-            raise ImageRequestError(f"size {w}x{h}: each side a multiple of {SIZE_STEP} from {MIN_SIDE} to {max_side}")
+-    return w, h
++    if not all(MIN_SIDE <= side <= 2048 for side in (w, h)):
++        raise ImageRequestError(f"size {w}x{h}: each side from {MIN_SIDE} to 2048")
++    scale = min(1.0, limit / max(w, h))
++    if min(w, h) * limit < MIN_SIDE * max(w, h):
++        raise ImageRequestError(f"size {w}x{h}: cannot fit {limit} without scaling a side below {MIN_SIDE}")
++    def align(side):
++        return int(side * scale / SIZE_STEP + 0.5) * SIZE_STEP
++    return align(w), align(h)
+ 
+ 
+ def _int_field(req: dict, key: str, lo: int, hi: int, default):
+--- a/terminal/serve/test_images.py
++++ b/terminal/serve/test_images.py
+@@ -56,9 +56,30 @@
+                          (1536, 1024, 2, 4, 7, "url"))
+         self.assertEqual(images_api.parse_request({"prompt": "x", "size": "auto"}, self.CFG)["width"], 1024)
+ 
++    def test_sizes_scale_and_align(self):
++        for size, limit, expected in (
++            ("1000x1300", 2048, (992, 1312)),
++            ("1000x1300", 1024, (800, 1024)),
++            ("1300x1000", 1024, (1024, 800)),
++            ("1008x1008", 1024, (1024, 1024)),
++            ("512x768", 1024, (512, 768)),
++            ("2048x2048", 1024, (1024, 1024)),
++            ("1024x256", 1024, (1024, 256)),
++            ("1300x1000", 1000, (992, 768)),
++            ("auto", 768, (768, 768)),
++            (None, 768, (768, 768)),
++        ):
++            with self.subTest(size=size, limit=limit):
++                job = images_api.parse_request({"prompt": "a cat", "size": size}, {"max_side": limit})
++                self.assertEqual((job["width"], job["height"]), expected)
++
++    def test_ratio_that_cannot_fit(self):
++        with self.assertRaises(images_api.ImageRequestError):
++            images_api.parse_request({"prompt": "x", "size": "256x2048"}, {"max_side": 1024})
++
+     def test_refused(self):
+         bad = [{}, {"prompt": ""}, {"prompt": 5}, {"prompt": "x", "n": 0}, {"prompt": "x", "n": 5},
+-               {"prompt": "x", "n": True}, {"prompt": "x", "size": "1000x1000"}, {"prompt": "x", "size": "128x128"},
++               {"prompt": "x", "n": True}, {"prompt": "x", "size": "128x128"},
+                {"prompt": "x", "size": "4096x1024"}, {"prompt": "x", "size": "big"}, {"prompt": "x", "steps": 0},
+                {"prompt": "x", "seed": -1}, {"prompt": "x", "seed": "1"}, {"prompt": "x", "response_format": "png"},
+                {"prompt": "x", "output_format": "jpeg"}, {"prompt": "a\0b"}]
+@@ -485,6 +506,14 @@
+         self.assertEqual(body["strata"]["gpu_policy"], "keep")
+         self.assertEqual(self.svc.images.totals["images"], 2)
+         self.assertEqual([p.name for p in Path(self.svc.images.dir).iterdir()], [])   # nothing left behind
++
++    def test_normalized_dimensions_reach_sd_cli(self):
++        self.svc.images = images_api.ImageGen(image_cfg(self.tmp.name, max_side=1024))
++        code, body = self.post({"prompt": "a red fox", "seed": 11, "size": "1000x1300"})
++        self.assertEqual(code, 200, body)
++        self.assertEqual(body["size"], "800x1024")
++        png = base64.b64decode(body["data"][0]["b64_json"])
++        self.assertIn(b"Size: 800x1024", png)
+ 
+     def test_the_prompt_reaches_sd_cli_in_a_file_and_not_in_its_arguments(self):
+         """#4202 with a canary: the stand-in records its argument list; the prompt is in the picture, not in the list."""
+@@ -545,7 +545,7 @@
+         self.assertEqual(body["background"], "opaque")
+ 
+     def test_bad_request_and_failure(self):
+-        self.assertEqual(self.post({"prompt": "x", "size": "999x999"})[0], 400)
++        self.assertEqual(self.post({"prompt": "x", "size": "255x999"})[0], 400)
+         with mock.patch.dict(os.environ, {"FAKE_SD_FAIL": "1"}):
+             code, body = self.post({"prompt": "x"})
+         self.assertEqual(code, 500)

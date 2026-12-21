@@ -2,7 +2,7 @@
 
 # Configuration reference
 
-inferenix reads a single TOML configuration file (`config_version = "3.1.0"`).
+inferenix reads a single TOML configuration file (`config_version = "3.2.0"`).
 
 ## File selection & precedence
 
@@ -56,6 +56,7 @@ Shared image generation settings used by `qwen4`, `qwen38`, and standalone `qwen
 | `offload` | boolean | `true` | `--image-offload / --no-image-offload` | Pass `--offload-to-cpu` to stage weights via RAM (disable to keep all weights in VRAM on 24 GiB+ GPUs). |
 | `mmap` | boolean | `true` | `--image-mmap / --no-image-mmap` | Pass `--mmap` to memory-map GGUF weights from page cache (saves ~8 GiB anonymous RAM). |
 | `vae_tiling` | boolean | *(unset)* | `--image-vae-tiling / --no-image-vae-tiling` | Pass `--vae-tiling --vae-tile-overlap 0.25` (defaults to `true` on Vulkan, `false` on HIP/CUDA; needed for 1024x1024 on 16 GiB CUDA). |
+| `max_side` | integer | `2048` | — | Longest-side limit for Strata generation (`qwen4`/`qwen38`). Requests with sides from 256 to 2048 are proportionally reduced to fit, then rounded to multiples of 32. The limit is rounded down; aspect ratios requiring a side below 256 are rejected. Not used by standalone `qwenimage21`. |
 | `out_dir` | path | *(unset)* | — | Optional directory to retain generated PNGs (`qwen4`/`qwen38`). |
 
 ## Qwen4 35B-A3B (`[qwen4]`)

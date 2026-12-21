@@ -67,6 +67,7 @@ allowed_hosts = ["apc.tailnet.0x04.cc"]
 [qwen4.images]
 model = "{img_m}"
 gpu_policy = "auto"
+max_side = 1024
 ''',
         )
         rt = qwen4.Qwen4Runtime(
@@ -90,6 +91,7 @@ gpu_policy = "auto"
         self.assertEqual(strata_cfg["env"]["STRATA_RDNA23"], "1")
         self.assertEqual(strata_cfg["env"]["STRATA_RESIDENT_HEADROOM_GIB"], "0")
         self.assertEqual(strata_cfg["images"]["quant"], "Q6_K")
+        self.assertEqual(strata_cfg["images"]["max_side"], 1024)
         self.assertEqual(props, ["MemoryMax=infinity", "MemorySwapMax=0"])
         self.assertIn("--offline", cmd)
 

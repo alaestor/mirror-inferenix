@@ -121,6 +121,7 @@ def build_strata_images_json(
         "args": sd_args,
         "gpu_policy": policy,
         "reload": reload_policy,
+        "max_side": images_cfg.get("max_side", 2048),
         "uma": False,
     }
     quant = detect_quant(model)

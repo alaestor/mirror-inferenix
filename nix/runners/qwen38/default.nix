@@ -41,7 +41,7 @@
       # Both Qwen runners use this HTTP frontend. Exercise it with the packaged
       # Python environment and upstream's mock engine, without model weights.
       checks.frontend = pkgs.runCommand "strata-frontend-tests" { } ''
-        ${qwen38.strataPython}/bin/strata-qwen38-python -m unittest serve.test_model_card_sampling
+        ${qwen38.strataPython}/bin/strata-qwen38-python -m unittest serve.test_model_card_sampling serve.test_images
         touch "$out"
       '';
       checks.pack-validation =

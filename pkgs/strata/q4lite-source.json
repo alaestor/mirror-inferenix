@@ -7,6 +7,7 @@
   "patches": [
     "0002-q4lite-vision-close-ignore-oserror.patch",
     "0003-rdna23-allow-7900-xtx.patch",
-    "0004-guard-optional-hipblaslt.patch"
+    "0004-guard-optional-hipblaslt.patch",
+    "0005-normalize-image-dimensions.patch"
   ]
 }

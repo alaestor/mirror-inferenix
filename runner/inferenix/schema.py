@@ -213,6 +213,14 @@ IMAGES_FIELDS: tuple[FieldSpec, ...] = (
         doc="Pass `--vae-tiling --vae-tile-overlap 0.25` (defaults to `true` on Vulkan, `false` on HIP/CUDA; needed for 1024x1024 on 16 GiB CUDA).",
     ),
     FieldSpec(
+        name="max_side",
+        kind="int",
+        default=2048,
+        min_value=256,
+        max_value=2048,
+        doc="Longest-side limit for Strata generation (`qwen4`/`qwen38`). Requests with sides from 256 to 2048 are proportionally reduced to fit, then rounded to multiples of 32. The limit is rounded down; aspect ratios requiring a side below 256 are rejected. Not used by standalone `qwenimage21`.",
+    ),
+    FieldSpec(
         name="out_dir",
         kind="path",
         example="~/Pictures/inferenix",
