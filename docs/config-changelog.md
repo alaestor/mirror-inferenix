@@ -22,7 +22,7 @@ Semver history for `inferenix.toml` (`config_version`).
 ## 2.0.0
 
 - Removed the `[inkling2mini]` section and the Inkling launchers. Remove any `[inkling2mini]` table and select a supported family before changing `config_version` to `2.0.0`.
-- Removed the Maya and Niko `strata-inkling` packages and native build targets. Historical measurements and upstream links remain in [defunct benchmarks](benchmarks-defunct.md).
+- Removed the Maya and Niko `strata-inkling` packages and native build targets.
 
 ## 1.0.0
 

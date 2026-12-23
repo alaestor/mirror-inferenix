@@ -4,13 +4,13 @@ include_toc: true
 
 # Benchmarks
 
-Validated local inference measurements on `apc` and `armatus` (recorded 2026-12-04, updated 2026-12-21). The reproducible protocols are in [benchmark methodology](benchmark-methodology.md); results from different protocols should not be ranked together. Historical Inkling results are in [defunct benchmarks](benchmarks-defunct.md).
+Validated local inference measurements on `apc` and `armatus` (recorded 2026-12-04, updated 2026-12-21). The reproducible protocols are in [benchmark methodology](benchmark-methodology.md); results from different protocols should not be ranked together.
 
 ## SOV-Omni-1-Mini pilot (APC, 2026-12-21)
 
 The RX 7900 XTX ran the UD-IQ3_S decoder and F16 audio projector on
 patched llama.cpp `e0c4891` (HIP). Both independent starts followed the
-[v1 pilot protocol](benchmark-methodology.md#sov-omni-1-mini-pilot-v1) at
+[v1 pilot protocol](../benchmarks/v001/methodology.md#sov-omni-1-mini-pilot-v1) at
 8192 context, F16 KV and temperature 0, with thinking disabled per request.
 
 | Start | Startup | Text decode (tok/s) | Text TTFT | Audio decode (tok/s) | Audio TTFT | Audio elapsed | Peak VRAM |
@@ -22,7 +22,7 @@ Both text requests reached their 512-token limit. The 20.459-second audio
 clip produced 147 completion tokens in each run and stopped normally.
 All requests reported zero cached prompt tokens.
 VRAM is total system GPU usage sampled every 200 ms, including desktop
-overhead. The [per-run summaries](../benchmarks/results/2026-12-21-sovomni1mini.json)
+overhead. The [per-run summaries](../benchmarks/v001/results/2026-12-21-sovomni1mini.json)
 include verified weight hashes, request timings and peak server RSS.
 The private audio and responses remain in ignored local artifacts. This
 confirms the configuration fits and serves audio; output quality, sampled
@@ -42,16 +42,16 @@ No other inference service, build or checksum ran during measurement.
 | Qwen3.8 Swift | 50.1, 47.0 | 62.7, 60.7 | 427 | 21.28 GiB |
 
 All four scored decodes reached 1,024 tokens. Both needle responses matched
-exactly. [Per-run results](../benchmarks/results/2026-12-16-strata-0.2.33.json)
+exactly. [Per-run results](../benchmarks/v001/results/2026-12-16-strata-0.2.33.json)
 include request duration and memory sampled after each request, not continuous
 peak memory. Two greedy runs per model in one process show no obvious regression;
 they do not establish a repeatable speedup or validate sampled output quality.
 
 ## Controlled baseline (Qwen4 v1, 2026-12-15)
 
-All runs used the [fixed Qwen4 protocol](benchmark-methodology.md#qwen4-35b-a3b-baseline-v1): Strata `q4_lite` `v0.2.29`, per-model `Q4_K` MTP, BF16 n-gram, `ctx=180224`, `prefill=4096`, int8 KV, `spec=3`, cost-aware speculation, and a fresh server per model. Each decode cell gives the **two scored requests**, not a best-of result. The unscored 128-token warm-up preceded them. The fixed ~4K-token needle check passed for every row. APC used 4 GiB and armatus 1 GiB VRAM reserve; `RDNA23=1` applied only to APC. All scored MTP requests generated 1,024 tokens.
+All runs used the [fixed Qwen4 protocol](../benchmarks/v001/methodology.md#qwen4-35b-a3b-baseline-v1): Strata `q4_lite` `v0.2.29`, per-model `Q4_K` MTP, BF16 n-gram, `ctx=180224`, `prefill=4096`, int8 KV, `spec=3`, cost-aware speculation, and a fresh server per model. Each decode cell gives the **two scored requests**, not a best-of result. The unscored 128-token warm-up preceded them. The fixed ~4K-token needle check passed for every row. APC used 4 GiB and armatus 1 GiB VRAM reserve; `RDNA23=1` applied only to APC. All scored MTP requests generated 1,024 tokens.
 
-The [Qwen4 machine-readable summaries](../benchmarks/results/2026-12-15-qwen4.json) retain each request's rate, token count, expert cache metrics, telemetry, and exact engine configuration for both MTP and DFlash2 arms.
+The [Qwen4 machine-readable summaries](../benchmarks/v001/results/2026-12-15-qwen4.json) retain each request's rate, token count, expert cache metrics, telemetry, and exact engine configuration for both MTP and DFlash2 arms.
 The first-shard SHA-256 values verified after the runs were: ISTA IQ3_XXS `6c9edd5ee7913f23bb57160408b0f9c7acf9d92354b84dcaba7bdbc0a0e5b033`, ISTA IQ3_S `4177fa7433d4f4d98a079d2520ae85316151ed883b2a2f2fd1ab05d18c2d73c6`, Swift IQ3_XXS `f16bc2bd2fec98d1b9157920e7d02cd7aa7aa5f6d7fa950d97e5a02ca3ec1a8c`, and Swift IQ3_S `b1e11fac9c155611f1815ef5e7c1e5fc375a7864184326e544e711fa6b310de3`. The shared BF16 n-gram shard was previously verified as `7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49`.
 
 | Host | Model | Decode (tok/s) | Needle prefill (tok/s) | Expert slots / 10,240 | Decode expert hit | VRAM free after decode |
@@ -78,13 +78,13 @@ The same workload and host memory policy used a shared RadixArk `q4_0-selq4` DFl
 | armatus | ISTA IQ3_XXS | 46.6; 1,024 | 49.3; 1,024 | 8,512 | 98.8%, 99.4% |
 | armatus | ISTA IQ3_S | 49.7; 1,024 | 48.5; 1,024 | 7,809 | 98.4%, 99.1% |
 
-Swift IQ3_S's APC DFlash2 spread is large (draft acceptance rose from 71% to 80%). Neither this arm nor the MTP baseline reproduced the historical 212.9 tok/s figure. Keep per-run rates and output lengths visible rather than ranking the models by a single peak. ISTA IQ3_S with DFlash2 was the strongest *greedy-decode* APC arm in this small sample; ISTA IQ3_XXS trades some speed for about 1.1 GiB more free VRAM. On armatus, DFlash2 did not clearly beat XXS MTP, so retain the simpler MTP policy until sampled, repeated testing justifies a change. The [next protocol](benchmark-methodology.md#next-protocol-sampled-use-and-repeatability) will measure that variance before revising defaults again.
+Swift IQ3_S's APC DFlash2 spread is large (draft acceptance rose from 71% to 80%). Neither this arm nor the MTP baseline reproduced the historical 212.9 tok/s figure. Keep per-run rates and output lengths visible rather than ranking the models by a single peak. ISTA IQ3_S with DFlash2 was the strongest *greedy-decode* APC arm in this small sample; ISTA IQ3_XXS trades some speed for about 1.1 GiB more free VRAM. On armatus, DFlash2 did not clearly beat XXS MTP, so retain the simpler MTP policy until sampled, repeated testing justifies a change. The [next protocol](../benchmarks/v002/methodology.md#sampled-use-and-repeatability) will measure that variance before revising defaults again.
 
 ## Controlled baseline (Qwen3.8 Flash-Next v1, 2026-12-15)
 
-The [Qwen3.8 protocol](benchmark-methodology.md#qwen38-flash-next-baseline-v1) uses the same capture sequence but a longer, fixed Rust prompt, Strata `flash_next` `v0.2.29`, the Swift-1.5 IQ3_S model, and its `Q2_0` MTP pack. An initial pilot with the Qwen4 prompt ended early; its figures are excluded. These rates are not comparable to the Qwen4 table because model, prompt, and memory policy differ. All scored requests generated 1,024 tokens; both needle checks passed.
+The [Qwen3.8 protocol](../benchmarks/v001/methodology.md#qwen38-flash-next-baseline-v1) uses the same capture sequence but a longer, fixed Rust prompt, Strata `flash_next` `v0.2.29`, the Swift-1.5 IQ3_S model, and its `Q2_0` MTP pack. An initial pilot with the Qwen4 prompt ended early; its figures are excluded. These rates are not comparable to the Qwen4 table because model, prompt, and memory policy differ. All scored requests generated 1,024 tokens; both needle checks passed.
 
-The [Qwen3.8 machine-readable summaries](../benchmarks/results/2026-12-15-qwen38.json) retain per-request metrics and exact engine configurations.
+The [Qwen3.8 machine-readable summaries](../benchmarks/v001/results/2026-12-15-qwen38.json) retain per-request metrics and exact engine configurations.
 
 | Host | Decode (tok/s) | Tokens | Needle prefill (tok/s) | Expert slots | Decode expert hit | VRAM free after decode |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |

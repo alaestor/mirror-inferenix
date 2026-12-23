@@ -55,4 +55,4 @@ to run in the background (managed with `-- status`, `-- logs`, `-- stop`).
 - **Configuration reference:** [docs/config.md](docs/config.md)
 - **Layout & security model:** [nix/README.md](nix/README.md)
 - **Tested models & sources:** [docs/models.md](docs/models.md)
-- **Benchmarks:** [methodology](docs/benchmark-methodology.md) and [results](docs/benchmarks.md); [defunct results](docs/benchmarks-defunct.md)
+- **Benchmarks:** [methodology](docs/benchmark-methodology.md) and [results](docs/benchmarks.md)

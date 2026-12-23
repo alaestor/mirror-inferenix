@@ -1,0 +1,805 @@
+{
+  "host": "apc",
+  "protocol": "v002 agentic-code preview",
+  "telemetry_interval_s": 0.5,
+  "startup_telemetry": "Started after launch; earliest startup samples missing.",
+  "independent_starts_per_profile": 1,
+  "results": [
+    {
+      "family": "nemochonk",
+      "profile": "comfortable",
+      "request": {
+        "model": "nemochonk-q4",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Write an efficient producer-consumer example in Rust and explain it in three paragraphs at most."
+          }
+        ],
+        "temperature": 1.0,
+        "seed": 42,
+        "max_tokens": 16384,
+        "stream": true,
+        "top_p": 1.0,
+        "min_p": 0.005,
+        "top_k": 0,
+        "reasoning_effort": "high"
+      },
+      "peak_sampled_total_vram_bytes": 18676998144,
+      "cgroup": {},
+      "telemetry_local_path": ".benchmarks/v002-preview/nemochonk-comfortable-telemetry.txt",
+      "runs": [
+        {
+          "phase": "cold",
+          "started_unix_s": 1797977155.06937,
+          "elapsed_s": 28.57721550401766,
+          "ttft_s": 0.7980536380200647,
+          "finish_reason": "stop",
+          "usage": {
+            "prompt_tokens": 33,
+            "completion_tokens": 1214,
+            "total_tokens": 1247,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "timings": {
+            "cache_n": 0,
+            "prompt_n": 33,
+            "prompt_ms": 737.817,
+            "prompt_per_second": 44.7265,
+            "predicted_n": 1213,
+            "predicted_ms": 27788.7,
+            "predicted_per_second": 43.6509,
+            "vram_hit_pct": 64.5037,
+            "mtp_accept_pct": 0
+          },
+          "output_characters": 1143,
+          "contains_code_fence": true,
+          "output_sha256": "299e215c7b7f0e3a7ab7a7e935541f10e174e067f2827bf864e1b8387635d2f5",
+          "raw_local_path": ".benchmarks/v002-preview/nemochonk-comfortable-run1/cold.json"
+        },
+        {
+          "phase": "warm1",
+          "started_unix_s": 1797977183.6489072,
+          "elapsed_s": 28.92865601403173,
+          "ttft_s": 0.4727813790086657,
+          "finish_reason": "stop",
+          "usage": {
+            "prompt_tokens": 33,
+            "completion_tokens": 1285,
+            "total_tokens": 1318,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "timings": {
+            "cache_n": 0,
+            "prompt_n": 33,
+            "prompt_ms": 412.872,
+            "prompt_per_second": 79.928,
+            "predicted_n": 1284,
+            "predicted_ms": 28481.4,
+            "predicted_per_second": 45.0821,
+            "vram_hit_pct": 66.6768,
+            "mtp_accept_pct": 0
+          },
+          "output_characters": 933,
+          "contains_code_fence": true,
+          "output_sha256": "88cb4ddf5997d40960975af536b62aba117ac5174fb90c0ddfe8e62bcb7a12c8",
+          "raw_local_path": ".benchmarks/v002-preview/nemochonk-comfortable-run1/warm1.json"
+        },
+        {
+          "phase": "warm2",
+          "started_unix_s": 1797977212.5805151,
+          "elapsed_s": 29.772680138994474,
+          "ttft_s": 0.45989300502697006,
+          "finish_reason": "stop",
+          "usage": {
+            "prompt_tokens": 33,
+            "completion_tokens": 1231,
+            "total_tokens": 1264,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "timings": {
+            "cache_n": 0,
+            "prompt_n": 33,
+            "prompt_ms": 414.777,
+            "prompt_per_second": 79.5609,
+            "predicted_n": 1230,
+            "predicted_ms": 29339.9,
+            "predicted_per_second": 41.9224,
+            "vram_hit_pct": 65.188,
+            "mtp_accept_pct": 0
+          },
+          "output_characters": 959,
+          "contains_code_fence": true,
+          "output_sha256": "fa9e278ada8aa6c19ba9b06a96004a7467e2ebd1da6e2f5e73c2bba833063014",
+          "raw_local_path": ".benchmarks/v002-preview/nemochonk-comfortable-run1/warm2.json"
+        }
+      ]
+    },
+    {
+      "family": "nemochonk",
+      "profile": "maximum",
+      "request": {
+        "model": "nemochonk-q4",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Write an efficient producer-consumer example in Rust and explain it in three paragraphs at most."
+          }
+        ],
+        "temperature": 1.0,
+        "seed": 42,
+        "max_tokens": 16384,
+        "stream": true,
+        "top_p": 1.0,
+        "min_p": 0.005,
+        "top_k": 0,
+        "reasoning_effort": "high"
+      },
+      "peak_sampled_total_vram_bytes": 25377107968,
+      "cgroup": {},
+      "telemetry_local_path": ".benchmarks/v002-preview/nemochonk-maximum-telemetry.txt",
+      "runs": [
+        {
+          "phase": "cold",
+          "started_unix_s": 1797977299.2766526,
+          "elapsed_s": 24.96678677998716,
+          "ttft_s": 0.7784378079813905,
+          "finish_reason": "stop",
+          "usage": {
+            "prompt_tokens": 33,
+            "completion_tokens": 1363,
+            "total_tokens": 1396,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "timings": {
+            "cache_n": 0,
+            "prompt_n": 33,
+            "prompt_ms": 729.443,
+            "prompt_per_second": 45.24,
+            "predicted_n": 1362,
+            "predicted_ms": 24199.2,
+            "predicted_per_second": 56.2829,
+            "vram_hit_pct": 84.4631,
+            "mtp_accept_pct": 0
+          },
+          "output_characters": 913,
+          "contains_code_fence": true,
+          "output_sha256": "7c1bdb83d53ea47c84c9269d21d06a04e84f395dd42a2c6a9e3b597c6cb80bbc",
+          "raw_local_path": ".benchmarks/v002-preview/nemochonk-maximum-run1/cold.json"
+        },
+        {
+          "phase": "warm1",
+          "started_unix_s": 1797977324.2462583,
+          "elapsed_s": 26.75015345501015,
+          "ttft_s": 0.3397070129867643,
+          "finish_reason": "stop",
+          "usage": {
+            "prompt_tokens": 33,
+            "completion_tokens": 1560,
+            "total_tokens": 1593,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "timings": {
+            "cache_n": 0,
+            "prompt_n": 33,
+            "prompt_ms": 290.575,
+            "prompt_per_second": 113.568,
+            "predicted_n": 1559,
+            "predicted_ms": 26426.1,
+            "predicted_per_second": 58.9946,
+            "vram_hit_pct": 86.544,
+            "mtp_accept_pct": 0
+          },
+          "output_characters": 1212,
+          "contains_code_fence": true,
+          "output_sha256": "754ccc87889e25e233761ceda8899bd22703e102b59cab55775d0570cbde550a",
+          "raw_local_path": ".benchmarks/v002-preview/nemochonk-maximum-run1/warm1.json"
+        },
+        {
+          "phase": "warm2",
+          "started_unix_s": 1797977351.0000663,
+          "elapsed_s": 22.254455306043383,
+          "ttft_s": 0.317223293997813,
+          "finish_reason": "stop",
+          "usage": {
+            "prompt_tokens": 33,
+            "completion_tokens": 1417,
+            "total_tokens": 1450,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "timings": {
+            "cache_n": 0,
+            "prompt_n": 33,
+            "prompt_ms": 282.984,
+            "prompt_per_second": 116.614,
+            "predicted_n": 1416,
+            "predicted_ms": 21953.3,
+            "predicted_per_second": 64.5005,
+            "vram_hit_pct": 86.4104,
+            "mtp_accept_pct": 0
+          },
+          "output_characters": 922,
+          "contains_code_fence": true,
+          "output_sha256": "b995e12a433e334f7e1b06d0d07a006cdc6b3d87e630f4d0f5fe77ff95d534e9",
+          "raw_local_path": ".benchmarks/v002-preview/nemochonk-maximum-run1/warm2.json"
+        }
+      ]
+    },
+    {
+      "family": "qwen4",
+      "profile": "comfortable",
+      "request": {
+        "model": "qwen4-35b-iq3s-uncensored",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Write an efficient producer-consumer example in Rust and explain it in three paragraphs at most."
+          }
+        ],
+        "temperature": 1.0,
+        "seed": 42,
+        "max_tokens": 16384,
+        "stream": true,
+        "top_p": 0.95,
+        "min_p": 0.0,
+        "top_k": 20,
+        "presence_penalty": 0.0,
+        "repetition_penalty": 1.0,
+        "chat_template_kwargs": {
+          "reasoning_effort": "high"
+        }
+      },
+      "peak_sampled_total_vram_bytes": 18541711360,
+      "cgroup": {
+        "MainPID": "3193142",
+        "ControlGroup": "/user.slice/user-1000.slice/user@1000.service/app.slice/strata-qwen4.service",
+        "MemoryCurrent": "20832227328",
+        "MemoryPeak": "34630909952",
+        "MemoryMax": "55834574848"
+      },
+      "telemetry_local_path": ".benchmarks/v002-preview/qwen4-comfortable-telemetry.txt",
+      "runs": [
+        {
+          "phase": "cold",
+          "started_unix_s": 1797977424.8770287,
+          "elapsed_s": 15.478806906961836,
+          "ttft_s": 0.21559490996878594,
+          "finish_reason": "stop",
+          "usage": {
+            "prompt_tokens": 40,
+            "completion_tokens": 2169,
+            "total_tokens": 2209,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 1246
+            }
+          },
+          "timings": {
+            "cache_n": 0,
+            "prompt_n": 40,
+            "prompt_ms": 190.8,
+            "prompt_per_token_ms": 4.77,
+            "prompt_per_second": 209.6,
+            "predicted_n": 2169,
+            "predicted_ms": 15273.9,
+            "predicted_per_token_ms": 7.042,
+            "predicted_per_second": 142.0,
+            "draft_n": 1626,
+            "draft_n_accepted": 1161
+          },
+          "output_characters": 3762,
+          "contains_code_fence": true,
+          "output_sha256": "64b475f77ce1e1eb54426c0f630a4d712500c6cb1e952bc29dfeb111f08e557b",
+          "raw_local_path": ".benchmarks/v002-preview/qwen4-comfortable-run1/cold.json"
+        },
+        {
+          "phase": "warm1",
+          "started_unix_s": 1797977440.3622339,
+          "elapsed_s": 38.37699846102623,
+          "ttft_s": 0.03981894702883437,
+          "finish_reason": "stop",
+          "usage": {
+            "prompt_tokens": 40,
+            "completion_tokens": 5717,
+            "total_tokens": 5757,
+            "prompt_tokens_details": {
+              "cached_tokens": 36
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 4641
+            }
+          },
+          "timings": {
+            "cache_n": 36,
+            "prompt_n": 4,
+            "prompt_ms": 25.4,
+            "prompt_per_token_ms": 6.35,
+            "prompt_per_second": 157.5,
+            "predicted_n": 5717,
+            "predicted_ms": 38347.4,
+            "predicted_per_token_ms": 6.708,
+            "predicted_per_second": 149.1,
+            "draft_n": 4271,
+            "draft_n_accepted": 3175
+          },
+          "output_characters": 4236,
+          "contains_code_fence": true,
+          "output_sha256": "2cabc098fbc0ef36a126b9d78f548efd0b4076d164548c3edae79753d7a3745b",
+          "raw_local_path": ".benchmarks/v002-preview/qwen4-comfortable-run1/warm1.json"
+        },
+        {
+          "phase": "warm2",
+          "started_unix_s": 1797977478.756098,
+          "elapsed_s": 72.48507713602157,
+          "ttft_s": 0.04012633004458621,
+          "finish_reason": "stop",
+          "usage": {
+            "prompt_tokens": 40,
+            "completion_tokens": 10342,
+            "total_tokens": 10382,
+            "prompt_tokens_details": {
+              "cached_tokens": 36
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 9358
+            }
+          },
+          "timings": {
+            "cache_n": 36,
+            "prompt_n": 4,
+            "prompt_ms": 25.8,
+            "prompt_per_token_ms": 6.45,
+            "prompt_per_second": 155.0,
+            "predicted_n": 10342,
+            "predicted_ms": 72455.5,
+            "predicted_per_token_ms": 7.006,
+            "predicted_per_second": 142.7,
+            "draft_n": 8167,
+            "draft_n_accepted": 5644
+          },
+          "output_characters": 3971,
+          "contains_code_fence": true,
+          "output_sha256": "d6d80bf626c990c829da2e7fde574b6e381fa9b35552721f7f8e5b808fee17ed",
+          "raw_local_path": ".benchmarks/v002-preview/qwen4-comfortable-run1/warm2.json"
+        }
+      ]
+    },
+    {
+      "family": "qwen4",
+      "profile": "maximum",
+      "request": {
+        "model": "qwen4-35b-iq3s-uncensored",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Write an efficient producer-consumer example in Rust and explain it in three paragraphs at most."
+          }
+        ],
+        "temperature": 1.0,
+        "seed": 42,
+        "max_tokens": 16384,
+        "stream": true,
+        "top_p": 0.95,
+        "min_p": 0.0,
+        "top_k": 20,
+        "presence_penalty": 0.0,
+        "repetition_penalty": 1.0,
+        "chat_template_kwargs": {
+          "reasoning_effort": "high"
+        }
+      },
+      "peak_sampled_total_vram_bytes": 21087662080,
+      "cgroup": {
+        "MainPID": "3216937",
+        "ControlGroup": "/user.slice/user-1000.slice/user@1000.service/app.slice/strata-qwen4.service",
+        "MemoryCurrent": "19537506304",
+        "MemoryPeak": "33695780864",
+        "MemoryMax": "55834574848"
+      },
+      "telemetry_local_path": ".benchmarks/v002-preview/qwen4-maximum-telemetry.txt",
+      "runs": [
+        {
+          "phase": "cold",
+          "started_unix_s": 1797977593.581553,
+          "elapsed_s": 17.732849972031545,
+          "ttft_s": 0.15267496899468824,
+          "finish_reason": "stop",
+          "usage": {
+            "prompt_tokens": 40,
+            "completion_tokens": 3132,
+            "total_tokens": 3172,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 2169
+            }
+          },
+          "timings": {
+            "cache_n": 0,
+            "prompt_n": 40,
+            "prompt_ms": 130.8,
+            "prompt_per_token_ms": 3.27,
+            "prompt_per_second": 305.8,
+            "predicted_n": 3132,
+            "predicted_ms": 17588.2,
+            "predicted_per_token_ms": 5.616,
+            "predicted_per_second": 178.1,
+            "draft_n": 2394,
+            "draft_n_accepted": 1721
+          },
+          "output_characters": 3699,
+          "contains_code_fence": true,
+          "output_sha256": "8b628c48e23262993cc5f74df423ffe88ec5e2540bbec11b182421dff93aef11",
+          "raw_local_path": ".benchmarks/v002-preview/qwen4-maximum-run1/cold.json"
+        },
+        {
+          "phase": "warm1",
+          "started_unix_s": 1797977611.3212566,
+          "elapsed_s": 16.129685034044087,
+          "ttft_s": 0.03414714999962598,
+          "finish_reason": "stop",
+          "usage": {
+            "prompt_tokens": 40,
+            "completion_tokens": 3132,
+            "total_tokens": 3172,
+            "prompt_tokens_details": {
+              "cached_tokens": 36
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 2169
+            }
+          },
+          "timings": {
+            "cache_n": 36,
+            "prompt_n": 4,
+            "prompt_ms": 22.2,
+            "prompt_per_token_ms": 5.55,
+            "prompt_per_second": 180.2,
+            "predicted_n": 3132,
+            "predicted_ms": 16103.7,
+            "predicted_per_token_ms": 5.142,
+            "predicted_per_second": 194.5,
+            "draft_n": 2383,
+            "draft_n_accepted": 1720
+          },
+          "output_characters": 3699,
+          "contains_code_fence": true,
+          "output_sha256": "8b628c48e23262993cc5f74df423ffe88ec5e2540bbec11b182421dff93aef11",
+          "raw_local_path": ".benchmarks/v002-preview/qwen4-maximum-run1/warm1.json"
+        },
+        {
+          "phase": "warm2",
+          "started_unix_s": 1797977627.4583633,
+          "elapsed_s": 16.147658194997348,
+          "ttft_s": 0.03320163598982617,
+          "finish_reason": "stop",
+          "usage": {
+            "prompt_tokens": 40,
+            "completion_tokens": 3132,
+            "total_tokens": 3172,
+            "prompt_tokens_details": {
+              "cached_tokens": 36
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 2169
+            }
+          },
+          "timings": {
+            "cache_n": 36,
+            "prompt_n": 4,
+            "prompt_ms": 21.5,
+            "prompt_per_token_ms": 5.375,
+            "prompt_per_second": 186.0,
+            "predicted_n": 3132,
+            "predicted_ms": 16122.6,
+            "predicted_per_token_ms": 5.148,
+            "predicted_per_second": 194.3,
+            "draft_n": 2381,
+            "draft_n_accepted": 1720
+          },
+          "output_characters": 3699,
+          "contains_code_fence": true,
+          "output_sha256": "8b628c48e23262993cc5f74df423ffe88ec5e2540bbec11b182421dff93aef11",
+          "raw_local_path": ".benchmarks/v002-preview/qwen4-maximum-run1/warm2.json"
+        }
+      ]
+    },
+    {
+      "family": "qwen38",
+      "profile": "comfortable",
+      "request": {
+        "model": "qwen3.8-fn-iq3s-swift",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Write an efficient producer-consumer example in Rust and explain it in three paragraphs at most."
+          }
+        ],
+        "temperature": 1.0,
+        "seed": 42,
+        "max_tokens": 16384,
+        "stream": true,
+        "top_p": 0.95,
+        "min_p": 0.0,
+        "top_k": 20,
+        "presence_penalty": 0.0,
+        "repetition_penalty": 1.0,
+        "chat_template_kwargs": {
+          "reasoning_effort": "xhigh"
+        }
+      },
+      "peak_sampled_total_vram_bytes": 18872467456,
+      "cgroup": {
+        "MainPID": "3228310",
+        "ControlGroup": "/user.slice/user-1000.slice/user@1000.service/app.slice/strata-qwen38.service",
+        "MemoryCurrent": "54645194752",
+        "MemoryPeak": "55142518784",
+        "MemoryMax": "57982058496"
+      },
+      "telemetry_local_path": ".benchmarks/v002-preview/qwen38-comfortable-telemetry.txt",
+      "runs": [
+        {
+          "phase": "cold",
+          "started_unix_s": 1797977763.6210225,
+          "elapsed_s": 41.238967839977704,
+          "ttft_s": 1.0229953809757717,
+          "finish_reason": "stop",
+          "usage": {
+            "prompt_tokens": 70,
+            "completion_tokens": 1734,
+            "total_tokens": 1804,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 1429
+            }
+          },
+          "timings": {
+            "cache_n": 0,
+            "prompt_n": 70,
+            "prompt_ms": 980.0,
+            "prompt_per_token_ms": 14.0,
+            "prompt_per_second": 71.4,
+            "predicted_n": 1734,
+            "predicted_ms": 40243.0,
+            "predicted_per_token_ms": 23.208,
+            "predicted_per_second": 43.1,
+            "draft_n": 1236,
+            "draft_n_accepted": 846
+          },
+          "output_characters": 1227,
+          "contains_code_fence": true,
+          "output_sha256": "21498689cd5fb175a2ebf1d7e390e771f6e470efbb1c9834e5b88aee7cc7ce5a",
+          "raw_local_path": ".benchmarks/v002-preview/qwen38-comfortable-run1/cold.json"
+        },
+        {
+          "phase": "warm1",
+          "started_unix_s": 1797977804.8637128,
+          "elapsed_s": 74.02603813901078,
+          "ttft_s": 0.14063487201929092,
+          "finish_reason": "stop",
+          "usage": {
+            "prompt_tokens": 70,
+            "completion_tokens": 3161,
+            "total_tokens": 3231,
+            "prompt_tokens_details": {
+              "cached_tokens": 65
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 2654
+            }
+          },
+          "timings": {
+            "cache_n": 65,
+            "prompt_n": 5,
+            "prompt_ms": 87.6,
+            "prompt_per_token_ms": 17.52,
+            "prompt_per_second": 57.1,
+            "predicted_n": 3161,
+            "predicted_ms": 73912.7,
+            "predicted_per_token_ms": 23.383,
+            "predicted_per_second": 42.8,
+            "draft_n": 2589,
+            "draft_n_accepted": 1583
+          },
+          "output_characters": 1961,
+          "contains_code_fence": true,
+          "output_sha256": "28d285cd825551e1d554959425cf4330dc0c26da5e250c412374762e34aa882d",
+          "raw_local_path": ".benchmarks/v002-preview/qwen38-comfortable-run1/warm1.json"
+        },
+        {
+          "phase": "warm2",
+          "started_unix_s": 1797977878.8976579,
+          "elapsed_s": 57.943134398024995,
+          "ttft_s": 0.11160700599430129,
+          "finish_reason": "stop",
+          "usage": {
+            "prompt_tokens": 70,
+            "completion_tokens": 2555,
+            "total_tokens": 2625,
+            "prompt_tokens_details": {
+              "cached_tokens": 65
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 2044
+            }
+          },
+          "timings": {
+            "cache_n": 65,
+            "prompt_n": 5,
+            "prompt_ms": 77.5,
+            "prompt_per_token_ms": 15.5,
+            "prompt_per_second": 64.5,
+            "predicted_n": 2555,
+            "predicted_ms": 57862.3,
+            "predicted_per_token_ms": 22.647,
+            "predicted_per_second": 44.2,
+            "draft_n": 1871,
+            "draft_n_accepted": 1329
+          },
+          "output_characters": 2133,
+          "contains_code_fence": true,
+          "output_sha256": "5b04e8022fcb7ac5511b6d4101e29cb18ee3bf57dfddeefd8bfbe455e95886a2",
+          "raw_local_path": ".benchmarks/v002-preview/qwen38-comfortable-run1/warm2.json"
+        }
+      ]
+    },
+    {
+      "family": "qwen38",
+      "profile": "maximum",
+      "request": {
+        "model": "qwen3.8-fn-iq3s-swift",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Write an efficient producer-consumer example in Rust and explain it in three paragraphs at most."
+          }
+        ],
+        "temperature": 1.0,
+        "seed": 42,
+        "max_tokens": 16384,
+        "stream": true,
+        "top_p": 0.95,
+        "min_p": 0.0,
+        "top_k": 20,
+        "presence_penalty": 0.0,
+        "repetition_penalty": 1.0,
+        "chat_template_kwargs": {
+          "reasoning_effort": "xhigh"
+        }
+      },
+      "peak_sampled_total_vram_bytes": 25536585728,
+      "cgroup": {
+        "MainPID": "3252702",
+        "ControlGroup": "/user.slice/user-1000.slice/user@1000.service/app.slice/strata-qwen38.service",
+        "MemoryCurrent": "42471874560",
+        "MemoryPeak": "57571602432",
+        "MemoryMax": "57982058496"
+      },
+      "telemetry_local_path": ".benchmarks/v002-preview/qwen38-maximum-telemetry.txt",
+      "runs": [
+        {
+          "phase": "cold",
+          "started_unix_s": 1797978105.9653773,
+          "elapsed_s": 33.28432822902687,
+          "ttft_s": 5.336757640005089,
+          "finish_reason": "stop",
+          "usage": {
+            "prompt_tokens": 70,
+            "completion_tokens": 1318,
+            "total_tokens": 1388,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 941
+            }
+          },
+          "timings": {
+            "cache_n": 0,
+            "prompt_n": 70,
+            "prompt_ms": 5300.0,
+            "prompt_per_token_ms": 75.714,
+            "prompt_per_second": 13.2,
+            "predicted_n": 1318,
+            "predicted_ms": 27966.9,
+            "predicted_per_token_ms": 21.219,
+            "predicted_per_second": 47.1,
+            "draft_n": 882,
+            "draft_n_accepted": 581
+          },
+          "output_characters": 1512,
+          "contains_code_fence": true,
+          "output_sha256": "09df5d13005e28febfe5736a791dfbaa827d299715f56ec359cca3d05b1c8298",
+          "raw_local_path": ".benchmarks/v002-preview/qwen38-maximum-run1/cold.json"
+        },
+        {
+          "phase": "warm1",
+          "started_unix_s": 1797978139.253404,
+          "elapsed_s": 88.40234254597453,
+          "ttft_s": 0.08398354996461421,
+          "finish_reason": "stop",
+          "usage": {
+            "prompt_tokens": 70,
+            "completion_tokens": 3401,
+            "total_tokens": 3471,
+            "prompt_tokens_details": {
+              "cached_tokens": 65
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 3110
+            }
+          },
+          "timings": {
+            "cache_n": 65,
+            "prompt_n": 5,
+            "prompt_ms": 59.7,
+            "prompt_per_token_ms": 11.94,
+            "prompt_per_second": 83.8,
+            "predicted_n": 3401,
+            "predicted_ms": 88338.6,
+            "predicted_per_token_ms": 25.974,
+            "predicted_per_second": 38.5,
+            "draft_n": 2677,
+            "draft_n_accepted": 1816
+          },
+          "output_characters": 1238,
+          "contains_code_fence": true,
+          "output_sha256": "a4e197593033812e06b819bc9dd23ffe97dc8ab41778fde20f7937be0512da0c",
+          "raw_local_path": ".benchmarks/v002-preview/qwen38-maximum-run1/warm1.json"
+        },
+        {
+          "phase": "warm2",
+          "started_unix_s": 1797978227.6668012,
+          "elapsed_s": 56.814397155016195,
+          "ttft_s": 0.0809045240166597,
+          "finish_reason": "stop",
+          "usage": {
+            "prompt_tokens": 70,
+            "completion_tokens": 2154,
+            "total_tokens": 2224,
+            "prompt_tokens_details": {
+              "cached_tokens": 65
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 1724
+            }
+          },
+          "timings": {
+            "cache_n": 65,
+            "prompt_n": 5,
+            "prompt_ms": 58.3,
+            "prompt_per_token_ms": 11.66,
+            "prompt_per_second": 85.8,
+            "predicted_n": 2154,
+            "predicted_ms": 56752.1,
+            "predicted_per_token_ms": 26.347,
+            "predicted_per_second": 38.0,
+            "draft_n": 1762,
+            "draft_n_accepted": 1193
+          },
+          "output_characters": 1760,
+          "contains_code_fence": true,
+          "output_sha256": "b82135c99bee23b8d59fda4ac9e54bf75ee0bc641c7a3afd330c3ca8426d5f6c",
+          "raw_local_path": ".benchmarks/v002-preview/qwen38-maximum-run1/warm2.json"
+        }
+      ]
+    }
+  ]
+}
