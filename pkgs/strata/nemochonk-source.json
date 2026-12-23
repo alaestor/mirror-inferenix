@@ -1,0 +1,10 @@
+{
+  "version": "0.2.38",
+  "owner": "Niko1221",
+  "repo": "Strata",
+  "rev": "91eb3c22e7e3986030e2304a5d6c77d7672c3494",
+  "hash": "sha256-LBOfTqarRrdwajq1JHTo1+NvQ1fyeHc6seK2g5UcwrY=",
+  "patches": [
+    "nemochonk-disable-cuda-pack.patch"
+  ]
+}

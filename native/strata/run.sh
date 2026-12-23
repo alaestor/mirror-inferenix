@@ -5,7 +5,7 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
 
 usage() {
   cat <<'HELP'
-Usage: native/strata/run.sh {qwen4|qwen38|qwenimage21} [--gpu TARGET] [--config PATH] [RUNNER_FLAGS...]
+Usage: native/strata/run.sh {qwen4|qwen38|qwenimage21|muse15glimmer|nemochonk|sovomni1mini} [--gpu TARGET] [--config PATH] [RUNNER_FLAGS...]
        native/strata/run.sh {qwen4|qwen38} {start|stop|status|logs} [--gpu TARGET] [RUNNER_FLAGS...]
 
 Run `native/strata/run.sh <model> --help` for model-specific options and examples.
@@ -132,6 +132,26 @@ if [[ $target_model == qwenimage21 ]]; then
   export INFERENIX_RT_SD_SERVER="$sd_server"
   exec "$py" -m inferenix qwenimage21 "$@"
 fi
+
+case $target_model in
+  muse15glimmer|nemochonk|sovomni1mini)
+    if has_help_flag "$@"; then exec "$py" -m inferenix "$target_model" "$@"; fi
+    resolve_model_gpu "$target_model" "$@"
+    require_target_build "$target_model" "$build"
+    case $target_model in
+      muse15glimmer) binary="$build/engine/strata-glimmer"; runtime_var=INFERENIX_RT_STRATA_GLIMMER ;;
+      nemochonk)
+        native_require systemd-run
+        binary="$build/engine/strata-nemochonk"; runtime_var=INFERENIX_RT_NEMOCHONK
+        ;;
+      sovomni1mini) binary="$build/engine/bin/llama-server"; runtime_var=INFERENIX_RT_LLAMA_SERVER ;;
+    esac
+    native_check_runtime "$binary"
+    export_gpu_env
+    export "$runtime_var=$binary"
+    exec "$py" -m inferenix "$target_model" "$@"
+    ;;
+esac
 
 # qwen4 or qwen38
 export INFERENIX_RT_USAGE_CMD="native/strata/run.sh $target_model"

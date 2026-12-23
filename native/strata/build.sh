@@ -9,7 +9,7 @@ usage() {
   local default_jobs
   default_jobs=$(native_default_jobs)
   cat <<HELP
-Usage: native/strata/build.sh {qwen4|qwen38|images|all} [--gpu TARGET] [--jobs N]
+Usage: native/strata/build.sh {qwen4|qwen38|images|muse15glimmer|nemochonk|sovomni1mini|all} [--gpu TARGET] [--jobs N]
   --gpu TARGET  AMD GPU architecture (default: auto-detect primary supported GPU)
   --jobs N      Maximum parallel build jobs (default: physical cores - 1, currently $default_jobs)
 HELP
@@ -49,8 +49,8 @@ while (( $# )); do
 done
 
 case $model in
-  qwen4|qwen38|images|all) ;;
-  *) native_fail "Unknown target: ${model:-<unset>}. Choose qwen4, qwen38, images, or all." ;;
+  qwen4|qwen38|images|muse15glimmer|nemochonk|sovomni1mini|all) ;;
+  *) native_fail "Unknown target: ${model:-<unset>}. Choose qwen4, qwen38, images, muse15glimmer, nemochonk, sovomni1mini, or all." ;;
 esac
 if [[ -z $jobs ]]; then jobs=$(native_default_jobs); fi
 [[ $jobs =~ ^[1-9][0-9]*$ ]] || native_fail 'Use a positive number for --jobs.'
@@ -74,6 +74,12 @@ check_sources() {
       missing_sources=1
     fi
   fi
+  local target
+  for target in muse15glimmer nemochonk sovomni1mini; do
+    if [[ $model != all && $model != "$target" ]]; then continue; fi
+    native_standalone_source "$target"
+    [[ -f $standalone_src/$standalone_subdir/CMakeLists.txt ]] || missing_sources=1
+  done
   if (( missing_sources )); then
     native_fail "Pinned sources are missing. Run native/strata/fetch-sources.sh $model first."
   fi
@@ -90,6 +96,9 @@ build_one() {
   fi
 
   local build="$work/build/$gpu/$target_model"
+  if [[ $target_model == muse15glimmer ]]; then
+    native_require "$(native_python)"
+  fi
   mkdir -p -- "$work/build/$gpu"
   exec 9>"$work/build/$gpu/$target_model.lock"
   flock -n 9 || native_fail "Another build for $target_model on $gpu is running."
@@ -139,6 +148,44 @@ build_one() {
       cmake --build "$build/vision" --parallel "$jobs" --target strata-vision
       printf '%s\n' "$strata_v2_src" > "$build/ready"
       ;;
+    muse15glimmer|nemochonk|sovomni1mini)
+      native_standalone_source "$target_model"
+      case $target_model in
+        muse15glimmer)
+          # Strata's HIP host code must use the matching Clang toolchain.
+          local clang_flags=() clang_root
+          if [[ -n $rocm_root ]]; then
+            for clang_root in "$rocm_root/lib/llvm/bin" "$rocm_root/llvm/bin" "$rocm_root/bin"; do
+              if [[ -x $clang_root/clang && -x $clang_root/clang++ ]]; then
+                clang_flags=("-DCMAKE_C_COMPILER=$clang_root/clang" "-DCMAKE_CXX_COMPILER=$clang_root/clang++" "-DCMAKE_HIP_COMPILER=$clang_root/clang++")
+                break
+              fi
+            done
+          fi
+          configure engine "$standalone_src/$standalone_subdir" \
+            -DSTRATA_ENABLE_HIP=ON -DSTRATA_ENABLE_CUDA=OFF -DBUILD_TESTING=OFF \
+            "-DCMAKE_HIP_ARCHITECTURES=$gpu" "${hip_flags[@]}" "${clang_flags[@]}"
+          cmake --build "$build/engine" --parallel "$jobs" --target strata-glimmer
+          ;;
+        nemochonk)
+          configure engine "$standalone_src/$standalone_subdir" \
+            -DNEMOCHONK_HIP=ON "-DCMAKE_HIP_ARCHITECTURES=$gpu" "${hip_flags[@]}"
+          cmake --build "$build/engine" --parallel "$jobs" --target strata-nemochonk
+          ;;
+        sovomni1mini)
+          configure engine "$standalone_src/$standalone_subdir" \
+            -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON \
+            -DLLAMA_BUILD_SERVER=ON -DLLAMA_BUILD_APP=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_TESTS=ON \
+            -DLLAMA_BUILD_UI=OFF -DLLAMA_USE_PREBUILT_UI=OFF -DLLAMA_CONNECT=OFF -DLLAMA_SUBPROCESS=OFF \
+            -DLLAMA_OPENSSL=OFF -DLLAMA_BUILD_IS_DEV=OFF "-DLLAMA_BUILD_COMMIT=$standalone_version" \
+            -DGGML_HIP=ON -DGGML_CUDA=OFF "-DCMAKE_HIP_ARCHITECTURES=$gpu" "${hip_flags[@]}"
+          cmake --build "$build/engine" --parallel "$jobs" --target llama-server test-mtmd-model
+          "$build/engine/bin/test-mtmd-model" -p '^ultravox$' -v > "$build/test-ultravox.log"
+          grep -F '1 OK, 0 FAIL, 0 TODO, 0 not covered' "$build/test-ultravox.log"
+          ;;
+      esac
+      printf '%s\n' "$standalone_src" > "$build/ready"
+      ;;
     images)
       configure sd "$sd_src" \
         -DSD_BUILD_EXAMPLES=ON -DSD_SERVER_BUILD_FRONTEND=OFF -DSD_WEBP=OFF -DSD_WEBM=OFF -DSD_BUILD_SHARED_LIBS=OFF \
@@ -160,6 +207,9 @@ if [[ $model == all ]]; then
   build_one qwen4
   build_one qwen38
   build_one images
+  build_one muse15glimmer
+  build_one nemochonk
+  build_one sovomni1mini
 else
   build_one "$model"
 fi

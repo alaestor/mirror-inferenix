@@ -8,8 +8,11 @@ native_gpu() {
 
 native_gpu_supported_list() {
   case $1 in
-    qwen4|qwen38|images)
+    qwen4|qwen38|images|qwenimage21|sovomni1mini)
       printf '%s\n' 'gfx1100 gfx1201 gfx1101 gfx1200 gfx1010 gfx1011 gfx1012 gfx1102 gfx1103 gfx1030 gfx1031 gfx1032 gfx1034 gfx1150 gfx1151 gfx1152'
+      ;;
+    muse15glimmer|nemochonk)
+      printf '%s\n' 'gfx1100 gfx1201'
       ;;
     *)
       native_fail "Unknown GPU support target: $1"
@@ -23,7 +26,10 @@ native_gpu_is_supported() {
   if [[ $backend == all ]]; then
       native_gpu_is_supported qwen4 "$arch" &&
       native_gpu_is_supported qwen38 "$arch" &&
-      native_gpu_is_supported images "$arch"
+      native_gpu_is_supported images "$arch" &&
+      native_gpu_is_supported muse15glimmer "$arch" &&
+      native_gpu_is_supported nemochonk "$arch" &&
+      native_gpu_is_supported sovomni1mini "$arch"
     return
   fi
   list=$(native_gpu_supported_list "$backend") || return

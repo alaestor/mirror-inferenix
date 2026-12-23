@@ -5,10 +5,10 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
 # shellcheck source=native/strata/sources.sh
 source "$native_dir/sources.sh"
 
-usage() { echo 'Usage: native/strata/fetch-sources.sh [qwen4|qwen38|images|all]'; }
+usage() { echo 'Usage: native/strata/fetch-sources.sh [qwen4|qwen38|images|muse15glimmer|nemochonk|sovomni1mini|all]'; }
 case ${1:-all} in
   -h|--help) usage; exit 0 ;;
-  qwen4|qwen38|images|all) model=${1:-all} ;;
+  qwen4|qwen38|images|muse15glimmer|nemochonk|sovomni1mini|all) model=${1:-all} ;;
   *) usage >&2; exit 2 ;;
 esac
 (( $# <= 1 )) || { usage >&2; exit 2; }
@@ -71,5 +71,17 @@ if [[ $model == images || $model == all ]] && [[ ! -d $sd_src ]]; then
   fi
   mv -T -- "$scratch/sd-cpp" "$sd_src"
 fi
+
+for target in muse15glimmer nemochonk sovomni1mini; do
+  if [[ $model != all && $model != "$target" ]]; then continue; fi
+  native_standalone_source "$target"
+  if [[ -d $standalone_src ]]; then continue; fi
+  fetch_commit "$scratch/$target.git" "$target" "$standalone_url" "$standalone_rev"
+  export_tree "$scratch/$target.git" "$standalone_rev" "$scratch/$target"
+  for patch_file in "${standalone_patches[@]}"; do
+    patch --batch --forward --fuzz=0 -p1 -d "$scratch/$target" -i "$patch_file"
+  done
+  mv -T -- "$scratch/$target" "$standalone_src"
+done
 
 echo "Sources ready in $work/sources"

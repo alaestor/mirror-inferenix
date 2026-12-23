@@ -1,0 +1,12 @@
+--- a/engine/src/nemochonk/CMakeLists.txt
++++ b/engine/src/nemochonk/CMakeLists.txt
+@@ -206,6 +206,9 @@
+   add_test(NAME nc_unit_test COMMAND nc_unit_test)
+ endif()
+ 
++# The standalone HIP build only supports the native GGUF runtime.
++return()
++
+ # ---- ncx: .strata v3.1 pack runtime (nc-cuda lane): PR kernels + codec-aware routed experts ----
+ enable_language(C)
+ set(_ncx_zd "${_engine_root}/third_party/zstd-dec")

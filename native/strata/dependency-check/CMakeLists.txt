@@ -9,7 +9,9 @@ endif()
 add_executable(check-host host.cpp)
 target_link_libraries(check-host PRIVATE Threads::Threads)
 
-if(STRATA_CHECK_MODEL STREQUAL "qwen4" OR STRATA_CHECK_MODEL STREQUAL "qwen38" OR STRATA_CHECK_MODEL STREQUAL "images")
+if(STRATA_CHECK_MODEL STREQUAL "qwen4" OR STRATA_CHECK_MODEL STREQUAL "qwen38" OR STRATA_CHECK_MODEL STREQUAL "images"
+   OR STRATA_CHECK_MODEL STREQUAL "muse15glimmer" OR STRATA_CHECK_MODEL STREQUAL "nemochonk"
+   OR STRATA_CHECK_MODEL STREQUAL "sovomni1mini")
   enable_language(HIP)
   find_package(hip CONFIG QUIET)
   if(NOT TARGET hip::host)

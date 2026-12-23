@@ -69,6 +69,24 @@ if [[ $1 == --build && $* != *dependency-check* ]]; then
     printf '#!%s\necho sd-server help\n' "$BASH" > "$2/bin/sd-server"
     chmod +x "$2/bin/sd-cli" "$2/bin/sd-server"
   fi
+  if [[ $BUILD_FAIL == 0 ]]; then
+    case $* in
+      *--target\ strata-glimmer*) binary="$2/strata-glimmer" ;;
+      *--target\ strata-nemochonk*) binary="$2/strata-nemochonk" ;;
+      *--target\ llama-server*)
+        mkdir -p "$2/bin"
+        binary="$2/bin/llama-server"
+        printf '#!%s\necho "1 OK, 0 FAIL, 0 TODO, 0 not covered"\n' "$BASH" > "$2/bin/test-mtmd-model"
+        chmod +x "$2/bin/test-mtmd-model"
+        ;;
+      *) binary= ;;
+    esac
+    if [[ -n $binary ]]; then
+      mkdir -p "$(dirname "$binary")"
+      printf '#!%s\nprintf "%%s\\n" "$0" "$@"\n' "$BASH" > "$binary"
+      chmod +x "$binary"
+    fi
+  fi
   exit "$BUILD_FAIL"
 fi
 MOCK
@@ -80,6 +98,7 @@ args=("$@")
 for i in "${!args[@]}"; do
   case ${args[i]} in
     https://github.com/Niko1221/Strata.git) remote=strata ;;
+    https://github.com/ggml-org/llama.cpp.git) remote=llama ;;
     https://github.com/leejet/stable-diffusion.cpp.git) remote=sd ;;
     https://github.com/leejet/ggml.git) remote=sd_ggml ;;
     https://*) echo "Unexpected fetch URL: ${args[i]}" >&2; exit 1 ;;
@@ -136,18 +155,46 @@ commit_fixture() {
 }
 
 mkdir -p "$REMOTES/strata/engine" "$REMOTES/strata/terminal/tools/vision" "$REMOTES/strata/terminal/serve" \
-  "$REMOTES/sd_ggml" "$REMOTES/sd"
-for remote in strata sd sd_ggml; do
+  "$REMOTES/sd_ggml" "$REMOTES/sd" "$REMOTES/llama" \
+  "$REMOTES/strata/engine/src/glimmer" "$REMOTES/strata/engine/src/nemochonk"
+for remote in strata sd sd_ggml llama; do
   git init --quiet --template= --object-format=sha1 "$REMOTES/$remote"
 done
 printf '# strata-v2 engine\n' > "$REMOTES/strata/engine/CMakeLists.txt"
 printf '# strata-v2 vision\n' > "$REMOTES/strata/terminal/tools/vision/CMakeLists.txt"
 printf '# server\n' > "$REMOTES/strata/terminal/serve/server.py"
+printf '# glimmer\n' > "$REMOTES/strata/engine/src/glimmer/CMakeLists.txt"
+cat > "$REMOTES/strata/engine/src/nemochonk/CMakeLists.txt" <<'CMAKE'
+  add_test(NAME nc_unit_test COMMAND nc_unit_test)
+endif()
+
+# ---- ncx: .strata v3.1 pack runtime (nc-cuda lane): PR kernels + codec-aware routed experts ----
+enable_language(C)
+set(_ncx_zd "${_engine_root}/third_party/zstd-dec")
+CMAKE
 git -C "$REMOTES/strata" add -- engine terminal
 strata_v2_pin=$(commit_fixture strata 'Pinned Strata v2')
 printf '# newer strata\n' > "$REMOTES/strata/engine/CMakeLists.txt"
 git -C "$REMOTES/strata" add -- engine
 commit_fixture strata 'Newer Strata' >/dev/null
+
+printf '# llama\n' > "$REMOTES/llama/CMakeLists.txt"
+git -C "$REMOTES/llama" add -- CMakeLists.txt
+llama_pin=$(commit_fixture llama 'Pinned llama')
+for manifest in pkgs/strata/glimmer-source.json pkgs/strata/nemochonk-source.json; do
+  jq --arg rev "$strata_v2_pin" '.rev = $rev' "$manifest" > "$scratch/standalone.json"
+  mv "$scratch/standalone.json" "$manifest"
+done
+jq --arg rev "$llama_pin" '.rev = $rev | .sovOmniAudioPatches = ["fixture.patch"]' \
+  pkgs/llama-cpp/source.json > "$scratch/llama.json"
+mv "$scratch/llama.json" pkgs/llama-cpp/source.json
+cat > pkgs/llama-cpp/patches/fixture.patch <<'PATCH'
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1 +1 @@
+-# llama
++# llama patched
+PATCH
 
 # stable-diffusion.cpp + ggml submodule
 printf '# sd ggml\n' > "$REMOTES/sd_ggml/CMakeLists.txt"
@@ -218,6 +265,25 @@ grep -Fxq '# sd-cpp patched' "$sd_src/CMakeLists.txt"
 grep -Fxq '# sd ggml' "$sd_src/ggml/CMakeLists.txt"
 [[ ! -e $sd_src/.git && ! -e $sd_src/ggml/.git ]]
 run 0 native/strata/fetch-sources.sh images
+[[ ! -s $FETCH_CALLS ]]
+
+# All standalone targets must fetch the selected commit and apply the shared patch list.
+for target in muse15glimmer nemochonk sovomni1mini; do
+  run 1 native/strata/build.sh "$target" --gpu gfx1100
+  says "Run native/strata/fetch-sources.sh $target first"
+  [[ ! -s $CALLS && ! -s $FETCH_CALLS ]]
+  run 0 native/strata/fetch-sources.sh "$target"
+  native_standalone_source "$target"
+  [[ ! -e $standalone_src/.git ]]
+  case $target in
+    muse15glimmer) grep -Fxq '# glimmer' "$standalone_src/$standalone_subdir/CMakeLists.txt" ;;
+    nemochonk) grep -Fxq 'return()' "$standalone_src/$standalone_subdir/CMakeLists.txt" ;;
+    sovomni1mini) grep -Fxq '# llama patched' "$standalone_src/CMakeLists.txt" ;;
+  esac
+  run 0 native/strata/fetch-sources.sh "$target"
+  [[ ! -s $FETCH_CALLS ]]
+done
+run 0 native/strata/fetch-sources.sh all
 [[ ! -s $FETCH_CALLS ]]
 
 # Build qwen38 (flash_next + strata-vision), qwen4 (q4_lite + strata-vision), and images (sd-cli).
@@ -330,6 +396,19 @@ says 'Building images for gfx1100 with up to 2 parallel jobs'
 [[ -e native/strata/.work/build/gfx1100/qwen4/ready ]]
 [[ -e native/strata/.work/build/gfx1100/qwen38/ready ]]
 [[ -e native/strata/.work/build/gfx1100/images/ready ]]
+for target in muse15glimmer nemochonk sovomni1mini; do
+  says "Building $target for gfx1100 with up to 2 parallel jobs"
+  [[ -e native/strata/.work/build/gfx1100/$target/ready ]]
+done
+grep -Fq -- '--target strata-glimmer' "$CALLS"
+grep -Fq -- '-DNEMOCHONK_HIP=ON' "$CALLS"
+grep -Fq -- '--target strata-nemochonk' "$CALLS"
+grep -Fq -- '-DLLAMA_CONNECT=OFF' "$CALLS"
+grep -Fq -- '--target llama-server test-mtmd-model' "$CALLS"
+[[ ! -s $FETCH_CALLS ]]
+run 7 env BUILD_FAIL=7 native/strata/build.sh nemochonk --gpu gfx1100
+[[ ! -e native/strata/.work/build/gfx1100/nemochonk/ready ]]
+run 0 env BUILD_FAIL=0 native/strata/build.sh nemochonk --gpu gfx1100
 
 # Respect HIP_VISIBLE_DEVICES and report unsupported primary GPUs clearly.
 run 1 env INFERENIX_KFD_NODES_DIR="$kfd_hybrid" HIP_VISIBLE_DEVICES=0 native/strata/build.sh qwen38
@@ -427,6 +506,34 @@ run 1 env INFERENIX_KFD_NODES_DIR="$kfd_single" \
   native/strata/run.sh qwen4 'q4-00001-of-00002.gguf' q4-packs \
   --image-model q4-images/qwen-image-2.1-turbo-Q8_0.gguf
 says 'No completed build for qwen4'
+
+# Standalone runners use the shared Python policy and select the built binaries.
+# Bypass device permissions in the fixture only; no real GPU or model is needed.
+cat >> native/strata/common.sh <<'MOCK'
+native_check_runtime() { [[ -x $1 ]]; }
+MOCK
+cat > "$scratch/bin/systemd-run" <<'MOCK'
+#!/usr/bin/env bash
+printf '%s\n' "$@"
+MOCK
+printf gguf > standalone.gguf
+printf gguf > projector.gguf
+for target in muse15glimmer nemochonk sovomni1mini; do
+  run 0 native/strata/run.sh "$target" --help
+  says "usage: inferenix-$target"
+  run 1 native/strata/run.sh "$target" --gpu gfx1201
+  says "No completed build for $target"
+done
+run 0 native/strata/run.sh muse15glimmer --gpu gfx1100 --model standalone.gguf
+says 'muse15glimmer/engine/strata-glimmer'
+says '--serve'
+run 0 native/strata/run.sh nemochonk --gpu gfx1100 --model standalone.gguf
+says 'nemochonk/engine/strata-nemochonk'
+says 'MemoryMax=48G'
+says 'MemorySwapMax=0'
+run 0 native/strata/run.sh sovomni1mini --gpu gfx1100 --model standalone.gguf --mmproj projector.gguf
+says 'sovomni1mini/engine/bin/llama-server'
+says '--offline'
 
 # Reusing packs does not require staged packing tools (both qwen38 and qwen4).
 printf gguf > 'test model.gguf'

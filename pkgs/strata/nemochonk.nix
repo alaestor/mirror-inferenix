@@ -7,25 +7,33 @@
   rocmPackages,
   gpuArch ? "gfx1100",
 }:
+let
+  pin = builtins.fromJSON (builtins.readFile ./nemochonk-source.json);
+in
 stdenv.mkDerivation {
   pname = "strata-nemochonk-hip";
-  version = "0.2.38";
+  inherit (pin) version;
   src = fetchFromGitHub {
-    owner = "Niko1221";
-    repo = "Strata";
-    rev = "91eb3c22e7e3986030e2304a5d6c77d7672c3494";
-    hash = "sha256-LBOfTqarRrdwajq1JHTo1+NvQ1fyeHc6seK2g5UcwrY=";
+    inherit (pin)
+      owner
+      repo
+      rev
+      hash
+      ;
   };
+  patches = map (patch: ./patches + "/${patch}") pin.patches;
+  patchFlags = [ "-p4" ]; # sourceRoot is engine/src/nemochonk
   sourceRoot = "source/engine/src/nemochonk";
-  nativeBuildInputs = [ cmake ninja ];
-  buildInputs = with rocmPackages; [ clr hipblas rocblas ];
+  nativeBuildInputs = [
+    cmake
+    ninja
+  ];
+  buildInputs = with rocmPackages; [
+    clr
+    hipblas
+    rocblas
+  ];
 
-  # The native GGUF runtime supports HIP; the ncx pack runtime below it
-  # still requires CUDA. Match the benchmarked standalone pilot.
-  postPatch = ''
-    substituteInPlace CMakeLists.txt --replace-fail \
-      '# ---- ncx: .strata v3.1 pack runtime' $'return()\n# ---- ncx: .strata v3.1 pack runtime'
-  '';
   cmakeFlags = [
     "-DNEMOCHONK_HIP=ON"
     "-DCMAKE_HIP_COMPILER=${rocmPackages.clr.hipClangPath}/clang++"

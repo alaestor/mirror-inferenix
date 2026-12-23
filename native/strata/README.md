@@ -2,11 +2,13 @@
 include_toc: true
 ---
 
-# Native Linux (Strata)
+# Native Linux setup
 
 Build and run **Qwen4-35B-A3B**, **Qwen3.8 Flash-Next** (Strata `v0.2.33` + CPU
 `strata-vision`, with optional **Qwen-Image-2.1-Turbo** via `sd-cli`),
-standalone **Qwen-Image-2.1-Turbo** (`sd-server` with optional local web UI).
+standalone **Qwen-Image-2.1-Turbo** (`sd-server` with optional local web UI),
+**Muse-Glimmer 1.5**, **NemoChonk Nano**, and **SOV-Omni-1-Mini** (patched llama.cpp).
+The scripts remain under `native/strata/` for all backends.
 
 `run.sh` and `prepare-*.sh` require Python 3.11+ for TOML configuration parsing.
 
@@ -73,6 +75,37 @@ curl --fail http://127.0.0.1:8080/health
 Stop with `Ctrl-C`, or run detached (`./native/strata/run.sh qwen4 start`) and
 manage with `status`, `logs`, and `stop`.
 
+
+## Muse-Glimmer, NemoChonk, and SOV-Omni-1-Mini
+
+These runners load local GGUFs directly; they do not need pack preparation or
+the Qwen Python packages.
+
+| Target | Required config |
+| --- | --- |
+| `muse15glimmer` | `[muse15glimmer].model` (optional `draft`, `mmproj`) |
+| `nemochonk` | `[nemochonk].model` (GGUF shard; retain all shards together) |
+| `sovomni1mini` | `[sovomni1mini].model` and audio `mmproj` |
+
+For example, after configuring NemoChonk:
+
+```bash
+./native/strata/fetch-sources.sh nemochonk
+./native/strata/build.sh nemochonk --jobs 3
+./native/strata/run.sh nemochonk
+```
+
+Substitute another target from the table for the same fetch/build/run workflow.
+NemoChonk requires a systemd user manager and defaults to a 48 GiB memory cap
+with swap disabled. It uses the comfortable short-code preview profile.
+Muse-Glimmer uses Strata's standalone line protocol; NemoChonk and SOV-Omni
+expose an HTTP API. If `[shared].allowed_hosts` is set, explicitly clear it
+in the standalone family section (`allowed_hosts = []`); those backends do not
+implement the Qwen HTTP allowlist. Keep HTTP servers bound to loopback unless
+you arrange appropriate access controls.
+
+See the [configuration reference](../../docs/config.md) for tuning and
+required model paths.
 
 ---
 

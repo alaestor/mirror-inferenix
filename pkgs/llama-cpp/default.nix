@@ -19,20 +19,22 @@ assert lib.assertOneOf "backend" backend [
 let
   useHip = backend == "hip";
   useCuda = backend == "cuda";
-  rev = "e0c4891475aa1cf0d8e6cf25dab2df468d429bff";
+  pin = builtins.fromJSON (builtins.readFile ./source.json);
   effectiveStdenv = if useCuda then cudaPackages.backendStdenv else stdenv;
 in
 effectiveStdenv.mkDerivation {
   pname = "llama-cpp-${backend}";
-  version = "e0c4891";
+  inherit (pin) version;
 
   src = fetchFromGitHub {
-    owner = "ggml-org";
-    repo = "llama.cpp";
-    inherit rev;
-    hash = "sha256-r75PhgtJjIaHFMn3BoloIf7t05+JkR7l7D2iSVdVNF0=";
+    inherit (pin)
+      owner
+      repo
+      rev
+      hash
+      ;
   };
-  patches = lib.optionals sovOmniAudio [ ./patches/sov-omni-audio.patch ];
+  patches = lib.optionals sovOmniAudio (map (patch: ./patches + "/${patch}") pin.sovOmniAudioPatches);
 
   nativeBuildInputs = [
     cmake
@@ -72,7 +74,7 @@ effectiveStdenv.mkDerivation {
     "-DLLAMA_SUBPROCESS=OFF"
     "-DLLAMA_OPENSSL=OFF"
     "-DLLAMA_BUILD_IS_DEV=OFF"
-    "-DLLAMA_BUILD_COMMIT=e0c4891"
+    "-DLLAMA_BUILD_COMMIT=${pin.version}"
     (lib.cmakeBool "GGML_HIP" useHip)
     (lib.cmakeBool "GGML_CUDA" useCuda)
   ]

@@ -1,0 +1,10 @@
+{
+  "version": "e0c4891",
+  "owner": "ggml-org",
+  "repo": "llama.cpp",
+  "rev": "e0c4891475aa1cf0d8e6cf25dab2df468d429bff",
+  "hash": "sha256-r75PhgtJjIaHFMn3BoloIf7t05+JkR7l7D2iSVdVNF0=",
+  "sovOmniAudioPatches": [
+    "sov-omni-audio.patch"
+  ]
+}

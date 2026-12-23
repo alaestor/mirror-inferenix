@@ -66,3 +66,38 @@ native_source_urls() {
       ;;
   esac
 }
+
+# Standalone runners consume the same manifest and ordered patches as Nix.
+native_standalone_source() {
+  local target=$1 manifest patch_query='.patches // []' patch_name patch_hash key
+  case $target in
+    muse15glimmer) manifest=$repo/pkgs/strata/glimmer-source.json ;;
+    nemochonk) manifest=$repo/pkgs/strata/nemochonk-source.json ;;
+    sovomni1mini)
+      manifest=$repo/pkgs/llama-cpp/source.json
+      patch_query='.sovOmniAudioPatches'
+      ;;
+    *) native_fail "Unknown standalone source: $target"; return ;;
+  esac
+  standalone_rev=$(native_source_rev '.rev' "$manifest")
+  standalone_version=$(jq -er '.version' "$manifest")
+  standalone_url=$(jq -er '"https://github.com/\(.owner)/\(.repo).git"' "$manifest")
+  standalone_patches=()
+  local names
+  names=$(jq -er "$patch_query | join(\"\\n\")" "$manifest")
+  if [[ -n $names ]]; then
+    while IFS= read -r patch_name; do
+      standalone_patches+=("${manifest%/*}/patches/$patch_name")
+    done <<< "$names"
+    patch_hash=$(cat -- "${standalone_patches[@]}" | sha256sum)
+    key=$(printf '%s\n' "$standalone_rev" "$patch_hash" | sha256sum)
+    standalone_src="$work/sources/$target-${key%% *}"
+  else
+    standalone_src="$work/sources/$target-$standalone_rev"
+  fi
+  case $target in
+    muse15glimmer) standalone_subdir=engine/src/glimmer ;;
+    nemochonk) standalone_subdir=engine/src/nemochonk ;;
+    sovomni1mini) standalone_subdir=. ;;
+  esac
+}

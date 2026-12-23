@@ -20,6 +20,7 @@ Native scripts auto-detect AMD GPUs.
 | `qwen4` | [Strata `q4_lite`](pkgs/strata/) + CPU `strata-vision` | Qwen4-35B-A3B GGUF shards, prepared pack, optional `mmproj` / Qwen-Image |
 | `qwen38` | [Strata `flash_next`](pkgs/strata/) + CPU `strata-vision` | Qwen3.8 Flash-Next GGUF shards, prepared pack, optional MTP / `mmproj` / Qwen-Image |
 | `sovomni1mini` | [Patched llama.cpp](pkgs/llama-cpp/) | SOV-Omni-1-Mini decoder GGUF and required audio `mmproj` (see [setup](docs/models.md#sov-omni-1-mini-sovomni1mini)) |
+| `muse15glimmer` | [Strata Glimmer](pkgs/strata/glimmer.nix) | Muse-Glimmer 1.5 30B GGUF, optional draft and vision projector |
 | `nemochonk` | [Strata HIP](pkgs/strata/nemochonk.nix) | NemoChonk Nano 95B-A7B GGUF; [short-code preview](benchmarks/v002/results/apc-preview.md) |
 | `qwenimage21` | [stable-diffusion.cpp `sd-server`](pkgs/stable-diffusion-cpp/) + optional local [web UI](frontends/qwenimage21/index.html) | Qwen-Image-2.1-Turbo denoiser GGUF, VAE, Qwen3-VL-8B text encoder GGUF, optional vision `mmproj` (for edits) |
 
@@ -51,7 +52,7 @@ to run in the background (managed with `-- status`, `-- logs`, `-- stop`).
 ## Guides & reference
 
 - **Without Nix?** Start with the [native Linux guide](native/README.md)
-  ([Strata](native/strata/README.md) for Qwen4, Qwen3.8 Flash-Next and optional Qwen-Image).
+  ([setup](native/strata/README.md) for every runner).
 - **Nix usage, presets & NixOS modules:** [nix/USAGE.md](nix/USAGE.md)
 - **Configuration reference:** [docs/config.md](docs/config.md)
 - **Layout & security model:** [nix/README.md](nix/README.md)
