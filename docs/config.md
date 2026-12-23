@@ -2,7 +2,7 @@
 
 # Configuration reference
 
-inferenix reads a single TOML configuration file (`config_version = "3.2.0"`).
+inferenix reads a single TOML configuration file (`config_version = "3.3.0"`).
 
 ## File selection & precedence
 
@@ -133,6 +133,27 @@ Settings for standalone `qwenimage21` (`sd-server`). Inherits `[shared]` and `[i
 | `width` | integer | `1024` | `--width` | Default output image width in pixels. |
 | `height` | integer | `1024` | `--height` | Default output image height in pixels. |
 | `ui` | boolean | `false` | `--ui / --no-ui` | Serve the bundled local web UI (`frontends/qwenimage21/index.html`) at `/`. |
+
+## Muse-Glimmer 1.5 30B (`[muse15glimmer]`)
+
+Serve local Muse-Glimmer 1.5 30B GGUFs via standalone `strata-glimmer` (`Niko1221/Strata@v0.2.39`). Inherits `[shared]`; Strata's Host allowlist is not supported.
+
+| Key | Type | Default | CLI | Description |
+| --- | --- | --- | --- | --- |
+| `model` | path | *(unset)* | `--model` | Local Muse-Glimmer 1.5 30B GGUF (required). |
+| `draft` | path | *(unset)* | `--draft` | Optional DFlash draft GGUF for speculative decoding (`Q8_0` recommended on 24 GiB GPUs). |
+| `mmproj` | path | *(unset)* | `--mmproj` | Optional vision projector GGUF. |
+| `ctx` | integer | `131072` | `--ctx` | Context window in tokens (`--ctx`). |
+| `kv` | `auto` / `fp16` / `q8_0` / `q5_0` / `q4_0` / `q4_1` / `nvfp4` / `int8` | `"q8_0"` | `--kv` | Global KV cache format (`int8` is an alias for `q8_0`). |
+| `kv_swa` | `auto` / `fp16` / `q8_0` / `int8` | `"auto"` | `--kv-swa` | Sliding-window KV cache format (`int8` is an alias for `q8_0`). |
+| `draft_k` | `4` / `8` / `15` | `15` | `--draft-k` | Speculative draft block size when `draft` is set. |
+| `parallel` | integer | `1` | `--parallel` | Maximum concurrent sequences (`--parallel`). |
+| `prefill_chunk` | integer | `1024` | `--prefill-chunk` | Prefill chunk size in tokens. |
+| `host_selector` | `auto` / `0` / `1` | `"auto"` | `--host-selector` | Keep DFlash selector tables on host RAM (`1`), device (`0`), or auto. |
+| `suffix` | `auto` / `0` / `1` | `"0"` | `--suffix` | Suffix speculative decoding mode. |
+| `prefill_fp8` | `auto` / `0` / `1` | `"auto"` | `--prefill-fp8` | FP8 prefill mode. |
+| `vision_mode` | `auto` / `cpu` / `gpu` | `"auto"` | `--vision-mode` | Vision encoder execution mode when `mmproj` is set. |
+| `mmproj_ram` | boolean | `false` | `--mmproj-ram / --no-mmproj-ram` | Keep vision projector weights in host RAM. |
 
 ## SOV-Omni-1-Mini (`[sovomni1mini]`)
 

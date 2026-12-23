@@ -605,6 +605,72 @@ QWENIMAGE21_FIELDS: tuple[FieldSpec, ...] = (
     ),
 )
 
+MUSE15GLIMMER_FIELDS: tuple[FieldSpec, ...] = (
+    FieldSpec(
+        name="model", kind="path", cli="--model",
+        example="~/ai-models/muse-glimmer/AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-IQ4_XS.gguf",
+        doc="Local Muse-Glimmer 1.5 30B GGUF (required).",
+    ),
+    FieldSpec(
+        name="draft", kind="path", cli="--draft",
+        example="~/ai-models/muse-glimmer/AtomicChat/dflash-Muse-Glimmer-1.5-30B-Q8_0.gguf",
+        doc="Optional DFlash draft GGUF for speculative decoding (`Q8_0` recommended on 24 GiB GPUs).",
+    ),
+    FieldSpec(
+        name="mmproj", kind="path", cli="--mmproj",
+        example="~/ai-models/muse-glimmer/AtomicChat/mmproj-Muse-Glimmer-1.5-30B-Uncensored-BF16.gguf",
+        doc="Optional vision projector GGUF.",
+    ),
+    FieldSpec(
+        name="ctx", kind="int", default=131072, min_value=1, cli="--ctx",
+        doc="Context window in tokens (`--ctx`).",
+    ),
+    FieldSpec(
+        name="kv", kind="str", default="q8_0",
+        choices=("auto", "fp16", "q8_0", "q5_0", "q4_0", "q4_1", "nvfp4", "int8"),
+        cli="--kv",
+        doc="Global KV cache format (`int8` is an alias for `q8_0`).",
+    ),
+    FieldSpec(
+        name="kv_swa", kind="str", default="auto",
+        choices=("auto", "fp16", "q8_0", "int8"),
+        cli="--kv-swa",
+        doc="Sliding-window KV cache format (`int8` is an alias for `q8_0`).",
+    ),
+    FieldSpec(
+        name="draft_k", kind="int", default=15, choices=(4, 8, 15), cli="--draft-k",
+        doc="Speculative draft block size when `draft` is set.",
+    ),
+    FieldSpec(
+        name="parallel", kind="int", default=1, min_value=1, cli="--parallel",
+        doc="Maximum concurrent sequences (`--parallel`).",
+    ),
+    FieldSpec(
+        name="prefill_chunk", kind="int", default=1024, min_value=1, cli="--prefill-chunk",
+        doc="Prefill chunk size in tokens.",
+    ),
+    FieldSpec(
+        name="host_selector", kind="str", default="auto", choices=("auto", "0", "1"), cli="--host-selector",
+        doc="Keep DFlash selector tables on host RAM (`1`), device (`0`), or auto.",
+    ),
+    FieldSpec(
+        name="suffix", kind="str", default="0", choices=("auto", "0", "1"), cli="--suffix",
+        doc="Suffix speculative decoding mode.",
+    ),
+    FieldSpec(
+        name="prefill_fp8", kind="str", default="auto", choices=("auto", "0", "1"), cli="--prefill-fp8",
+        doc="FP8 prefill mode.",
+    ),
+    FieldSpec(
+        name="vision_mode", kind="str", default="auto", choices=("auto", "cpu", "gpu"), cli="--vision-mode",
+        doc="Vision encoder execution mode when `mmproj` is set.",
+    ),
+    FieldSpec(
+        name="mmproj_ram", kind="bool", default=False, cli="--mmproj-ram / --no-mmproj-ram",
+        doc="Keep vision projector weights in host RAM.",
+    ),
+)
+
 SOVOMNI1MINI_FIELDS: tuple[FieldSpec, ...] = (
     FieldSpec(
         name="model", kind="path", cli="--model",
@@ -681,6 +747,13 @@ SECTIONS: tuple[SectionSpec, ...] = (
         doc="Settings for standalone `qwenimage21` (`sd-server`). Inherits `[shared]` and `[images]`.",
         fields=QWENIMAGE21_FIELDS,
         inherits=("shared", "images"),
+    ),
+    SectionSpec(
+        name="muse15glimmer",
+        title="Muse-Glimmer 1.5 30B (`[muse15glimmer]`)",
+        doc="Serve local Muse-Glimmer 1.5 30B GGUFs via standalone `strata-glimmer` (`Niko1221/Strata@v0.2.39`). Inherits `[shared]`; Strata's Host allowlist is not supported.",
+        fields=MUSE15GLIMMER_FIELDS,
+        inherits=("shared",),
     ),
     SectionSpec(
         name="sovomni1mini",

@@ -6,6 +6,10 @@ Semver history for `inferenix.toml` (`config_version`).
 - **Minor (`X.Y.0`)**: backwards-compatible new keys or sections.
 - **Patch (`X.Y.Z`)**: default or documentation clarifications without schema changes.
 
+## 3.3.0
+
+- Added `[muse15glimmer]` for Muse-Glimmer 1.5 30B via standalone `strata-glimmer` (`Niko1221/Strata@v0.2.39`). Existing 3.2.0 configs remain compatible.
+
 ## 3.2.0
 
 - Added `[images].max_side` (including family overrides) to limit Strata image generation. Requests are scaled proportionally, then aligned to the 32-pixel grid; existing configurations retain the 2048-pixel longest-side limit.
