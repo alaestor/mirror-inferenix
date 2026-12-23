@@ -1,0 +1,488 @@
+{
+  "protocol": "v002 short-code (ctx=131072, max_tokens=16384, 3 independent starts x cold/warm1/warm2)",
+  "host": "armatus",
+  "gpu": "Quadro P5000 (16 GiB VRAM, CUDA sm_61)",
+  "model": "AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-IQ3_XXS.gguf",
+  "date": "2026-12-22",
+  "prompt": "Write an efficient producer-consumer example in Rust and explain it in three paragraphs at most.",
+  "arms": {
+    "strata-iq3xxs-no-dflash-kv-q8": {
+      "engine": "strata-glimmer-cuda-0.2.39",
+      "policy": "greedy-stdio",
+      "starts": 3,
+      "cold_tok_s": {
+        "median": 10.098,
+        "min": 10.096,
+        "max": 10.128,
+        "values": [
+          10.096,
+          10.098,
+          10.128
+        ]
+      },
+      "warm_per_start_median_tok_s": {
+        "median": 10.129,
+        "min": 10.128,
+        "max": 10.141,
+        "values": [
+          10.128,
+          10.129,
+          10.141
+        ]
+      },
+      "cold_generated_tokens": {
+        "median": 1561,
+        "min": 1561,
+        "max": 1561,
+        "values": [
+          1561,
+          1561,
+          1561
+        ]
+      },
+      "warm_generated_tokens": {
+        "median": 1264.0,
+        "min": 1264,
+        "max": 1264,
+        "values": [
+          1264,
+          1264,
+          1264,
+          1264,
+          1264,
+          1264
+        ]
+      },
+      "peak_vram_gib": 15.236,
+      "min_mem_available_gib": 56.783,
+      "cold_pp_s": {
+        "median": 1.948,
+        "min": 1.943,
+        "max": 1.949,
+        "values": [
+          1.943,
+          1.948,
+          1.949
+        ]
+      },
+      "warm_pp_s": {
+        "median": 0.095,
+        "min": 0.095,
+        "max": 0.096,
+        "values": [
+          0.095,
+          0.095,
+          0.095,
+          0.095,
+          0.096,
+          0.096
+        ]
+      }
+    },
+    "strata-iq3xxs-no-dflash-kv-q4": {
+      "engine": "strata-glimmer-cuda-0.2.39",
+      "policy": "greedy-stdio",
+      "starts": 3,
+      "cold_tok_s": {
+        "median": 10.113,
+        "min": 10.106,
+        "max": 10.122,
+        "values": [
+          10.106,
+          10.113,
+          10.122
+        ]
+      },
+      "warm_per_start_median_tok_s": {
+        "median": 10.146,
+        "min": 10.136,
+        "max": 10.16,
+        "values": [
+          10.136,
+          10.146,
+          10.16
+        ]
+      },
+      "cold_generated_tokens": {
+        "median": 1347,
+        "min": 1347,
+        "max": 1347,
+        "values": [
+          1347,
+          1347,
+          1347
+        ]
+      },
+      "warm_generated_tokens": {
+        "median": 1124.0,
+        "min": 1124,
+        "max": 1124,
+        "values": [
+          1124,
+          1124,
+          1124,
+          1124,
+          1124,
+          1124
+        ]
+      },
+      "peak_vram_gib": 15.236,
+      "min_mem_available_gib": 57.33,
+      "cold_pp_s": {
+        "median": 1.942,
+        "min": 1.939,
+        "max": 1.944,
+        "values": [
+          1.939,
+          1.942,
+          1.944
+        ]
+      },
+      "warm_pp_s": {
+        "median": 0.096,
+        "min": 0.095,
+        "max": 0.097,
+        "values": [
+          0.095,
+          0.096,
+          0.096,
+          0.096,
+          0.096,
+          0.097
+        ]
+      }
+    }
+  },
+  "starts": [
+    {
+      "arm": "strata-iq3xxs-no-dflash-kv-q8",
+      "engine": "strata-glimmer-cuda-0.2.39",
+      "policy": "greedy-stdio",
+      "start": 1,
+      "ctx": 131072,
+      "max_tokens": 16384,
+      "peak_vram_gib": 15.236,
+      "min_mem_available_gib": 56.783,
+      "telemetry_samples": 797,
+      "telemetry_errors": 0,
+      "loadavg_start": [
+        0.2158203125,
+        0.09912109375,
+        0.09912109375
+      ],
+      "loadavg_end": [
+        1.21044921875,
+        0.90087890625,
+        0.4921875
+      ],
+      "phases": [
+        {
+          "phase": "cold",
+          "tok_s": 10.1282,
+          "generated_tokens": 1561,
+          "cached_tokens": 0,
+          "pp_s": 1.94251,
+          "wall_s": 155.968,
+          "client_elapsed_s": 155.9688,
+          "finish_reason": "stop"
+        },
+        {
+          "phase": "warm1",
+          "tok_s": 10.1473,
+          "generated_tokens": 1264,
+          "cached_tokens": 24,
+          "pp_s": 0.0964304,
+          "wall_s": 124.563,
+          "client_elapsed_s": 124.563,
+          "finish_reason": "stop"
+        },
+        {
+          "phase": "warm2",
+          "tok_s": 10.134,
+          "generated_tokens": 1264,
+          "cached_tokens": 24,
+          "pp_s": 0.0954832,
+          "wall_s": 124.726,
+          "client_elapsed_s": 124.7259,
+          "finish_reason": "stop"
+        }
+      ]
+    },
+    {
+      "arm": "strata-iq3xxs-no-dflash-kv-q8",
+      "engine": "strata-glimmer-cuda-0.2.39",
+      "policy": "greedy-stdio",
+      "start": 2,
+      "ctx": 131072,
+      "max_tokens": 16384,
+      "peak_vram_gib": 15.236,
+      "min_mem_available_gib": 57.331,
+      "telemetry_samples": 799,
+      "telemetry_errors": 0,
+      "loadavg_start": [
+        1.21044921875,
+        0.90087890625,
+        0.4921875
+      ],
+      "loadavg_end": [
+        1.19580078125,
+        1.0693359375,
+        0.73583984375
+      ],
+      "phases": [
+        {
+          "phase": "cold",
+          "tok_s": 10.0956,
+          "generated_tokens": 1561,
+          "cached_tokens": 0,
+          "pp_s": 1.94815,
+          "wall_s": 156.471,
+          "client_elapsed_s": 156.4717,
+          "finish_reason": "stop"
+        },
+        {
+          "phase": "warm1",
+          "tok_s": 10.1315,
+          "generated_tokens": 1264,
+          "cached_tokens": 24,
+          "pp_s": 0.0949796,
+          "wall_s": 124.755,
+          "client_elapsed_s": 124.7557,
+          "finish_reason": "stop"
+        },
+        {
+          "phase": "warm2",
+          "tok_s": 10.1235,
+          "generated_tokens": 1264,
+          "cached_tokens": 24,
+          "pp_s": 0.0949362,
+          "wall_s": 124.854,
+          "client_elapsed_s": 124.8543,
+          "finish_reason": "stop"
+        }
+      ]
+    },
+    {
+      "arm": "strata-iq3xxs-no-dflash-kv-q8",
+      "engine": "strata-glimmer-cuda-0.2.39",
+      "policy": "greedy-stdio",
+      "start": 3,
+      "ctx": 131072,
+      "max_tokens": 16384,
+      "peak_vram_gib": 15.236,
+      "min_mem_available_gib": 57.445,
+      "telemetry_samples": 799,
+      "telemetry_errors": 0,
+      "loadavg_start": [
+        1.19580078125,
+        1.0693359375,
+        0.73583984375
+      ],
+      "loadavg_end": [
+        1.0615234375,
+        1.08642578125,
+        0.88916015625
+      ],
+      "phases": [
+        {
+          "phase": "cold",
+          "tok_s": 10.0979,
+          "generated_tokens": 1561,
+          "cached_tokens": 0,
+          "pp_s": 1.94872,
+          "wall_s": 156.436,
+          "client_elapsed_s": 156.4363,
+          "finish_reason": "stop"
+        },
+        {
+          "phase": "warm1",
+          "tok_s": 10.129,
+          "generated_tokens": 1264,
+          "cached_tokens": 24,
+          "pp_s": 0.0957717,
+          "wall_s": 124.787,
+          "client_elapsed_s": 124.7874,
+          "finish_reason": "stop"
+        },
+        {
+          "phase": "warm2",
+          "tok_s": 10.1281,
+          "generated_tokens": 1264,
+          "cached_tokens": 24,
+          "pp_s": 0.0954798,
+          "wall_s": 124.798,
+          "client_elapsed_s": 124.7979,
+          "finish_reason": "stop"
+        }
+      ]
+    },
+    {
+      "arm": "strata-iq3xxs-no-dflash-kv-q4",
+      "engine": "strata-glimmer-cuda-0.2.39",
+      "policy": "greedy-stdio",
+      "start": 1,
+      "ctx": 131072,
+      "max_tokens": 16384,
+      "peak_vram_gib": 15.236,
+      "min_mem_available_gib": 57.413,
+      "telemetry_samples": 704,
+      "telemetry_errors": 0,
+      "loadavg_start": [
+        1.0615234375,
+        1.08642578125,
+        0.88916015625
+      ],
+      "loadavg_end": [
+        1.02294921875,
+        1.05419921875,
+        0.95654296875
+      ],
+      "phases": [
+        {
+          "phase": "cold",
+          "tok_s": 10.1126,
+          "generated_tokens": 1347,
+          "cached_tokens": 0,
+          "pp_s": 1.94442,
+          "wall_s": 135.046,
+          "client_elapsed_s": 135.0458,
+          "finish_reason": "stop"
+        },
+        {
+          "phase": "warm1",
+          "tok_s": 10.1457,
+          "generated_tokens": 1124,
+          "cached_tokens": 24,
+          "pp_s": 0.0962538,
+          "wall_s": 110.783,
+          "client_elapsed_s": 110.7833,
+          "finish_reason": "stop"
+        },
+        {
+          "phase": "warm2",
+          "tok_s": 10.1465,
+          "generated_tokens": 1124,
+          "cached_tokens": 24,
+          "pp_s": 0.0963996,
+          "wall_s": 110.775,
+          "client_elapsed_s": 110.775,
+          "finish_reason": "stop"
+        }
+      ]
+    },
+    {
+      "arm": "strata-iq3xxs-no-dflash-kv-q4",
+      "engine": "strata-glimmer-cuda-0.2.39",
+      "policy": "greedy-stdio",
+      "start": 2,
+      "ctx": 131072,
+      "max_tokens": 16384,
+      "peak_vram_gib": 15.236,
+      "min_mem_available_gib": 57.369,
+      "telemetry_samples": 703,
+      "telemetry_errors": 0,
+      "loadavg_start": [
+        1.02294921875,
+        1.05419921875,
+        0.95654296875
+      ],
+      "loadavg_end": [
+        1.154296875,
+        1.08935546875,
+        1.0078125
+      ],
+      "phases": [
+        {
+          "phase": "cold",
+          "tok_s": 10.122,
+          "generated_tokens": 1347,
+          "cached_tokens": 0,
+          "pp_s": 1.93868,
+          "wall_s": 134.917,
+          "client_elapsed_s": 134.9169,
+          "finish_reason": "stop"
+        },
+        {
+          "phase": "warm1",
+          "tok_s": 10.1633,
+          "generated_tokens": 1124,
+          "cached_tokens": 24,
+          "pp_s": 0.0950554,
+          "wall_s": 110.59,
+          "client_elapsed_s": 110.5905,
+          "finish_reason": "stop"
+        },
+        {
+          "phase": "warm2",
+          "tok_s": 10.1564,
+          "generated_tokens": 1124,
+          "cached_tokens": 24,
+          "pp_s": 0.0961707,
+          "wall_s": 110.666,
+          "client_elapsed_s": 110.6668,
+          "finish_reason": "stop"
+        }
+      ]
+    },
+    {
+      "arm": "strata-iq3xxs-no-dflash-kv-q4",
+      "engine": "strata-glimmer-cuda-0.2.39",
+      "policy": "greedy-stdio",
+      "start": 3,
+      "ctx": 131072,
+      "max_tokens": 16384,
+      "peak_vram_gib": 15.236,
+      "min_mem_available_gib": 57.33,
+      "telemetry_samples": 704,
+      "telemetry_errors": 0,
+      "loadavg_start": [
+        1.154296875,
+        1.08935546875,
+        1.0078125
+      ],
+      "loadavg_end": [
+        1.66259765625,
+        1.36279296875,
+        1.1396484375
+      ],
+      "phases": [
+        {
+          "phase": "cold",
+          "tok_s": 10.1059,
+          "generated_tokens": 1347,
+          "cached_tokens": 0,
+          "pp_s": 1.94185,
+          "wall_s": 135.131,
+          "client_elapsed_s": 135.1317,
+          "finish_reason": "stop"
+        },
+        {
+          "phase": "warm1",
+          "tok_s": 10.1358,
+          "generated_tokens": 1124,
+          "cached_tokens": 24,
+          "pp_s": 0.096638,
+          "wall_s": 110.892,
+          "client_elapsed_s": 110.8921,
+          "finish_reason": "stop"
+        },
+        {
+          "phase": "warm2",
+          "tok_s": 10.136,
+          "generated_tokens": 1124,
+          "cached_tokens": 24,
+          "pp_s": 0.0961381,
+          "wall_s": 110.889,
+          "client_elapsed_s": 110.8894,
+          "finish_reason": "stop"
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "starts": 6,
+    "requests": 18,
+    "failures": 0,
+    "telemetry_errors": 0
+  }
+}

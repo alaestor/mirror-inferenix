@@ -21,8 +21,9 @@ window is not the same as a full prompt.
 The [methodology index](../docs/benchmark-methodology.md) links each protocol
 version to its requests, harnesses, and results. The [v002 methodology](v002/methodology.md)
 is in development; current results are in
-[short-code-sweep.md](v002/results/short-code-sweep.md) and
-[muse-glimmer-apc.md](v002/results/muse-glimmer-apc.md).
+[short-code-sweep.md](v002/results/short-code-sweep.md),
+[muse-glimmer-apc.md](v002/results/muse-glimmer-apc.md), and
+[muse-glimmer-armatus.md](v002/results/muse-glimmer-armatus.md).
 
 # Frontier
 
@@ -45,3 +46,4 @@ the linked result files.
 | --- | --- | ---: | ---: | ---: | --- |
 | Qwen4 35B-A3B | `ista-iq3xxs-maximum` / `unsloth-iq4xs-maximum` | 49.5 | 50.5 / 48.8 | 14.81 GiB | [short-code-sweep.md](v002/results/short-code-sweep.md) |
 | Qwen3.8 Flash-Next | `qwen38-maximum` | 18.4 | 18.2 | 15.07 GiB | [short-code-sweep.md](v002/results/short-code-sweep.md) |
+| Muse-Glimmer 1.5 30B | `strata-glimmer-cuda` `IQ3_XXS` `no-dflash`, `kv=q4_0` (greedy) | 10.2 | 10.1 | 15.24 GiB | [muse-glimmer-armatus.md](v002/results/muse-glimmer-armatus.md) |
