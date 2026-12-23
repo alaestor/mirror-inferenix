@@ -7,7 +7,7 @@
       "ram_gib": 64
     },
     "armatus": {
-      "gpu": "RTX 5070 Ti (16 GiB VRAM, CUDA)",
+      "gpu": "Quadro P5000 (16 GiB VRAM, CUDA)",
       "ram_gib": 64
     }
   },

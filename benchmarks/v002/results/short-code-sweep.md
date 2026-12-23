@@ -1,7 +1,7 @@
 # v002 short-code model sweep — 2026-12-22
 
 Multi-start performance measurements on **APC** (RX 7900 XTX, 24 GiB VRAM,
-ROCm/HIP, 64 GiB RAM) and **Armatus** (RTX 5070 Ti, 16 GiB VRAM, CUDA,
+ROCm/HIP, 64 GiB RAM) and **Armatus** (Quadro P5000, 16 GiB VRAM, CUDA,
 64 GiB RAM) using the [v002 short-code protocol](../methodology.md). This is a
 performance sweep of established agentic text models — not a quality or
 capability evaluation, not a long-context fill (`N5050` is deferred), and not
