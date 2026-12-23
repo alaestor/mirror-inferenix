@@ -72,7 +72,7 @@ native_standalone_source() {
   local target=$1 manifest patch_query='.patches // []' patch_name patch_hash key
   case $target in
     muse15glimmer) manifest=$repo/pkgs/strata/glimmer-source.json ;;
-    nemochonk) manifest=$repo/pkgs/strata/nemochonk-source.json ;;
+    nemochonknano) manifest=$repo/pkgs/strata/nemochonk-source.json ;;
     sovomni1mini)
       manifest=$repo/pkgs/llama-cpp/source.json
       patch_query='.sovOmniAudioPatches'
@@ -97,7 +97,7 @@ native_standalone_source() {
   fi
   case $target in
     muse15glimmer) standalone_subdir=engine/src/glimmer ;;
-    nemochonk) standalone_subdir=engine/src/nemochonk ;;
+    nemochonknano) standalone_subdir=engine/src/nemochonk ;;
     sovomni1mini) standalone_subdir=. ;;
   esac
 }

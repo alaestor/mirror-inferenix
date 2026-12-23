@@ -17,7 +17,7 @@ class SovOmniTests(unittest.TestCase):
         self.mmproj.write_bytes(b"GGUF")
         self.config = self.root / "inferenix.toml"
         self.config.write_text(
-            f'config_version = "3.0.0"\n[sovomni1mini]\nmodel = "{self.model}"\n'
+            f'config_version = "4.0.0"\n[sovomni1mini]\nmodel = "{self.model}"\n'
         )
 
     def command(self, *args):

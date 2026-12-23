@@ -17,17 +17,17 @@ packages or download model weights.
   CMake >= 3.24, Ninja, C/C++20 toolchain, and ROCm HIP (`hipcc`,
   `rocm-hip-devel`, `hipblas-devel`, `rocblas-devel`, `hipblaslt-devel`).
 - **All runners:** Python 3.11+ for TOML parsing.
-- **Qwen4 / Qwen3.8 Flash-Next only:** Python (`venv`/`pip`, with `numpy`,
+- **Qwen4 / Qwen3.8 Flash-Next / Muse-Glimmer:** Python (`venv`/`pip`, with `numpy`,
   `jinja2`, `regex`, `pyyaml`, `tqdm`, `requests`, `pillow`, `psutil`, and
-  `zstandard` for pack preparation and Strata's HTTP server) and a systemd user
-  manager.
-- **NemoChonk:** A systemd user manager.
+  `zstandard` for Strata's HTTP server and pack preparation).
+- **Qwen4 / Qwen3.8 Flash-Next:** A systemd user manager.
+- **NemoChonk Nano:** A systemd user manager.
 - **Muse-Glimmer:** ROCm Clang (normally under `ROCM_PATH` or `/opt/rocm`).
 
 ## Build options & workspace
 
 - **Targets:** Pass `qwen4`, `qwen38`, `images`, `muse15glimmer`,
-  `nemochonk`, `sovomni1mini`, or `all` to `fetch-sources.sh` and `build.sh`.
+  `nemochonknano`, `sovomni1mini`, or `all` to `fetch-sources.sh` and `build.sh`.
   Launch the image server as `qwenimage21`; other launch names match their build targets.
 - **GPU override:** Auto-detected by default (`gfx1100`, `gfx1201`); override
   with `--gpu TARGET` or `INFERENIX_GPU` (see [GPU targets](../README.md#gpu-targets)).

@@ -11,7 +11,7 @@ from pilot import PROMPT, capture
 def request(model, family, seed, reasoning_effort=None):
     base = {'model': model, 'messages': [{'role': 'user', 'content': PROMPT}],
             'temperature': 1.0, 'seed': seed, 'max_tokens': 16384, 'stream': True}
-    if family == 'nemochonk':
+    if family == 'nemochonknano':
         base.update(top_p=1.0, min_p=0.005, top_k=0, reasoning_effort='high')
     elif family in ('qwen4', 'qwen38'):
         effort = 'high' if family == 'qwen4' else 'xhigh'
@@ -20,7 +20,7 @@ def request(model, family, seed, reasoning_effort=None):
     else:
         raise ValueError(f'unsupported family: {family}')
     if reasoning_effort:
-        if family == 'nemochonk':
+        if family == 'nemochonknano':
             base['reasoning_effort'] = reasoning_effort
         else:
             base['chat_template_kwargs']['reasoning_effort'] = reasoning_effort
@@ -31,7 +31,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--base-url', default='http://127.0.0.1:18080')
     parser.add_argument('--model', required=True)
-    parser.add_argument('--family', choices=('qwen4', 'qwen38', 'nemochonk'), required=True)
+    parser.add_argument('--family', choices=('qwen4', 'qwen38', 'nemochonknano'), required=True)
     parser.add_argument('--seed', type=int, default=42)
     parser.add_argument('--reasoning-effort', choices=('high', 'xhigh'))
     parser.add_argument('--gpu-vram-used', type=Path, required=True)

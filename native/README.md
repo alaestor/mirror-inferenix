@@ -1,6 +1,6 @@
 # Native Linux
 
-Build and run InfereNix on an AMD Radeon without Nix. The [native setup guide](strata/README.md) covers Qwen4, Qwen3.8, Qwen-Image, Muse-Glimmer, NemoChonk, and SOV-Omni-1-Mini.
+Build and run InfereNix on an AMD Radeon without Nix. The [native setup guide](strata/README.md) covers Qwen4, Qwen3.8, Qwen-Image, Muse-Glimmer, NemoChonk Nano, and SOV-Omni-1-Mini.
 
 The native scripts reuse source pins and patch order from [`pkgs/`](../pkgs/) and
 runner policy from [`runner/inferenix/`](../runner/inferenix/) (see [`inferenix.toml.example`](../inferenix.toml.example)).

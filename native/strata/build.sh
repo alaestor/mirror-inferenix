@@ -9,7 +9,7 @@ usage() {
   local default_jobs
   default_jobs=$(native_default_jobs)
   cat <<HELP
-Usage: native/strata/build.sh {qwen4|qwen38|images|muse15glimmer|nemochonk|sovomni1mini|all} [--gpu TARGET] [--jobs N]
+Usage: native/strata/build.sh {qwen4|qwen38|images|muse15glimmer|nemochonknano|sovomni1mini|all} [--gpu TARGET] [--jobs N]
   --gpu TARGET  AMD GPU architecture (default: auto-detect primary supported GPU)
   --jobs N      Maximum parallel build jobs (default: physical cores - 1, currently $default_jobs)
 HELP
@@ -49,8 +49,8 @@ while (( $# )); do
 done
 
 case $model in
-  qwen4|qwen38|images|muse15glimmer|nemochonk|sovomni1mini|all) ;;
-  *) native_fail "Unknown target: ${model:-<unset>}. Choose qwen4, qwen38, images, muse15glimmer, nemochonk, sovomni1mini, or all." ;;
+  qwen4|qwen38|images|muse15glimmer|nemochonknano|sovomni1mini|all) ;;
+  *) native_fail "Unknown target: ${model:-<unset>}. Choose qwen4, qwen38, images, muse15glimmer, nemochonknano, sovomni1mini, or all." ;;
 esac
 if [[ -z $jobs ]]; then jobs=$(native_default_jobs); fi
 [[ $jobs =~ ^[1-9][0-9]*$ ]] || native_fail 'Use a positive number for --jobs.'
@@ -75,7 +75,7 @@ check_sources() {
     fi
   fi
   local target
-  for target in muse15glimmer nemochonk sovomni1mini; do
+  for target in muse15glimmer nemochonknano sovomni1mini; do
     if [[ $model != all && $model != "$target" ]]; then continue; fi
     native_standalone_source "$target"
     [[ -f $standalone_src/$standalone_subdir/CMakeLists.txt ]] || missing_sources=1
@@ -148,7 +148,7 @@ build_one() {
       cmake --build "$build/vision" --parallel "$jobs" --target strata-vision
       printf '%s\n' "$strata_v2_src" > "$build/ready"
       ;;
-    muse15glimmer|nemochonk|sovomni1mini)
+    muse15glimmer|nemochonknano|sovomni1mini)
       native_standalone_source "$target_model"
       case $target_model in
         muse15glimmer)
@@ -167,7 +167,7 @@ build_one() {
             "-DCMAKE_HIP_ARCHITECTURES=$gpu" "${hip_flags[@]}" "${clang_flags[@]}"
           cmake --build "$build/engine" --parallel "$jobs" --target strata-glimmer
           ;;
-        nemochonk)
+        nemochonknano)
           configure engine "$standalone_src/$standalone_subdir" \
             -DNEMOCHONK_HIP=ON "-DCMAKE_HIP_ARCHITECTURES=$gpu" "${hip_flags[@]}"
           cmake --build "$build/engine" --parallel "$jobs" --target strata-nemochonk
@@ -208,7 +208,7 @@ if [[ $model == all ]]; then
   build_one qwen38
   build_one images
   build_one muse15glimmer
-  build_one nemochonk
+  build_one nemochonknano
   build_one sovomni1mini
 else
   build_one "$model"

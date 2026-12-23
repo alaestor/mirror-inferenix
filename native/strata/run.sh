@@ -5,7 +5,7 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
 
 usage() {
   cat <<'HELP'
-Usage: native/strata/run.sh {qwen4|qwen38|qwenimage21|muse15glimmer|nemochonk|sovomni1mini} [--gpu TARGET] [--config PATH] [RUNNER_FLAGS...]
+Usage: native/strata/run.sh {qwen4|qwen38|qwenimage21|muse15glimmer|nemochonknano|sovomni1mini} [--gpu TARGET] [--config PATH] [RUNNER_FLAGS...]
        native/strata/run.sh {qwen4|qwen38} {start|stop|status|logs} [--gpu TARGET] [RUNNER_FLAGS...]
 
 Run `native/strata/run.sh <model> --help` for model-specific options and examples.
@@ -134,13 +134,23 @@ if [[ $target_model == qwenimage21 ]]; then
 fi
 
 case $target_model in
-  muse15glimmer|nemochonk|sovomni1mini)
+  muse15glimmer|nemochonknano|sovomni1mini)
     if has_help_flag "$@"; then exec "$py" -m inferenix "$target_model" "$@"; fi
     resolve_model_gpu "$target_model" "$@"
     require_target_build "$target_model" "$build"
     case $target_model in
-      muse15glimmer) binary="$build/engine/strata-glimmer"; runtime_var=INFERENIX_RT_STRATA_GLIMMER ;;
-      nemochonk)
+      muse15glimmer)
+        IFS= read -r standalone_src < "$build/ready"
+        if [[ -z $standalone_src || ! -f $standalone_src/terminal/serve/server.py ]]; then
+          native_fail "Missing Strata server assets under ${standalone_src:-<unset>}. Run native/strata/fetch-sources.sh $target_model and native/strata/build.sh $target_model."
+        fi
+        if ! "$py" -c 'import numpy, jinja2, regex, yaml, tqdm, requests, PIL, psutil, zstandard' >/dev/null 2>&1; then
+          native_fail 'Missing Strata HTTP frontend Python dependencies. See native/strata/USAGE.md.'
+        fi
+        export PYTHONPATH="$standalone_src/terminal:$PYTHONPATH"
+        binary="$build/engine/strata-glimmer"; runtime_var=INFERENIX_RT_STRATA_GLIMMER
+        ;;
+      nemochonknano)
         native_require systemd-run
         binary="$build/engine/strata-nemochonk"; runtime_var=INFERENIX_RT_NEMOCHONK
         ;;

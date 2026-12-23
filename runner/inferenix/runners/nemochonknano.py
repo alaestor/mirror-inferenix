@@ -14,7 +14,7 @@ from . import RunnerError, is_readable_nonempty_file
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="inferenix-nemochonk", description=__doc__,
+        prog="inferenix-nemochonknano", description=__doc__,
         argument_default=argparse.SUPPRESS, allow_abbrev=False,
     )
     parser.add_argument("--config", help="Read this TOML instead of INFERENIX_CONFIG or inferenix.toml")
@@ -31,7 +31,7 @@ def _parser() -> argparse.ArgumentParser:
 
 def build_command(argv: list[str], binary: str) -> tuple[list[str], str]:
     cli_config, rest = parse_config_args(argv)
-    cfg, _, _ = resolve_family_config("nemochonk", cli_config)
+    cfg, _, _ = resolve_family_config("nemochonknano", cli_config)
     cfg.update(vars(_parser().parse_args(rest)))
     for name, minimum, maximum in (
         ("port", 1, 65535), ("ctx", 1, None), ("threads", 1, None),
@@ -43,23 +43,23 @@ def build_command(argv: list[str], binary: str) -> tuple[list[str], str]:
         if value is not None and not (
             math.isfinite(value) and minimum <= value and (maximum is None or value <= maximum)
         ):
-            raise RunnerError(f"nemochonk: Invalid {name}: {value}")
+            raise RunnerError(f"nemochonknano: Invalid {name}: {value}")
     if -1 < cfg["vram_experts_gib"] < 0:
-        raise RunnerError("nemochonk: vram_experts_gib must be -1 or nonnegative.")
+        raise RunnerError("nemochonknano: vram_experts_gib must be -1 or nonnegative.")
     kv = {"int8": "q8_0"}.get(cfg["kv"], cfg["kv"])
     if kv not in ("bf16", "q8_0", "q4_0"):
-        raise RunnerError("nemochonk: kv must be bf16, q8_0, int8, or q4_0.")
+        raise RunnerError("nemochonknano: kv must be bf16, q8_0, int8, or q4_0.")
     if cfg.get("allowed_hosts"):
-        raise RunnerError("nemochonk: Host allowlists are unsupported; set nemochonk.allowed_hosts = [].")
+        raise RunnerError("nemochonknano: Host allowlists are unsupported; set nemochonknano.allowed_hosts = [].")
     model = cfg.get("model")
     if not is_readable_nonempty_file(model):
-        raise RunnerError(f"nemochonk: Set model to a readable local GGUF (got {model or '<unset>'}).")
+        raise RunnerError(f"nemochonknano: Set model to a readable local GGUF (got {model or '<unset>'}).")
     for name in ("mmproj", "mtp"):
         path = cfg.get(name)
         if path and not is_readable_nonempty_file(path):
-            raise RunnerError(f"nemochonk: {name} GGUF is missing, unreadable, or empty: {path}.")
+            raise RunnerError(f"nemochonknano: {name} GGUF is missing, unreadable, or empty: {path}.")
     if not binary or not os.access(binary, os.X_OK):
-        raise RunnerError("nemochonk: strata-nemochonk binary is missing or not executable.")
+        raise RunnerError("nemochonknano: strata-nemochonk binary is missing or not executable.")
     cmd = [
         binary, "--model", str(Path(model).absolute()),
         "--host", cfg["host"], "--port", str(cfg["port"]),
@@ -86,6 +86,6 @@ def serve(argv: list[str], binary: str) -> int:
         return 0
     cmd, memory_max = build_command(argv, binary)
     return run_in_systemd(
-        unit="inferenix-nemochonk", mode="local", service_mode="foreground",
+        unit="inferenix-nemochonknano", mode="local", service_mode="foreground",
         properties=[f"MemoryMax={memory_max}", "MemorySwapMax=0"], cmd=cmd,
     )

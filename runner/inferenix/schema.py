@@ -606,6 +606,8 @@ QWENIMAGE21_FIELDS: tuple[FieldSpec, ...] = (
 )
 
 MUSE15GLIMMER_FIELDS: tuple[FieldSpec, ...] = (
+    FieldSpec(name="model_name", kind="str", default="muse-glimmer-1.5-30b", cli="--model-name",
+              doc="Served API model ID."),
     FieldSpec(
         name="model", kind="path", cli="--model",
         example="~/ai-models/muse-glimmer/AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-IQ4_XS.gguf",
@@ -710,21 +712,21 @@ SOVOMNI1MINI_FIELDS: tuple[FieldSpec, ...] = (
 )
 
 
-NEMOCHONK_FIELDS: tuple[FieldSpec, ...] = (
+NEMOCHONKNANO_FIELDS: tuple[FieldSpec, ...] = (
     FieldSpec(
         name="model", kind="path", cli="--model",
-        example="~/ai-models/nemochonk/unsloth/NemoChonk-Nano-95B-A7B-Preview-UD-Q4_K_XL-00001-of-00002.gguf",
+        example="~/ai-models/nemochonknano/unsloth/NemoChonk-Nano-95B-A7B-Preview-UD-Q4_K_XL-00001-of-00002.gguf",
         doc="Local NemoChonk Nano GGUF (required; specify a shard for split GGUFs).",
     ),
     FieldSpec(name="mmproj", kind="path", cli="--mmproj",
-              example="~/ai-models/nemochonk/unsloth/mmproj-BF16.gguf",
+              example="~/ai-models/nemochonknano/unsloth/mmproj-BF16.gguf",
               doc="Optional local Pixtral vision projector GGUF."),
     FieldSpec(name="mtp", kind="path", cli="--mtp",
-              example="~/ai-models/nemochonk/unsloth/mtp-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf",
+              example="~/ai-models/nemochonknano/unsloth/mtp-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf",
               doc="Optional local MTP GGUF; setting it enables speculative decoding."),
     FieldSpec(name="mtp_depth", kind="int", default=3, min_value=1, max_value=5, cli="--mtp-depth",
               doc="Maximum MTP draft depth; the backend adapts it by default."),
-    FieldSpec(name="model_name", kind="str", default="nemochonk-q4", cli="--model-name",
+    FieldSpec(name="model_name", kind="str", default="nemochonknano-q4", cli="--model-name",
               doc="Served API model ID."),
     FieldSpec(name="ctx", kind="int", default=131072, min_value=1, cli="--ctx",
               doc="Context window in tokens. The short-code preview did not fill this window."),
@@ -784,16 +786,16 @@ SECTIONS: tuple[SectionSpec, ...] = (
         inherits=("shared", "images"),
     ),
     SectionSpec(
-        name="nemochonk",
-        title="NemoChonk Nano 95B-A7B (`[nemochonk]`)",
+        name="nemochonknano",
+        title="NemoChonk Nano 95B-A7B (`[nemochonknano]`)",
         doc="Standalone Strata HIP native GGUF text server. Inherits `[shared]`; Host allowlists are unsupported. MTP and expert profiles are disabled.",
-        fields=NEMOCHONK_FIELDS,
+        fields=NEMOCHONKNANO_FIELDS,
         inherits=("shared",),
     ),
     SectionSpec(
         name="muse15glimmer",
         title="Muse-Glimmer 1.5 30B (`[muse15glimmer]`)",
-        doc="Serve local Muse-Glimmer 1.5 30B GGUFs via standalone `strata-glimmer` (`Niko1221/Strata@v0.2.39`). Inherits `[shared]`; Strata's Host allowlist is not supported.",
+        doc="Serve local Muse-Glimmer 1.5 30B GGUFs via Strata's HTTP frontend and `strata-glimmer` (`Niko1221/Strata@v0.2.39`). Inherits `[shared]`.",
         fields=MUSE15GLIMMER_FIELDS,
         inherits=("shared",),
     ),

@@ -21,7 +21,7 @@ Native scripts auto-detect AMD GPUs.
 | `qwen38` | [Strata `flash_next`](pkgs/strata/) + CPU `strata-vision` | Qwen3.8 Flash-Next GGUF shards, prepared pack, optional MTP / `mmproj` / Qwen-Image |
 | `sovomni1mini` | [Patched llama.cpp](pkgs/llama-cpp/) | SOV-Omni-1-Mini decoder GGUF and required audio `mmproj` (see [setup](docs/models.md#sov-omni-1-mini-sovomni1mini)) |
 | `muse15glimmer` | [Strata Glimmer](pkgs/strata/glimmer.nix) | Muse-Glimmer 1.5 30B GGUF, optional draft and vision projector |
-| `nemochonk` | [Strata HIP](pkgs/strata/nemochonk.nix) | NemoChonk Nano 95B-A7B GGUF; [short-code preview](benchmarks/v002/results/apc-preview.md) |
+| `nemochonknano` | [Strata HIP](pkgs/strata/nemochonk.nix) | NemoChonk Nano 95B-A7B GGUF; [short-code preview](benchmarks/v002/results/apc-preview.md) |
 | `qwenimage21` | [stable-diffusion.cpp `sd-server`](pkgs/stable-diffusion-cpp/) + optional local [web UI](frontends/qwenimage21/index.html) | Qwen-Image-2.1-Turbo denoiser GGUF, VAE, Qwen3-VL-8B text encoder GGUF, optional vision `mmproj` (for edits) |
 
 ## Quick start (Nix)
@@ -42,7 +42,7 @@ Native scripts auto-detect AMD GPUs.
 3. **Launch a model** and check readiness on `127.0.0.1:8080`:
 
    ```sh
-   nix run .#qwen4     # or: .#qwen38, .#qwenimage21, .#sovomni1mini, .#nemochonk
+   nix run .#qwen4     # or: .#qwen38, .#qwenimage21, .#sovomni1mini, .#muse15glimmer, .#nemochonknano
    curl --fail http://127.0.0.1:8080/health
    ```
 
@@ -58,9 +58,9 @@ were exploratory single-start tests; the [recorded sweep](benchmarks/v002/result
 used MTP off. Omit `mtp` to use that sweep's speculation policy.
 
 ```toml
-config_version = "3.5.0"
+config_version = "4.0.0"
 
-[nemochonk]
+[nemochonknano]
 model = "/path/to/NemoChonk-Nano-95B-A7B-Preview-UD-Q4_K_XL-00001-of-00002.gguf"
 mtp = "/path/to/mtp-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf"
 mtp_depth = 3
@@ -83,7 +83,7 @@ context window. The tests used a sampled short-code request with `top_k = 0`,
 seed 42, high reasoning and a 16,384-token output cap; clients supply those
 request settings. See the [v002 methodology](benchmarks/v002/methodology.md).
 
-Optionally set `mmproj = "/path/to/mmproj-BF16.gguf"` in `[nemochonk]` for
+Optionally set `mmproj = "/path/to/mmproj-BF16.gguf"` in `[nemochonknano]` for
 vision. The text-only tests did not load a projector, and image inference has
 not been validated in this runner.
 

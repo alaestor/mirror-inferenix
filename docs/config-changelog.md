@@ -6,6 +6,12 @@ Semver history for `inferenix.toml` (`config_version`).
 - **Minor (`X.Y.0`)**: backwards-compatible new keys or sections.
 - **Patch (`X.Y.Z`)**: default or documentation clarifications without schema changes.
 
+## 4.0.0
+
+- Renamed the `[nemochonk]` section, runner, and native target to `nemochonknano`. Rename the table in local configs, update affected model paths and API clients (`nemochonknano-q4` is the new default model ID), and use `nix run .#nemochonknano`. Native users must fetch and build the renamed target.
+- `[muse15glimmer]` now serves HTTP through Strata's frontend. It honors `host`, `port`, `model_name`, and `allowed_hosts`, including inherited shared settings. Remove any empty family `allowed_hosts` override that was only needed for the previous engine-only launcher if you want the shared allowlist. The default model ID is `muse-glimmer-1.5-30b`.
+- Set `config_version = "4.0.0"` after migrating. All other runner sections retain their settings.
+
 ## 3.5.0
 
 - Added optional `[nemochonk].mmproj`, `mtp`, and `mtp_depth` settings. MTP remains disabled unless a local MTP GGUF is provided; existing configurations retain their behavior.

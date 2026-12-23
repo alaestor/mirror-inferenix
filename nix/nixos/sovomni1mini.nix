@@ -22,7 +22,7 @@ let
   tomlFormat = import ./toml.nix { inherit lib pkgs; };
   generatedConfigFile = tomlFormat.generate "${cfg.unitName}.toml" (
     {
-      config_version = "3.1.0";
+      config_version = "4.0.0";
     }
     // cfg.settings
   );
@@ -119,7 +119,7 @@ in
     settings = lib.mkOption {
       type = tomlFormat.type;
       default = { };
-      description = "Freeform TOML configuration (matching `docs/config.md`) written to the generated config file when `configFile` is null. `config_version` defaults to `\"3.1.0\"` if omitted.";
+      description = "Freeform TOML configuration (matching `docs/config.md`) written to the generated config file when `configFile` is null. `config_version` defaults to `\"4.0.0\"` if omitted.";
     };
 
     resolvedConfigFile = lib.mkOption {

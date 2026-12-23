@@ -2,7 +2,7 @@
 
 # Configuration reference
 
-inferenix reads a single TOML configuration file (`config_version = "3.5.0"`).
+inferenix reads a single TOML configuration file (`config_version = "4.0.0"`).
 
 ## File selection & precedence
 
@@ -134,7 +134,7 @@ Settings for standalone `qwenimage21` (`sd-server`). Inherits `[shared]` and `[i
 | `height` | integer | `1024` | `--height` | Default output image height in pixels. |
 | `ui` | boolean | `false` | `--ui / --no-ui` | Serve the bundled local web UI (`frontends/qwenimage21/index.html`) at `/`. |
 
-## NemoChonk Nano 95B-A7B (`[nemochonk]`)
+## NemoChonk Nano 95B-A7B (`[nemochonknano]`)
 
 Standalone Strata HIP native GGUF text server. Inherits `[shared]`; Host allowlists are unsupported. MTP and expert profiles are disabled.
 
@@ -144,7 +144,7 @@ Standalone Strata HIP native GGUF text server. Inherits `[shared]`; Host allowli
 | `mmproj` | path | *(unset)* | `--mmproj` | Optional local Pixtral vision projector GGUF. |
 | `mtp` | path | *(unset)* | `--mtp` | Optional local MTP GGUF; setting it enables speculative decoding. |
 | `mtp_depth` | integer | `3` | `--mtp-depth` | Maximum MTP draft depth; the backend adapts it by default. |
-| `model_name` | string | `"nemochonk-q4"` | `--model-name` | Served API model ID. |
+| `model_name` | string | `"nemochonknano-q4"` | `--model-name` | Served API model ID. |
 | `ctx` | integer | `131072` | `--ctx` | Context window in tokens. The short-code preview did not fill this window. |
 | `kv` | `bf16` / `q8_0` / `q4_0` / `int8` | `"q8_0"` | `--kv` | DSA KV format (int8 aliases q8_0). |
 | `vram_experts_gib` | float | `6.0` | `--vram-experts-gib` | GPU expert cache target in GiB; -1 fills automatically. |
@@ -156,10 +156,11 @@ Standalone Strata HIP native GGUF text server. Inherits `[shared]`; Host allowli
 
 ## Muse-Glimmer 1.5 30B (`[muse15glimmer]`)
 
-Serve local Muse-Glimmer 1.5 30B GGUFs via standalone `strata-glimmer` (`Niko1221/Strata@v0.2.39`). Inherits `[shared]`; Strata's Host allowlist is not supported.
+Serve local Muse-Glimmer 1.5 30B GGUFs via Strata's HTTP frontend and `strata-glimmer` (`Niko1221/Strata@v0.2.39`). Inherits `[shared]`.
 
 | Key | Type | Default | CLI | Description |
 | --- | --- | --- | --- | --- |
+| `model_name` | string | `"muse-glimmer-1.5-30b"` | `--model-name` | Served API model ID. |
 | `model` | path | *(unset)* | `--model` | Local Muse-Glimmer 1.5 30B GGUF (required). |
 | `draft` | path | *(unset)* | `--draft` | Optional DFlash draft GGUF for speculative decoding (`Q8_0` recommended on 24 GiB GPUs). |
 | `mmproj` | path | *(unset)* | `--mmproj` | Optional vision projector GGUF. |

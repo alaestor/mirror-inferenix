@@ -4,7 +4,7 @@ import sequence
 
 class SequenceTest(unittest.TestCase):
     def test_family_settings_and_fixed_prompt(self):
-        nc = sequence.request('m', 'nemochonk', 42)
+        nc = sequence.request('m', 'nemochonknano', 42)
         q4 = sequence.request('m', 'qwen4', 42)
         q38 = sequence.request('m', 'qwen38', 42)
         for req in (nc, q4, q38):

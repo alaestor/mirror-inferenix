@@ -162,7 +162,15 @@ for remote in strata sd sd_ggml llama; do
 done
 printf '# strata-v2 engine\n' > "$REMOTES/strata/engine/CMakeLists.txt"
 printf '# strata-v2 vision\n' > "$REMOTES/strata/terminal/tools/vision/CMakeLists.txt"
-printf '# server\n' > "$REMOTES/strata/terminal/serve/server.py"
+cat > "$REMOTES/strata/terminal/serve/server.py" <<'PYFIXTURE'
+import json
+from pathlib import Path
+
+def main(argv):
+    print(*argv)
+    print(json.loads(Path(argv[argv.index("--config") + 1]).read_text()))
+    return 0
+PYFIXTURE
 printf '# glimmer\n' > "$REMOTES/strata/engine/src/glimmer/CMakeLists.txt"
 cat > "$REMOTES/strata/engine/src/nemochonk/CMakeLists.txt" <<'CMAKE'
   add_test(NAME nc_unit_test COMMAND nc_unit_test)
@@ -268,7 +276,7 @@ run 0 native/strata/fetch-sources.sh images
 [[ ! -s $FETCH_CALLS ]]
 
 # All standalone targets must fetch the selected commit and apply the shared patch list.
-for target in muse15glimmer nemochonk sovomni1mini; do
+for target in muse15glimmer nemochonknano sovomni1mini; do
   run 1 native/strata/build.sh "$target" --gpu gfx1100
   says "Run native/strata/fetch-sources.sh $target first"
   [[ ! -s $CALLS && ! -s $FETCH_CALLS ]]
@@ -277,7 +285,7 @@ for target in muse15glimmer nemochonk sovomni1mini; do
   [[ ! -e $standalone_src/.git ]]
   case $target in
     muse15glimmer) grep -Fxq '# glimmer' "$standalone_src/$standalone_subdir/CMakeLists.txt" ;;
-    nemochonk) grep -Fxq 'return()' "$standalone_src/$standalone_subdir/CMakeLists.txt" ;;
+    nemochonknano) grep -Fxq 'return()' "$standalone_src/$standalone_subdir/CMakeLists.txt" ;;
     sovomni1mini) grep -Fxq '# llama patched' "$standalone_src/CMakeLists.txt" ;;
   esac
   run 0 native/strata/fetch-sources.sh "$target"
@@ -396,7 +404,7 @@ says 'Building images for gfx1100 with up to 2 parallel jobs'
 [[ -e native/strata/.work/build/gfx1100/qwen4/ready ]]
 [[ -e native/strata/.work/build/gfx1100/qwen38/ready ]]
 [[ -e native/strata/.work/build/gfx1100/images/ready ]]
-for target in muse15glimmer nemochonk sovomni1mini; do
+for target in muse15glimmer nemochonknano sovomni1mini; do
   says "Building $target for gfx1100 with up to 2 parallel jobs"
   [[ -e native/strata/.work/build/gfx1100/$target/ready ]]
 done
@@ -406,9 +414,9 @@ grep -Fq -- '--target strata-nemochonk' "$CALLS"
 grep -Fq -- '-DLLAMA_CONNECT=OFF' "$CALLS"
 grep -Fq -- '--target llama-server test-mtmd-model' "$CALLS"
 [[ ! -s $FETCH_CALLS ]]
-run 7 env BUILD_FAIL=7 native/strata/build.sh nemochonk --gpu gfx1100
-[[ ! -e native/strata/.work/build/gfx1100/nemochonk/ready ]]
-run 0 env BUILD_FAIL=0 native/strata/build.sh nemochonk --gpu gfx1100
+run 7 env BUILD_FAIL=7 native/strata/build.sh nemochonknano --gpu gfx1100
+[[ ! -e native/strata/.work/build/gfx1100/nemochonknano/ready ]]
+run 0 env BUILD_FAIL=0 native/strata/build.sh nemochonknano --gpu gfx1100
 
 # Respect HIP_VISIBLE_DEVICES and report unsupported primary GPUs clearly.
 run 1 env INFERENIX_KFD_NODES_DIR="$kfd_hybrid" HIP_VISIBLE_DEVICES=0 native/strata/build.sh qwen38
@@ -518,7 +526,7 @@ printf '%s\n' "$@"
 MOCK
 printf gguf > standalone.gguf
 printf gguf > projector.gguf
-for target in muse15glimmer nemochonk sovomni1mini; do
+for target in muse15glimmer nemochonknano sovomni1mini; do
   run 0 native/strata/run.sh "$target" --help
   says "usage: inferenix-$target"
   run 1 native/strata/run.sh "$target" --gpu gfx1201
@@ -526,9 +534,19 @@ for target in muse15glimmer nemochonk sovomni1mini; do
 done
 run 0 native/strata/run.sh muse15glimmer --gpu gfx1100 --model standalone.gguf
 says 'muse15glimmer/engine/strata-glimmer'
+says '--offline'
 says '--serve'
-run 0 native/strata/run.sh nemochonk --gpu gfx1100 --model standalone.gguf
-says 'nemochonk/engine/strata-nemochonk'
+# A completed engine build alone does not suffice without its pinned frontend.
+ready=native/strata/.work/build/gfx1100/muse15glimmer/ready
+source_dir=$(cat "$ready")
+printf '%s\n' "$scratch/missing-frontend" > "$ready"
+run 1 native/strata/run.sh muse15glimmer --gpu gfx1100 --model standalone.gguf
+says 'Missing Strata server assets'
+printf '%s\n' "$source_dir" > "$ready"
+run 1 native/strata/run.sh nemochonk --help
+says 'Unknown model: nemochonk'
+run 0 native/strata/run.sh nemochonknano --gpu gfx1100 --model standalone.gguf
+says 'nemochonknano/engine/strata-nemochonk'
 says 'MemoryMax=48G'
 says 'MemorySwapMax=0'
 run 0 native/strata/run.sh sovomni1mini --gpu gfx1100 --model standalone.gguf --mmproj projector.gguf

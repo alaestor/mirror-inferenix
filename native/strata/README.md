@@ -76,32 +76,32 @@ Stop with `Ctrl-C`, or run detached (`./native/strata/run.sh qwen4 start`) and
 manage with `status`, `logs`, and `stop`.
 
 
-## Muse-Glimmer, NemoChonk, and SOV-Omni-1-Mini
+## Muse-Glimmer, NemoChonk Nano, and SOV-Omni-1-Mini
 
-These runners load local GGUFs directly; they do not need pack preparation or
-the Qwen Python packages.
+These runners load local GGUFs directly without pack preparation. Muse-Glimmer
+uses the same Python dependencies as the Qwen HTTP servers.
 
 | Target | Required config |
 | --- | --- |
 | `muse15glimmer` | `[muse15glimmer].model` (optional `draft`, `mmproj`) |
-| `nemochonk` | `[nemochonk].model` (GGUF shard; retain all shards together) |
+| `nemochonknano` | `[nemochonknano].model` (GGUF shard; retain all shards together) |
 | `sovomni1mini` | `[sovomni1mini].model` and audio `mmproj` |
 
-For example, after configuring NemoChonk:
+For example, after configuring NemoChonk Nano:
 
 ```bash
-./native/strata/fetch-sources.sh nemochonk
-./native/strata/build.sh nemochonk --jobs 3
-./native/strata/run.sh nemochonk
+./native/strata/fetch-sources.sh nemochonknano
+./native/strata/build.sh nemochonknano --jobs 3
+./native/strata/run.sh nemochonknano
 ```
 
 Substitute another target from the table for the same fetch/build/run workflow.
-NemoChonk requires a systemd user manager and defaults to a 48 GiB memory cap
+NemoChonk Nano requires a systemd user manager and defaults to a 48 GiB memory cap
 with swap disabled. It uses the comfortable short-code preview profile.
-Muse-Glimmer uses Strata's standalone line protocol; NemoChonk and SOV-Omni
-expose an HTTP API. If `[shared].allowed_hosts` is set, explicitly clear it
-in the standalone family section (`allowed_hosts = []`); those backends do not
-implement the Qwen HTTP allowlist. Keep HTTP servers bound to loopback unless
+All three expose HTTP APIs. Muse-Glimmer uses Strata's pinned HTTP frontend
+and honors the shared Host allowlist. For NemoChonk Nano and SOV-Omni, clear
+any inherited `[shared].allowed_hosts` with `allowed_hosts = []` in the family
+section; those backends do not implement it. Keep HTTP servers bound to loopback unless
 you arrange appropriate access controls.
 
 See the [configuration reference](../../docs/config.md) for tuning and

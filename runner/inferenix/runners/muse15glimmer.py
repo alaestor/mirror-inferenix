@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
+import tempfile
+from pathlib import Path
 
 from ..config import expand_path, has_help_flag, parse_config_args, resolve_family_config
 from . import RunnerError, is_readable_nonempty_file
@@ -25,18 +28,25 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--config", help="Read this TOML instead of INFERENIX_CONFIG or inferenix.toml")
     for flag in ("model", "draft", "mmproj"):
         parser.add_argument(f"--{flag}", type=expand_path)
-    for flag in ("kv", "kv-swa", "host-selector", "suffix", "prefill-fp8", "vision-mode"):
+    for flag in ("host", "model-name", "kv", "kv-swa", "host-selector", "suffix", "prefill-fp8", "vision-mode"):
         parser.add_argument(f"--{flag}")
-    for flag in ("ctx", "parallel", "prefill-chunk", "draft-k"):
+    for flag in ("port", "ctx", "parallel", "prefill-chunk", "draft-k"):
         parser.add_argument(f"--{flag}", type=int)
+    parser.add_argument("--allowed-hosts", type=lambda raw: [h.strip() for h in raw.split(",") if h.strip()],
+                        help="Comma-separated HTTP Host header allowlist")
     parser.add_argument("--mmproj-ram", action=argparse.BooleanOptionalAction)
     return parser
 
 
-def build_command(argv: list[str], binary: str) -> list[str]:
+def build_profile(argv: list[str], binary: str, directory: Path) -> dict:
     cli_config, rest = parse_config_args(argv)
     cfg, _, _ = resolve_family_config("muse15glimmer", cli_config)
     cfg.update(vars(_parser().parse_args(rest)))
+
+    if not cfg["host"] or not cfg["model_name"]:
+        raise RunnerError("muse15glimmer: host and model_name must not be empty.")
+    if not 1 <= cfg["port"] <= 65535:
+        raise RunnerError("muse15glimmer: Invalid port.")
 
     for name, minimum in (("ctx", 1), ("parallel", 1), ("prefill_chunk", 1)):
         value = cfg.get(name)
@@ -62,11 +72,6 @@ def build_command(argv: list[str], binary: str) -> list[str]:
     if cfg["vision_mode"] not in VALID_VISION_MODE:
         raise RunnerError(f"muse15glimmer: vision_mode must be one of {', '.join(VALID_VISION_MODE)}.")
 
-    if cfg.get("allowed_hosts"):
-        raise RunnerError(
-            "muse15glimmer: Strata's allowed_hosts setting is unsupported; set muse15glimmer.allowed_hosts = []."
-        )
-
     model = cfg.get("model")
     if not is_readable_nonempty_file(model):
         raise RunnerError(f"muse15glimmer: Set model to a readable local GGUF (got {model or '<unset>'}).")
@@ -82,9 +87,8 @@ def build_command(argv: list[str], binary: str) -> list[str]:
     if not binary or not os.access(binary, os.X_OK):
         raise RunnerError("muse15glimmer: strata-glimmer binary is missing or not executable.")
 
-    cmd = [
-        binary,
-        "--model", model,
+    args = [
+        "--model", str(Path(model).absolute()),
         "--ctx", str(cfg["ctx"]),
         "--kv", kv,
         "--kv-swa", kv_swa,
@@ -97,17 +101,36 @@ def build_command(argv: list[str], binary: str) -> list[str]:
         "--mmproj-ram", "1" if cfg["mmproj_ram"] else "0",
     ]
     if draft:
-        cmd.extend(["--draft", draft, "--draft-k", str(draft_k)])
+        args.extend(["--draft", str(Path(draft).absolute()), "--draft-k", str(draft_k)])
     if mmproj:
-        cmd.extend(["--mmproj", mmproj])
-    cmd.append("--serve")
-    return cmd
+        args.extend(["--mmproj", str(Path(mmproj).absolute())])
+    args.append("--serve")
+    return {
+        "arch": "muse-glimmer",
+        "exe": str(Path(binary).absolute()),
+        "args": args,
+        "cwd": str(directory),
+        "tokenizer": str(directory / "tokenizer"),
+        "host": cfg["host"],
+        "port": cfg["port"],
+        "model_name": cfg["model_name"],
+        "allowed_hosts": list(cfg["allowed_hosts"]),
+    }
 
 
 def serve(argv: list[str], binary: str) -> int:
     if has_help_flag(argv):
         _parser().print_help()
         return 0
-    cmd = build_command(argv, binary)
-    os.execvp(cmd[0], cmd)
-    return 0
+    # The native engine accepts token IDs on stdin; the pinned Strata frontend
+    # handles tokenization, templates, HTTP and the engine lifecycle.
+    with tempfile.TemporaryDirectory(prefix="inferenix-glimmer-") as tmp:
+        directory = Path(tmp)
+        profile = build_profile(argv, binary, directory)
+        path = directory / "run.json"
+        path.write_text(json.dumps(profile), encoding="utf-8")
+        from serve.server import main as serve_http
+
+        return serve_http(["--engine", "strata", "--config", str(path),
+                           "--host", profile["host"], "--port", str(profile["port"]),
+                           "--offline"])

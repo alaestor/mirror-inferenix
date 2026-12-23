@@ -38,7 +38,7 @@ the linked result files.
 | --- | --- | ---: | ---: | ---: | --- |
 | Qwen4 35B-A3B | `abiray-q3k-maximum` | 196.1 | 190.5 | 21.38 GiB | [short-code-sweep.md](v002/results/short-code-sweep.md) |
 | Muse-Glimmer 1.5 30B | `strata-glimmer-hip` `IQ4_XS` + `dflash-q8_0` (greedy) | 85.0 | 81.3 | 20.50 GiB | [muse-glimmer-apc.md](v002/results/muse-glimmer-apc.md) |
-| NemoChonk | `nemochonk-maximum` | 65.4 | 63.3 | 23.63 GiB | [short-code-sweep.md](v002/results/short-code-sweep.md) |
+| NemoChonk Nano | `nemochonk-maximum` | 65.4 | 63.3 | 23.63 GiB | [short-code-sweep.md](v002/results/short-code-sweep.md) |
 | Qwen3.8 Flash-Next | `qwen38-maximum` | 53.2 | 53.3 | 23.78 GiB | [short-code-sweep.md](v002/results/short-code-sweep.md) |
 
 ## Quadro P5000, 16GB gpu 64GB sys
