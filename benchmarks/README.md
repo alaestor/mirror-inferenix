@@ -23,7 +23,8 @@ version to its requests, harnesses, and results. The [v002 methodology](v002/met
 is in development; current results are in
 [short-code-sweep.md](v002/results/short-code-sweep.md),
 [muse-glimmer-apc.md](v002/results/muse-glimmer-apc.md), and
-[muse-glimmer-armatus.md](v002/results/muse-glimmer-armatus.md).
+[muse-glimmer-armatus.md](v002/results/muse-glimmer-armatus.md). A failed
+NemoChonk Q2 load is recorded in [nemochonk-q2-mtp-apc.md](v002/results/nemochonk-q2-mtp-apc.md).
 
 # Frontier
 
