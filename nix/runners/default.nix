@@ -1,6 +1,7 @@
 {
   imports = [
     ./muse15glimmer
+    ./nemochonk
     ./qwen38
     ./qwen4
     ./qwenimage21

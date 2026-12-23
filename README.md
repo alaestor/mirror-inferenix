@@ -20,6 +20,7 @@ Native scripts auto-detect AMD GPUs.
 | `qwen4` | [Strata `q4_lite`](pkgs/strata/) + CPU `strata-vision` | Qwen4-35B-A3B GGUF shards, prepared pack, optional `mmproj` / Qwen-Image |
 | `qwen38` | [Strata `flash_next`](pkgs/strata/) + CPU `strata-vision` | Qwen3.8 Flash-Next GGUF shards, prepared pack, optional MTP / `mmproj` / Qwen-Image |
 | `sovomni1mini` | [Patched llama.cpp](pkgs/llama-cpp/) | SOV-Omni-1-Mini decoder GGUF and required audio `mmproj` (see [setup](docs/models.md#sov-omni-1-mini-sovomni1mini)) |
+| `nemochonk` | [Strata HIP](pkgs/strata/nemochonk.nix) | NemoChonk Nano 95B-A7B GGUF; [short-code preview](benchmarks/v002/results/apc-preview.md) |
 | `qwenimage21` | [stable-diffusion.cpp `sd-server`](pkgs/stable-diffusion-cpp/) + optional local [web UI](frontends/qwenimage21/index.html) | Qwen-Image-2.1-Turbo denoiser GGUF, VAE, Qwen3-VL-8B text encoder GGUF, optional vision `mmproj` (for edits) |
 
 ## Quick start (Nix)
@@ -40,7 +41,7 @@ Native scripts auto-detect AMD GPUs.
 3. **Launch a model** and check readiness on `127.0.0.1:8080`:
 
    ```sh
-   nix run .#qwen4     # or: .#qwen38, .#qwenimage21, .#sovomni1mini
+   nix run .#qwen4     # or: .#qwen38, .#qwenimage21, .#sovomni1mini, .#nemochonk
    curl --fail http://127.0.0.1:8080/health
    ```
 

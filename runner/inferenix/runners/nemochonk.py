@@ -1,0 +1,81 @@
+"""Serve local NemoChonk Nano GGUFs using the standalone Strata HTTP server."""
+
+from __future__ import annotations
+
+import argparse
+import math
+import os
+from pathlib import Path
+
+from ..config import expand_path, has_help_flag, normalize_memory_max, parse_config_args, resolve_family_config
+from ..systemd import run_in_systemd
+from . import RunnerError, is_readable_nonempty_file
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="inferenix-nemochonk", description=__doc__,
+        argument_default=argparse.SUPPRESS, allow_abbrev=False,
+    )
+    parser.add_argument("--config", help="Read this TOML instead of INFERENIX_CONFIG or inferenix.toml")
+    parser.add_argument("--model", type=expand_path)
+    for flag in ("host", "model-name", "kv", "memory-max"):
+        parser.add_argument(f"--{flag}")
+    for flag in ("port", "ctx", "threads", "top-k"):
+        parser.add_argument(f"--{flag}", type=int)
+    for flag in ("temperature", "top-p", "min-p", "vram-experts-gib", "vram-reserve-gib"):
+        parser.add_argument(f"--{flag}", type=float)
+    return parser
+
+
+def build_command(argv: list[str], binary: str) -> tuple[list[str], str]:
+    cli_config, rest = parse_config_args(argv)
+    cfg, _, _ = resolve_family_config("nemochonk", cli_config)
+    cfg.update(vars(_parser().parse_args(rest)))
+    for name, minimum, maximum in (
+        ("port", 1, 65535), ("ctx", 1, None), ("threads", 1, None),
+        ("top_k", 0, None), ("temperature", 0, None), ("top_p", 0, 1),
+        ("min_p", 0, 1), ("vram_experts_gib", -1, None), ("vram_reserve_gib", 0, None),
+    ):
+        value = cfg.get(name)
+        if value is not None and not (
+            math.isfinite(value) and minimum <= value and (maximum is None or value <= maximum)
+        ):
+            raise RunnerError(f"nemochonk: Invalid {name}: {value}")
+    if -1 < cfg["vram_experts_gib"] < 0:
+        raise RunnerError("nemochonk: vram_experts_gib must be -1 or nonnegative.")
+    kv = {"int8": "q8_0"}.get(cfg["kv"], cfg["kv"])
+    if kv not in ("bf16", "q8_0", "q4_0"):
+        raise RunnerError("nemochonk: kv must be bf16, q8_0, int8, or q4_0.")
+    if cfg.get("allowed_hosts"):
+        raise RunnerError("nemochonk: Host allowlists are unsupported; set nemochonk.allowed_hosts = [].")
+    model = cfg.get("model")
+    if not is_readable_nonempty_file(model):
+        raise RunnerError(f"nemochonk: Set model to a readable local GGUF (got {model or '<unset>'}).")
+    if not binary or not os.access(binary, os.X_OK):
+        raise RunnerError("nemochonk: strata-nemochonk binary is missing or not executable.")
+    cmd = [
+        binary, "--model", str(Path(model).absolute()),
+        "--host", cfg["host"], "--port", str(cfg["port"]),
+        "--served-model-name", cfg["model_name"], "--ctx", str(cfg["ctx"]),
+        "--kv", kv, "--vram-experts-gb", str(cfg["vram_experts_gib"]),
+        "--vram-reserve-gb", str(cfg["vram_reserve_gib"]),
+        "--expert-profile", "off", "--mtp", "0",
+        "--temp", str(cfg["temperature"]), "--top-p", str(cfg["top_p"]),
+        "--min-p", str(cfg["min_p"]),
+    ]
+    for name, flag in (("threads", "--cpu-threads"), ("top_k", "--top-k")):
+        if cfg.get(name) is not None:
+            cmd.extend([flag, str(cfg[name])])
+    return cmd, normalize_memory_max(cfg["memory_max"])
+
+
+def serve(argv: list[str], binary: str) -> int:
+    if has_help_flag(argv):
+        _parser().print_help()
+        return 0
+    cmd, memory_max = build_command(argv, binary)
+    return run_in_systemd(
+        unit="inferenix-nemochonk", mode="local", service_mode="foreground",
+        properties=[f"MemoryMax={memory_max}", "MemorySwapMax=0"], cmd=cmd,
+    )

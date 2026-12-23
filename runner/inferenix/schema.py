@@ -709,6 +709,33 @@ SOVOMNI1MINI_FIELDS: tuple[FieldSpec, ...] = (
     ),
 )
 
+
+NEMOCHONK_FIELDS: tuple[FieldSpec, ...] = (
+    FieldSpec(
+        name="model", kind="path", cli="--model",
+        example="~/ai-models/nemochonk/unsloth/NemoChonk-Nano-95B-A7B-Preview-UD-Q4_K_XL-00001-of-00002.gguf",
+        doc="Local NemoChonk Nano GGUF (required; specify a shard for split GGUFs).",
+    ),
+    FieldSpec(name="model_name", kind="str", default="nemochonk-q4", cli="--model-name",
+              doc="Served API model ID."),
+    FieldSpec(name="ctx", kind="int", default=131072, min_value=1, cli="--ctx",
+              doc="Context window in tokens. The short-code preview did not fill this window."),
+    FieldSpec(name="kv", kind="str", default="q8_0", choices=("bf16", "q8_0", "q4_0", "int8"),
+              cli="--kv", doc="DSA KV format (int8 aliases q8_0)."),
+    FieldSpec(name="vram_experts_gib", kind="float", default=6.0, min_value=-1.0,
+              cli="--vram-experts-gib", doc="GPU expert cache target in GiB; -1 fills automatically."),
+    FieldSpec(name="vram_reserve_gib", kind="float", default=8.5, min_value=0.0,
+              cli="--vram-reserve-gib", doc="Backend VRAM reserve in GiB."),
+    FieldSpec(name="temperature", kind="float", default=1.0, min_value=0.0, cli="--temperature",
+              doc="Default sampling temperature."),
+    FieldSpec(name="top_p", kind="float", default=1.0, min_value=0.0, max_value=1.0,
+              cli="--top-p", doc="Default nucleus sampling cutoff."),
+    FieldSpec(name="min_p", kind="float", default=0.005, min_value=0.0, max_value=1.0,
+              cli="--min-p", doc="Default min-p sampling threshold."),
+    FieldSpec(name="memory_max", kind="str", default="48G", cli="--memory-max",
+              doc="Systemd user service memory limit; swap is disabled."),
+)
+
 SECTIONS: tuple[SectionSpec, ...] = (
     SectionSpec(
         name="shared",
@@ -747,6 +774,13 @@ SECTIONS: tuple[SectionSpec, ...] = (
         doc="Settings for standalone `qwenimage21` (`sd-server`). Inherits `[shared]` and `[images]`.",
         fields=QWENIMAGE21_FIELDS,
         inherits=("shared", "images"),
+    ),
+    SectionSpec(
+        name="nemochonk",
+        title="NemoChonk Nano 95B-A7B (`[nemochonk]`)",
+        doc="Standalone Strata HIP native GGUF text server. Inherits `[shared]`; Host allowlists are unsupported. MTP and expert profiles are disabled.",
+        fields=NEMOCHONK_FIELDS,
+        inherits=("shared",),
     ),
     SectionSpec(
         name="muse15glimmer",

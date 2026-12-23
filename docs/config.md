@@ -2,7 +2,7 @@
 
 # Configuration reference
 
-inferenix reads a single TOML configuration file (`config_version = "3.3.0"`).
+inferenix reads a single TOML configuration file (`config_version = "3.4.0"`).
 
 ## File selection & precedence
 
@@ -133,6 +133,23 @@ Settings for standalone `qwenimage21` (`sd-server`). Inherits `[shared]` and `[i
 | `width` | integer | `1024` | `--width` | Default output image width in pixels. |
 | `height` | integer | `1024` | `--height` | Default output image height in pixels. |
 | `ui` | boolean | `false` | `--ui / --no-ui` | Serve the bundled local web UI (`frontends/qwenimage21/index.html`) at `/`. |
+
+## NemoChonk Nano 95B-A7B (`[nemochonk]`)
+
+Standalone Strata HIP native GGUF text server. Inherits `[shared]`; Host allowlists are unsupported. MTP and expert profiles are disabled.
+
+| Key | Type | Default | CLI | Description |
+| --- | --- | --- | --- | --- |
+| `model` | path | *(unset)* | `--model` | Local NemoChonk Nano GGUF (required; specify a shard for split GGUFs). |
+| `model_name` | string | `"nemochonk-q4"` | `--model-name` | Served API model ID. |
+| `ctx` | integer | `131072` | `--ctx` | Context window in tokens. The short-code preview did not fill this window. |
+| `kv` | `bf16` / `q8_0` / `q4_0` / `int8` | `"q8_0"` | `--kv` | DSA KV format (int8 aliases q8_0). |
+| `vram_experts_gib` | float | `6.0` | `--vram-experts-gib` | GPU expert cache target in GiB; -1 fills automatically. |
+| `vram_reserve_gib` | float | `8.5` | `--vram-reserve-gib` | Backend VRAM reserve in GiB. |
+| `temperature` | float | `1.0` | `--temperature` | Default sampling temperature. |
+| `top_p` | float | `1.0` | `--top-p` | Default nucleus sampling cutoff. |
+| `min_p` | float | `0.005` | `--min-p` | Default min-p sampling threshold. |
+| `memory_max` | string | `"48G"` | `--memory-max` | Systemd user service memory limit; swap is disabled. |
 
 ## Muse-Glimmer 1.5 30B (`[muse15glimmer]`)
 
