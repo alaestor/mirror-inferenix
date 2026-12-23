@@ -18,10 +18,11 @@ def _parser() -> argparse.ArgumentParser:
         argument_default=argparse.SUPPRESS, allow_abbrev=False,
     )
     parser.add_argument("--config", help="Read this TOML instead of INFERENIX_CONFIG or inferenix.toml")
-    parser.add_argument("--model", type=expand_path)
+    for flag in ("model", "mmproj", "mtp"):
+        parser.add_argument(f"--{flag}", type=expand_path)
     for flag in ("host", "model-name", "kv", "memory-max"):
         parser.add_argument(f"--{flag}")
-    for flag in ("port", "ctx", "threads", "top-k"):
+    for flag in ("port", "ctx", "threads", "top-k", "mtp-depth"):
         parser.add_argument(f"--{flag}", type=int)
     for flag in ("temperature", "top-p", "min-p", "vram-experts-gib", "vram-reserve-gib"):
         parser.add_argument(f"--{flag}", type=float)
@@ -36,6 +37,7 @@ def build_command(argv: list[str], binary: str) -> tuple[list[str], str]:
         ("port", 1, 65535), ("ctx", 1, None), ("threads", 1, None),
         ("top_k", 0, None), ("temperature", 0, None), ("top_p", 0, 1),
         ("min_p", 0, 1), ("vram_experts_gib", -1, None), ("vram_reserve_gib", 0, None),
+        ("mtp_depth", 1, 5),
     ):
         value = cfg.get(name)
         if value is not None and not (
@@ -52,6 +54,10 @@ def build_command(argv: list[str], binary: str) -> tuple[list[str], str]:
     model = cfg.get("model")
     if not is_readable_nonempty_file(model):
         raise RunnerError(f"nemochonk: Set model to a readable local GGUF (got {model or '<unset>'}).")
+    for name in ("mmproj", "mtp"):
+        path = cfg.get(name)
+        if path and not is_readable_nonempty_file(path):
+            raise RunnerError(f"nemochonk: {name} GGUF is missing, unreadable, or empty: {path}.")
     if not binary or not os.access(binary, os.X_OK):
         raise RunnerError("nemochonk: strata-nemochonk binary is missing or not executable.")
     cmd = [
@@ -60,10 +66,14 @@ def build_command(argv: list[str], binary: str) -> tuple[list[str], str]:
         "--served-model-name", cfg["model_name"], "--ctx", str(cfg["ctx"]),
         "--kv", kv, "--vram-experts-gb", str(cfg["vram_experts_gib"]),
         "--vram-reserve-gb", str(cfg["vram_reserve_gib"]),
-        "--expert-profile", "off", "--mtp", "0",
+        "--expert-profile", "off", "--mtp", "1" if cfg.get("mtp") else "0",
         "--temp", str(cfg["temperature"]), "--top-p", str(cfg["top_p"]),
         "--min-p", str(cfg["min_p"]),
     ]
+    if cfg.get("mtp"):
+        cmd.extend(["--mtp-gguf", cfg["mtp"], "--mtp-depth", str(cfg["mtp_depth"])])
+    if cfg.get("mmproj"):
+        cmd.extend(["--mmproj", cfg["mmproj"]])
     for name, flag in (("threads", "--cpu-threads"), ("top_k", "--top-k")):
         if cfg.get(name) is not None:
             cmd.extend([flag, str(cfg[name])])

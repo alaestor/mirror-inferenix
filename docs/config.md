@@ -2,7 +2,7 @@
 
 # Configuration reference
 
-inferenix reads a single TOML configuration file (`config_version = "3.4.0"`).
+inferenix reads a single TOML configuration file (`config_version = "3.5.0"`).
 
 ## File selection & precedence
 
@@ -141,6 +141,9 @@ Standalone Strata HIP native GGUF text server. Inherits `[shared]`; Host allowli
 | Key | Type | Default | CLI | Description |
 | --- | --- | --- | --- | --- |
 | `model` | path | *(unset)* | `--model` | Local NemoChonk Nano GGUF (required; specify a shard for split GGUFs). |
+| `mmproj` | path | *(unset)* | `--mmproj` | Optional local Pixtral vision projector GGUF. |
+| `mtp` | path | *(unset)* | `--mtp` | Optional local MTP GGUF; setting it enables speculative decoding. |
+| `mtp_depth` | integer | `3` | `--mtp-depth` | Maximum MTP draft depth; the backend adapts it by default. |
 | `model_name` | string | `"nemochonk-q4"` | `--model-name` | Served API model ID. |
 | `ctx` | integer | `131072` | `--ctx` | Context window in tokens. The short-code preview did not fill this window. |
 | `kv` | `bf16` / `q8_0` / `q4_0` / `int8` | `"q8_0"` | `--kv` | DSA KV format (int8 aliases q8_0). |

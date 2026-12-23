@@ -43,6 +43,27 @@ class NemoChonkTests(unittest.TestCase):
                             ("--kv", "q8_0"), ("--vram-experts-gb", "-1.0")):
             self.assertEqual(cmd[cmd.index(flag) + 1], value)
 
+    def test_optional_projector_and_mtp_with_cli_override(self):
+        mmproj = self.model.parent / "mmproj.gguf"
+        mtp = self.model.parent / "mtp.gguf"
+        override = self.model.parent / "override.gguf"
+        for path in (mmproj, mtp, override):
+            path.write_bytes(b"GGUF")
+        with self.config.open("a") as fh:
+            fh.write(f'mmproj = "{mmproj}"\nmtp = "{mtp}"\nmtp_depth = 2\n')
+        cmd, _ = build_command([*self.args, "--mtp", str(override), "--mtp-depth", "5"], "/bin/sh")
+        for flag, value in (("--mtp", "1"), ("--mtp-gguf", str(override)),
+                            ("--mtp-depth", "5"), ("--mmproj", str(mmproj))):
+            self.assertEqual(cmd[cmd.index(flag) + 1], value)
+
+    def test_invalid_optional_files_and_depth(self):
+        empty = self.model.parent / "empty.gguf"
+        empty.touch()
+        for args in (["--mtp", "/missing.gguf"], ["--mmproj", str(empty)],
+                     ["--mtp-depth", "0"], ["--mtp-depth", "6"]):
+            with self.subTest(args=args), self.assertRaises(RunnerError):
+                build_command([*self.args, *args], "/bin/sh")
+
     def test_rejects_invalid_settings(self):
         for args in (["--port", "0"], ["--kv", "fp16"], ["--vram-experts-gib", "-0.5"],
                      ["--vram-reserve-gib", "nan"], ["--model", "/missing.gguf"]):

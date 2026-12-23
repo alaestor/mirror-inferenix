@@ -6,7 +6,7 @@
 # Setting resolution: CLI flags -> [<family>] -> [shared] (or [images]) -> runner defaults.
 # Full reference: docs/config.md | Schema changelog: docs/config-changelog.md
 
-config_version = "3.4.0"
+config_version = "3.5.0"
 
 # --- Shared defaults (`[shared]`) ---
 # Base settings inherited by all model families unless overridden in the family section or on the CLI.
@@ -118,6 +118,9 @@ port = 8080  # TCP port for the HTTP server.
 # Standalone Strata HIP native GGUF text server. Inherits `[shared]`; Host allowlists are unsupported. MTP and expert profiles are disabled.
 [nemochonk]
 # model = "~/ai-models/nemochonk/unsloth/NemoChonk-Nano-95B-A7B-Preview-UD-Q4_K_XL-00001-of-00002.gguf"  # Local NemoChonk Nano GGUF (required; specify a shard for split GGUFs).
+# mmproj = "~/ai-models/nemochonk/unsloth/mmproj-BF16.gguf"  # Optional local Pixtral vision projector GGUF.
+# mtp = "~/ai-models/nemochonk/unsloth/mtp-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf"  # Optional local MTP GGUF; setting it enables speculative decoding.
+# mtp_depth = 3  # Maximum MTP draft depth; the backend adapts it by default.
 # model_name = "nemochonk-q4"  # Served API model ID.
 # ctx = 131072  # Context window in tokens. The short-code preview did not fill this window.
 # kv = "q8_0"  # DSA KV format (int8 aliases q8_0).

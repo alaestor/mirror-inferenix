@@ -49,6 +49,44 @@ Native scripts auto-detect AMD GPUs.
 Stop a foreground server with `Ctrl-C`. For `qwen4` and `qwen38`, pass `-- start`
 to run in the background (managed with `-- status`, `-- logs`, `-- stop`).
 
+### NemoChonk APC settings
+
+The following settings reproduce the **configuration**, not guaranteed speeds,
+of the NemoChonk Q4 short-code tests on APC's RX 7900 XTX. Set the paths to
+your local Unsloth UD-Q4_K_XL first shard and Q8_0 MTP file. The MTP-on runs
+were exploratory single-start tests; the [recorded sweep](benchmarks/v002/results/short-code-sweep.md)
+used MTP off. Omit `mtp` to use that sweep's speculation policy.
+
+```toml
+config_version = "3.5.0"
+
+[nemochonk]
+model = "/path/to/NemoChonk-Nano-95B-A7B-Preview-UD-Q4_K_XL-00001-of-00002.gguf"
+mtp = "/path/to/mtp-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf"
+mtp_depth = 3
+ctx = 131072
+kv = "q8_0"
+vram_experts_gib = 6.0
+vram_reserve_gib = 8.5
+memory_max = "48G"
+temperature = 1.0
+top_p = 1.0
+min_p = 0.005
+```
+
+For the maximum profile, replace `vram_experts_gib` with `-1.0` and
+`vram_reserve_gib` with `1.5`. The maximum tests left little GPU headroom;
+the 48 GiB service limit was reached and host memory was under pressure. The
+comfortable target is at most 18.5 GiB **total** GPU use, not an engine reserve;
+measure it on your desktop and workload. Neither profile was tested at a filled
+context window. The tests used a sampled short-code request with `top_k = 0`,
+seed 42, high reasoning and a 16,384-token output cap; clients supply those
+request settings. See the [v002 methodology](benchmarks/v002/methodology.md).
+
+Optionally set `mmproj = "/path/to/mmproj-BF16.gguf"` in `[nemochonk]` for
+vision. The text-only tests did not load a projector, and image inference has
+not been validated in this runner.
+
 ## Guides & reference
 
 - **Without Nix?** Start with the [native Linux guide](native/README.md)
