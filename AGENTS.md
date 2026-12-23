@@ -54,7 +54,9 @@ when launching a runner. Do not add runtime routing.
   output cap, prompts, sampling policy, and repetition rules — and retain
   per-run results. Exploratory or ad-hoc probes that deviate from that
   methodology may be used for local comparison, but must not be committed as
-  benchmark metrics. Compare the same quant, context and prompts; include
+  benchmark metrics. Keep the `# Frontier` summary in `benchmarks/README.md`
+  fresh and minimal when new validated benchmark results are recorded. Compare
+  the same quant, context and prompts; include
   sampled workloads and independent repetitions before claiming a stable
   winner. Check output quality, latency, decode rate and peak memory. Say what
   was not tested.
