@@ -1,13 +1,11 @@
 {
-  "version": "0.2.33",
+  "version": "0.2.44",
   "owner": "Niko1221",
   "repo": "Strata",
-  "rev": "4f07a6b1821ddb9f367ed113d68341d7761b1ceb",
-  "hash": "sha256-FDaoW9R0OmXOpItJUHw4pEuYBhMrSedDLF4ggmIyowU=",
+  "rev": "464a7bde8c67caf98a65a971fa8bc9856720941c",
+  "hash": "sha256-pVgvqfF5INo0LFcosOcFzNHYH1freP95zX2vzYpogic=",
   "patches": [
-    "0002-q4lite-vision-close-ignore-oserror.patch",
     "0003-rdna23-allow-7900-xtx.patch",
-    "0004-guard-optional-hipblaslt.patch",
     "0005-normalize-image-dimensions.patch"
   ]
 }

@@ -795,7 +795,7 @@ SECTIONS: tuple[SectionSpec, ...] = (
     SectionSpec(
         name="muse15glimmer",
         title="Muse-Glimmer 1.5 30B (`[muse15glimmer]`)",
-        doc="Serve local Muse-Glimmer 1.5 30B GGUFs via Strata's HTTP frontend and `strata-glimmer` (`Niko1221/Strata@v0.2.39`). Inherits `[shared]`.",
+        doc="Serve local Muse-Glimmer 1.5 30B GGUFs via Strata's HTTP frontend and `strata-glimmer` (`Niko1221/Strata@v0.2.44`). Inherits `[shared]`.",
         fields=MUSE15GLIMMER_FIELDS,
         inherits=("shared",),
     ),

@@ -156,7 +156,7 @@ Standalone Strata HIP native GGUF text server. Inherits `[shared]`; Host allowli
 
 ## Muse-Glimmer 1.5 30B (`[muse15glimmer]`)
 
-Serve local Muse-Glimmer 1.5 30B GGUFs via Strata's HTTP frontend and `strata-glimmer` (`Niko1221/Strata@v0.2.39`). Inherits `[shared]`.
+Serve local Muse-Glimmer 1.5 30B GGUFs via Strata's HTTP frontend and `strata-glimmer` (`Niko1221/Strata@v0.2.44`). Inherits `[shared]`.
 
 | Key | Type | Default | CLI | Description |
 | --- | --- | --- | --- | --- |

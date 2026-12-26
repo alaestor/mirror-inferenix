@@ -4,7 +4,7 @@ include_toc: true
 
 # Native Linux setup
 
-Build and run **Qwen4-35B-A3B**, **Qwen3.8 Flash-Next** (Strata `v0.2.33` + CPU
+Build and run **Qwen4-35B-A3B**, **Qwen3.8 Flash-Next** (Strata `v0.2.44` + CPU
 `strata-vision`, with optional **Qwen-Image-2.1-Turbo** via `sd-cli`),
 standalone **Qwen-Image-2.1-Turbo** (`sd-server` with optional local web UI),
 **Muse-Glimmer 1.5**, **NemoChonk Nano**, and **SOV-Omni-1-Mini** (patched llama.cpp).
