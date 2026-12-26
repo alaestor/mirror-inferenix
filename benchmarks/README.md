@@ -18,6 +18,13 @@ visible. Sampled runs with different model-specific settings represent practical
 use, not an isolated comparison of the sampling policies. A configured context
 window is not the same as a full prompt.
 
+For model, quantization, or tuning benchmarks, use the runner's selected
+backend; do not add other backends merely to fill out the benchmark. Compare
+backends when backend selection is the question, such as when adopting a new
+model family or explicitly evaluating an alternative backend. In that case,
+hold the workload and model constant where possible and record differences in
+prompt rendering, sampling, and supported features.
+
 The [methodology index](../docs/benchmark-methodology.md) links each protocol
 version to its requests, harnesses, and results. The [v002 methodology](v002/methodology.md)
 is in development; current results are in

@@ -4,6 +4,12 @@ This protocol targets agentic text models, not image or audio-specific models.
 The short-code preview below is implemented; the full protocol, including
 long-context and other workloads, remains a draft and is not yet validated.
 
+Use the runner's selected backend for model, quantization, and tuning runs.
+Compare backends only when backend selection is under test, for example when
+adopting a model family or explicitly evaluating an alternative backend. For
+such comparisons, keep the model and workload fixed where supported, and report
+any differences in prompt rendering, sampling, or backend capabilities.
+
 ## Sampled use and repeatability
 
 The [v001 baselines](../v001/methodology.md) are **greedy throughput probes**, not estimates of
