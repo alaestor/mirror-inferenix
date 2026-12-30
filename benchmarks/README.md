@@ -30,7 +30,9 @@ version to its requests, harnesses, and results. The [v002 methodology](v002/met
 is in development; current results are in
 [short-code-sweep.md](v002/results/short-code-sweep.md),
 [muse-glimmer-apc.md](v002/results/muse-glimmer-apc.md), and
-[muse-glimmer-armatus.md](v002/results/muse-glimmer-armatus.md). A failed
+[muse-glimmer-armatus.md](v002/results/muse-glimmer-armatus.md). The
+[APC draft sweep](v002/results/2026-12-29-glimmer-draft-apc.md) compares
+Glimmer draft lengths 7 and 15 on two quants. A failed
 NemoChonk Q2 load is recorded in [nemochonk-q2-mtp-apc.md](v002/results/nemochonk-q2-mtp-apc.md).
 
 # Frontier
@@ -44,7 +46,7 @@ the linked result files.
 | Family | Best config | Warm tok/s | Cold tok/s | Peak VRAM | Source |
 | --- | --- | ---: | ---: | ---: | --- |
 | Qwen4 35B-A3B | `abiray-q3k-maximum` | 196.1 | 190.5 | 21.38 GiB | [short-code-sweep.md](v002/results/short-code-sweep.md) |
-| Muse-Glimmer 1.5 30B | `strata-glimmer-hip` `IQ4_XS` + `dflash-q8_0` (greedy) | 85.0 | 81.3 | 20.50 GiB | [muse-glimmer-apc.md](v002/results/muse-glimmer-apc.md) |
+| Muse-Glimmer 1.5 30B | Abiray `IQ3_S` + `dflash-q8_0`, K=15 (greedy) | 87.9 | 96.4 | 19.95 GiB | [APC draft sweep](v002/results/2026-12-29-glimmer-draft-apc.md) |
 | NemoChonk Nano | `nemochonk-maximum` | 65.4 | 63.3 | 23.63 GiB | [short-code-sweep.md](v002/results/short-code-sweep.md) |
 | Qwen3.8 Flash-Next | `qwen38-maximum` | 53.2 | 53.3 | 23.78 GiB | [short-code-sweep.md](v002/results/short-code-sweep.md) |
 
