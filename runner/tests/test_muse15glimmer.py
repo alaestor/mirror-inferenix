@@ -67,6 +67,16 @@ class Muse15GlimmerTests(unittest.TestCase):
         ):
             self.assertEqual(cmd[cmd.index(flag) + 1], value)
 
+    def test_draft_seven_from_config_and_cli(self):
+        with self.config.open("a") as fh:
+            fh.write(f'draft = "{self.draft}"\n')
+        cmd = self.command("--draft-k", "7")
+        self.assertEqual(cmd[cmd.index("--draft-k") + 1], "7")
+        with self.config.open("a") as fh:
+            fh.write("draft_k = 7\n")
+        cmd = self.command()
+        self.assertEqual(cmd[cmd.index("--draft-k") + 1], "7")
+
     def test_validation_errors(self):
         with self.assertRaisesRegex(RunnerError, "Invalid ctx"):
             self.command("--ctx", "0")

@@ -58,7 +58,7 @@ were exploratory single-start tests; the [recorded sweep](benchmarks/v002/result
 used MTP off. Omit `mtp` to use that sweep's speculation policy.
 
 ```toml
-config_version = "4.0.0"
+config_version = "4.1.0"
 
 [nemochonknano]
 model = "/path/to/NemoChonk-Nano-95B-A7B-Preview-UD-Q4_K_XL-00001-of-00002.gguf"

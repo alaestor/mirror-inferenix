@@ -2,7 +2,7 @@
 
 Standalone HIP/CUDA engine recipes built from [Niko1221/Strata](https://github.com/Niko1221/Strata).
 
-## Qwen3.8-Flash-Next and Qwen4-35B-A3B (`q4lite.nix` — Strata `v0.2.44`)
+## Qwen3.8-Flash-Next and Qwen4-35B-A3B (`q4lite.nix` — Strata `v0.2.46`)
 
 `strata-flash` (Qwen3.8) and `strata-q4lite` (Qwen4) support HIP and CUDA,
 including Pascal `sm_61` with `experimentalSm60 = true`. Both engines and

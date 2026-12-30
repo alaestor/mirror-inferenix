@@ -19,7 +19,7 @@ class FieldSpec:
     doc: str
     default: Any = None
     example: Any = None
-    choices: tuple[str, ...] = ()
+    choices: tuple[str | int, ...] = ()
     cli: str = ""
     min_value: int | float | None = None
     max_value: int | float | None = None
@@ -640,7 +640,7 @@ MUSE15GLIMMER_FIELDS: tuple[FieldSpec, ...] = (
         doc="Sliding-window KV cache format (`int8` is an alias for `q8_0`).",
     ),
     FieldSpec(
-        name="draft_k", kind="int", default=15, choices=(4, 8, 15), cli="--draft-k",
+        name="draft_k", kind="int", default=15, choices=(4, 7, 8, 15), cli="--draft-k",
         doc="Speculative draft block size when `draft` is set.",
     ),
     FieldSpec(
@@ -795,7 +795,7 @@ SECTIONS: tuple[SectionSpec, ...] = (
     SectionSpec(
         name="muse15glimmer",
         title="Muse-Glimmer 1.5 30B (`[muse15glimmer]`)",
-        doc="Serve local Muse-Glimmer 1.5 30B GGUFs via Strata's HTTP frontend and `strata-glimmer` (`Niko1221/Strata@v0.2.44`). Inherits `[shared]`.",
+        doc="Serve local Muse-Glimmer 1.5 30B GGUFs via Strata's HTTP frontend and `strata-glimmer` (`Niko1221/Strata@v0.2.46`). Inherits `[shared]`.",
         fields=MUSE15GLIMMER_FIELDS,
         inherits=("shared",),
     ),

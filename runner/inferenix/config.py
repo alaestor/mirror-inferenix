@@ -146,7 +146,7 @@ def _validate_value(spec: FieldSpec, value: Any, *, key: str) -> Any:
         if not isinstance(value, str):
             raise ConfigError(f"{key}: expected string, got {type(value).__name__}.")
         if spec.choices and value and value not in spec.choices:
-            choices = ", ".join(spec.choices)
+            choices = ", ".join(map(str, spec.choices))
             raise ConfigError(f"{key}: invalid value {value!r} (expected one of: {choices}).")
         return expand_path(value) if spec.kind == "path" else value
 

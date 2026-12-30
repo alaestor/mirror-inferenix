@@ -6,6 +6,10 @@ Semver history for `inferenix.toml` (`config_version`).
 - **Minor (`X.Y.0`)**: backwards-compatible new keys or sections.
 - **Patch (`X.Y.Z`)**: default or documentation clarifications without schema changes.
 
+## 4.1.0
+
+- Muse-Glimmer accepts `draft_k = 7` in `[muse15glimmer]` or `--draft-k 7` with a DFlash draft. The default remains 15.
+
 ## 4.0.0
 
 - Renamed the `[nemochonk]` section, runner, and native target to `nemochonknano`. Rename the table in local configs, update affected model paths and API clients (`nemochonknano-q4` is the new default model ID), and use `nix run .#nemochonknano`. Native users must fetch and build the renamed target.

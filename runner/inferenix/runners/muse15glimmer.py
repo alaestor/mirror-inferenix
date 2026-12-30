@@ -9,11 +9,12 @@ import tempfile
 from pathlib import Path
 
 from ..config import expand_path, has_help_flag, parse_config_args, resolve_family_config
+from ..schema import effective_fields
 from . import RunnerError, is_readable_nonempty_file
 
 VALID_KV = ("auto", "fp16", "q8_0", "q5_0", "q4_0", "q4_1", "nvfp4")
 VALID_KV_SWA = ("auto", "fp16", "q8_0")
-VALID_DRAFT_K = (4, 8, 15)
+VALID_DRAFT_K = effective_fields("muse15glimmer")["draft_k"].choices
 VALID_TRI = ("auto", "0", "1")
 VALID_VISION_MODE = ("auto", "cpu", "gpu")
 

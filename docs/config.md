@@ -2,7 +2,7 @@
 
 # Configuration reference
 
-inferenix reads a single TOML configuration file (`config_version = "4.0.0"`).
+inferenix reads a single TOML configuration file (`config_version = "4.1.0"`).
 
 ## File selection & precedence
 
@@ -156,7 +156,7 @@ Standalone Strata HIP native GGUF text server. Inherits `[shared]`; Host allowli
 
 ## Muse-Glimmer 1.5 30B (`[muse15glimmer]`)
 
-Serve local Muse-Glimmer 1.5 30B GGUFs via Strata's HTTP frontend and `strata-glimmer` (`Niko1221/Strata@v0.2.44`). Inherits `[shared]`.
+Serve local Muse-Glimmer 1.5 30B GGUFs via Strata's HTTP frontend and `strata-glimmer` (`Niko1221/Strata@v0.2.46`). Inherits `[shared]`.
 
 | Key | Type | Default | CLI | Description |
 | --- | --- | --- | --- | --- |
@@ -167,7 +167,7 @@ Serve local Muse-Glimmer 1.5 30B GGUFs via Strata's HTTP frontend and `strata-gl
 | `ctx` | integer | `131072` | `--ctx` | Context window in tokens (`--ctx`). |
 | `kv` | `auto` / `fp16` / `q8_0` / `q5_0` / `q4_0` / `q4_1` / `nvfp4` / `int8` | `"q8_0"` | `--kv` | Global KV cache format (`int8` is an alias for `q8_0`). |
 | `kv_swa` | `auto` / `fp16` / `q8_0` / `int8` | `"auto"` | `--kv-swa` | Sliding-window KV cache format (`int8` is an alias for `q8_0`). |
-| `draft_k` | `4` / `8` / `15` | `15` | `--draft-k` | Speculative draft block size when `draft` is set. |
+| `draft_k` | `4` / `7` / `8` / `15` | `15` | `--draft-k` | Speculative draft block size when `draft` is set. |
 | `parallel` | integer | `1` | `--parallel` | Maximum concurrent sequences (`--parallel`). |
 | `prefill_chunk` | integer | `1024` | `--prefill-chunk` | Prefill chunk size in tokens. |
 | `host_selector` | `auto` / `0` / `1` | `"auto"` | `--host-selector` | Keep DFlash selector tables on host RAM (`1`), device (`0`), or auto. |
